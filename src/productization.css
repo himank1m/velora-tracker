@@ -456,10 +456,12 @@
 }
 
 .tour-layout article {
-  align-items: flex-start;
-  display: flex;
-  gap: 12px;
-  padding: 13px;
+  align-items: center;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 28px minmax(0, 1fr);
+  min-height: 58px;
+  padding: 12px 13px;
 }
 
 .tour-layout article span {
@@ -473,6 +475,12 @@
   height: 28px;
   justify-content: center;
   width: 28px;
+}
+
+.tour-layout article p {
+  line-height: 1.55;
+  margin: 0;
+  min-width: 0;
 }
 
 .release-list {

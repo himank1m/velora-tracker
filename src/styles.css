@@ -1939,8 +1939,23 @@ kbd {
 }
 
 .compact-heading {
+  align-items: start;
   box-shadow: none;
+  justify-content: flex-start;
   padding: 16px 18px;
+}
+
+.compact-heading > div {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  text-align: left;
+}
+
+.compact-heading .eyebrow,
+.compact-heading h1,
+.compact-heading h2 {
+  text-align: left;
 }
 
 .card-heading h2,
