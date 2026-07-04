@@ -2035,17 +2035,28 @@ kbd {
 .page-header {
   align-items: start;
   display: grid;
-  gap: 18px;
-  grid-template-columns: minmax(280px, 1fr) auto;
+  gap: 24px;
+  grid-template-columns: minmax(360px, .82fr) minmax(320px, 1.18fr);
 }
 
-.page-header > div:first-child {
+.page-header-copy {
+  display: grid;
+  justify-items: start;
   min-width: 0;
+  text-align: left;
 }
 
-.page-header > :not(:first-child) {
+.page-header-copy .eyebrow,
+.page-header-copy h1,
+.page-header-copy .page-description {
+  text-align: left;
+}
+
+.page-header-actions {
   align-self: start;
   justify-self: end;
+  min-width: 0;
+  width: 100%;
 }
 
 .page-description {
@@ -2537,6 +2548,31 @@ kbd {
 .toolbar > input,
 .toolbar > select {
   min-width: 150px;
+}
+
+.page-header-actions .toolbar {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(180px, 1fr));
+  justify-content: stretch;
+  width: 100%;
+}
+
+.page-header-actions .toolbar > input,
+.page-header-actions .toolbar > select,
+.page-header-actions .toolbar > button {
+  min-width: 0;
+  width: 100%;
+}
+
+.page-header-actions .toolbar > .search {
+  grid-column: 1 / -1;
+  justify-self: end;
+  max-width: 340px;
+}
+
+.page-header-actions .toolbar .table-sort-control {
+  justify-self: end;
 }
 
 .search {
@@ -3602,7 +3638,7 @@ tbody tr:hover {
     grid-template-columns: 1fr;
   }
 
-  .page-header > :not(:first-child) {
+  .page-header-actions {
     justify-self: stretch;
   }
 }
@@ -3650,6 +3686,14 @@ tbody tr:hover {
     display: grid;
     justify-content: stretch;
     width: 100%;
+  }
+
+  .page-header-actions .toolbar {
+    grid-template-columns: 1fr;
+  }
+
+  .page-header-actions .toolbar > .search {
+    max-width: none;
   }
 
   .section-heading {

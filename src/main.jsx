@@ -4092,12 +4092,12 @@ function Phase2SetupState({ moduleName }) {
 function PageHeader({ eyebrow, title, description, children }) {
   return (
     <div className="section-heading page-header">
-      <div>
+      <div className="page-header-copy">
         <p className="eyebrow">{eyebrow}</p>
         <h1>{title}</h1>
         {description && <p className="page-description">{description}</p>}
       </div>
-      {children}
+      {children && <div className="page-header-actions">{children}</div>}
     </div>
   );
 }
