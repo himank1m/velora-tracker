@@ -54,6 +54,13 @@ const isMissingTaskTable = (error) => {
   return text.includes('42p01') || text.includes('pgrst205') || text.includes('ai_coo_tasks');
 };
 
+const isMissingCompanyColumn = (error) => {
+  const text = `${error?.code || ''} ${error?.message || ''}`.toLowerCase();
+  return text.includes('42703')
+    || text.includes('column "company_id" does not exist')
+    || (text.includes('could not find') && text.includes('company_id'));
+};
+
 const taskFromRow = (row) => ({
   id: row.id,
   sourceKey: row.source_key,
@@ -68,6 +75,87 @@ const taskFromRow = (row) => ({
   status: row.status || 'Open',
   rank: row.rank || 99,
 });
+
+function withoutCompanyId(row) {
+  const { company_id: _companyId, ...rest } = row;
+  return rest;
+}
+
+async function selectExistingAiCooTasks({ sourceKeys, userId, role, companyId }) {
+  const baseQuery = () => supabase
+    .from('ai_coo_tasks')
+    .select('*')
+    .eq('created_by', userId)
+    .eq('access_scope', role)
+    .in('source_key', sourceKeys);
+
+  if (companyId) {
+    const scoped = await baseQuery().or(`company_id.eq.${companyId},company_id.is.null`);
+    if (!scoped.error || !isMissingCompanyColumn(scoped.error)) return scoped;
+  }
+
+  return baseQuery();
+}
+
+async function updateAiCooTask(rowId, payload) {
+  const update = async (row) => supabase
+    .from('ai_coo_tasks')
+    .update(row)
+    .eq('id', rowId)
+    .select('*')
+    .maybeSingle();
+
+  const result = await update(payload);
+  if (!result.error || !isMissingCompanyColumn(result.error)) return result;
+  return update(withoutCompanyId(payload));
+}
+
+async function insertAiCooTasks(payload) {
+  const insert = async (rows) => supabase
+    .from('ai_coo_tasks')
+    .insert(rows)
+    .select('*');
+
+  const result = await insert(payload);
+  if (!result.error || !isMissingCompanyColumn(result.error)) return result;
+  return insert(payload.map(withoutCompanyId));
+}
+
+async function syncAiCooTaskRows(payload, { userId, role, companyId }) {
+  const sourceKeys = payload.map((task) => task.source_key).filter(Boolean);
+  if (!sourceKeys.length) return { data: [], error: null };
+
+  const existingResult = await selectExistingAiCooTasks({ sourceKeys, userId, role, companyId });
+  if (existingResult.error) return existingResult;
+
+  const existingBySource = new Map();
+  (existingResult.data || []).forEach((row) => {
+    const current = existingBySource.get(row.source_key);
+    if (!current || (companyId && row.company_id === companyId)) {
+      existingBySource.set(row.source_key, row);
+    }
+  });
+
+  const synced = [];
+  const inserts = [];
+  for (const row of payload) {
+    const existing = existingBySource.get(row.source_key);
+    if (!existing?.id) {
+      inserts.push(row);
+      continue;
+    }
+
+    const result = await updateAiCooTask(existing.id, row);
+    if (result.error) return result;
+    if (result.data) synced.push(result.data);
+  }
+
+  if (!inserts.length) return { data: synced, error: null };
+
+  const insertResult = await insertAiCooTasks(inserts);
+  if (insertResult.error) return insertResult;
+  return { data: [...synced, ...(insertResult.data || [])], error: null };
+}
 
 function SeverityBadge({ value }) {
   return <span className={`coo-severity ${String(value || 'Medium').toLowerCase()}`}>{value}</span>;
@@ -319,16 +407,14 @@ export default function AiCooCommandCenter({
         ...(companyId ? { company_id: companyId } : {}),
         updated_at: new Date().toISOString(),
       }));
-      const { data, error } = await supabase
-        .from('ai_coo_tasks')
-        .upsert(payload, { onConflict: companyId ? 'company_id,created_by,access_scope,source_key' : 'created_by,access_scope,source_key' })
-        .select('*');
+      const { data, error } = await syncAiCooTaskRows(payload, { userId, role, companyId });
       if (!cancelled && !error && data) {
         const synced = data.map(taskFromRow);
         setPersistedTasks((current) => [
           ...synced,
           ...current.filter((task) => !synced.some((item) => item.sourceKey === task.sourceKey)),
         ]);
+        setTaskState((current) => ({ ...current, error: '' }));
       }
       if (!cancelled && error) setTaskState((current) => ({ ...current, error: error.message }));
     }
