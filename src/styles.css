@@ -1924,6 +1924,30 @@ kbd {
   word-break: break-word;
 }
 
+.metric-card-value {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  min-width: 0;
+}
+
+.metric-card-value strong {
+  color: var(--ink);
+  flex: 0 0 auto;
+  font-size: clamp(18px, 1.35vw, 24px);
+  font-weight: 880;
+  line-height: 1;
+}
+
+.metric-card-value small {
+  color: var(--muted);
+  line-height: 1.35;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .dashboard-grid .metric strong,
 .metrics-grid .metric strong {
   font-size: clamp(16px, 1.2vw, 23px);

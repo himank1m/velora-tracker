@@ -154,8 +154,10 @@ function MetricCard({ icon: Icon, label, value, detail, tone = '' }) {
       <span><Icon size={19} /></span>
       <div>
         <p>{label}</p>
-        <strong>{value}</strong>
-        {detail && <small>{detail}</small>}
+        <div className="metric-card-value">
+          <strong>{value}</strong>
+          {detail && <small>{detail}</small>}
+        </div>
       </div>
     </article>
   );
