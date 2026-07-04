@@ -61,6 +61,20 @@ const isMissingSnapshotTable = (error) => {
   return text.includes('42p01') || text.includes('pgrst205') || text.includes('company_snapshots');
 };
 
+const isMissingCompanyColumn = (error) => {
+  const text = `${error?.code || ''} ${error?.message || ''}`.toLowerCase();
+  return text.includes('42703')
+    || text.includes('column "company_id" does not exist')
+    || (text.includes('could not find') && text.includes('company_id'));
+};
+
+const isDuplicateKeyError = (error) => {
+  const text = `${error?.code || ''} ${error?.message || ''}`.toLowerCase();
+  return text.includes('23505') || text.includes('duplicate key');
+};
+
+const SNAPSHOT_SELECT = 'id, snapshot_date, schema_version, state, metrics, record_counts, created_at';
+
 const snapshotFromRow = (row) => ({
   id: row.id,
   snapshotDate: row.snapshot_date,
@@ -70,6 +84,93 @@ const snapshotFromRow = (row) => ({
   recordCounts: row.record_counts || {},
   createdAt: row.created_at,
 });
+
+function withoutCompanyId(row) {
+  const { company_id: _companyId, ...rest } = row;
+  return rest;
+}
+
+async function loadCompanySnapshots({ userId, role, companyId }) {
+  const baseQuery = () => supabase
+    .from('company_snapshots')
+    .select(SNAPSHOT_SELECT)
+    .eq('created_by', userId)
+    .eq('access_scope', role);
+
+  if (companyId) {
+    const scoped = await baseQuery()
+      .eq('company_id', companyId)
+      .order('snapshot_date', { ascending: false })
+      .limit(400);
+    if (!scoped.error || !isMissingCompanyColumn(scoped.error)) return scoped;
+  }
+
+  return baseQuery()
+    .order('snapshot_date', { ascending: false })
+    .limit(400);
+}
+
+async function selectExistingCompanySnapshot({ snapshotDate, userId, role, companyId }) {
+  const baseQuery = () => supabase
+    .from('company_snapshots')
+    .select('*')
+    .eq('created_by', userId)
+    .eq('access_scope', role)
+    .eq('snapshot_date', snapshotDate);
+
+  if (companyId) {
+    const scoped = await baseQuery()
+      .or(`company_id.eq.${companyId},company_id.is.null`)
+      .limit(10);
+    if (!scoped.error || !isMissingCompanyColumn(scoped.error)) return scoped;
+  }
+
+  return baseQuery().limit(10);
+}
+
+async function updateCompanySnapshot(rowId, payload) {
+  const update = async (row) => supabase
+    .from('company_snapshots')
+    .update(row)
+    .eq('id', rowId)
+    .select(SNAPSHOT_SELECT)
+    .maybeSingle();
+
+  const result = await update(payload);
+  if (!result.error || !isMissingCompanyColumn(result.error)) return result;
+  return update(withoutCompanyId(payload));
+}
+
+async function insertCompanySnapshot(payload) {
+  const insert = async (row) => supabase
+    .from('company_snapshots')
+    .insert(row)
+    .select(SNAPSHOT_SELECT)
+    .maybeSingle();
+
+  const result = await insert(payload);
+  if (!result.error || !isMissingCompanyColumn(result.error)) return result;
+  return insert(withoutCompanyId(payload));
+}
+
+async function syncCompanySnapshot(payload, { userId, role, companyId }) {
+  const lookup = { snapshotDate: payload.snapshot_date, userId, role, companyId };
+  const existingResult = await selectExistingCompanySnapshot(lookup);
+  if (existingResult.error) return existingResult;
+
+  const existingRows = existingResult.data || [];
+  const existing = existingRows.find((row) => companyId && row.company_id === companyId) || existingRows[0];
+  if (existing?.id) return updateCompanySnapshot(existing.id, payload);
+
+  const insertResult = await insertCompanySnapshot(payload);
+  if (!insertResult.error || !isDuplicateKeyError(insertResult.error)) return insertResult;
+
+  const retryResult = await selectExistingCompanySnapshot(lookup);
+  if (retryResult.error) return insertResult;
+  const retryRows = retryResult.data || [];
+  const retryExisting = retryRows.find((row) => companyId && row.company_id === companyId) || retryRows[0];
+  return retryExisting?.id ? updateCompanySnapshot(retryExisting.id, payload) : insertResult;
+}
 
 function Delta({ value, moneyValue = false, suffix = '' }) {
   const positive = value > 0;
@@ -277,15 +378,7 @@ export default function TimeMachine({
         if (!cancelled) setSnapshotState({ loading: false, available: false, error: '' });
         return;
       }
-      let query = supabase
-        .from('company_snapshots')
-        .select('id, snapshot_date, schema_version, state, metrics, record_counts, created_at')
-        .eq('created_by', userId)
-        .eq('access_scope', role);
-      if (companyId) query = query.eq('company_id', companyId);
-      const { data: rows, error } = await query
-        .order('snapshot_date', { ascending: false })
-        .limit(400);
+      const { data: rows, error } = await loadCompanySnapshots({ userId, role, companyId });
       if (cancelled) return;
       if (error) {
         setSnapshotState({
@@ -326,11 +419,7 @@ export default function TimeMachine({
         access_scope: role,
         ...(companyId ? { company_id: companyId } : {}),
       };
-      const { data: row, error } = await supabase
-        .from('company_snapshots')
-        .upsert(payload, { onConflict: companyId ? 'company_id,created_by,snapshot_date,access_scope' : 'created_by,snapshot_date,access_scope' })
-        .select('id, snapshot_date, schema_version, state, metrics, record_counts, created_at')
-        .single();
+      const { data: row, error } = await syncCompanySnapshot(payload, { userId, role, companyId });
       if (!cancelled && error) {
         capturedStateRef.current = '';
         setSnapshotState((current) => ({ ...current, error: error.message }));
