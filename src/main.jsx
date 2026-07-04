@@ -19,7 +19,6 @@ import {
   ChevronRight,
   Clock,
   ClipboardList,
-  Command,
   Compass,
   Contact,
   CircleDollarSign,
@@ -39,7 +38,6 @@ import {
   Network,
   PackageCheck,
   PlayCircle,
-  Plus,
   Search,
   Send,
   ShieldCheck,
@@ -4321,91 +4319,11 @@ function DepartmentShortcuts({ setActivePage, alerts, totals }) {
   );
 }
 
-function GlobalSearch({ index, setActivePage, allowedPages }) {
+function CommandPalette({ open, onClose, setActivePage, allowedPages, index }) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const inputRef = useRef(null);
-  const results = useMemo(
-    () => searchIndex(index, query, allowedPages),
-    [index, query, allowedPages],
-  );
-
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [query]);
-
-  useEffect(() => {
-    function focusSearch(event) {
-      if (event.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
-        event.preventDefault();
-        inputRef.current?.focus();
-      }
-    }
-    window.addEventListener('keydown', focusSearch);
-    return () => window.removeEventListener('keydown', focusSearch);
-  }, []);
-
-  function openResult(result) {
-    if (!result) return;
-    setActivePage(result.page);
-    setQuery('');
-  }
-
-  function handleKeyDown(event) {
-    if (!results.length) return;
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      setSelectedIndex((current) => (current + 1) % results.length);
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      setSelectedIndex((current) => (current - 1 + results.length) % results.length);
-    } else if (event.key === 'Enter') {
-      event.preventDefault();
-      openResult(results[selectedIndex]);
-    } else if (event.key === 'Escape') {
-      setQuery('');
-      inputRef.current?.blur();
-    }
-  }
-
-  return (
-    <div className="global-search">
-      <Search size={16} />
-      <input
-        ref={inputRef}
-        placeholder="Search vehicles, orders, customers, shipments..."
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        onKeyDown={handleKeyDown}
-        aria-label="Search Velora records"
-        aria-expanded={results.length > 0}
-      />
-      <kbd>/</kbd>
-      {results.length > 0 && (
-        <div className="search-popover" role="listbox" aria-label="Search results">
-          {results.map((result, indexPosition) => (
-            <button
-              key={`${result.module}-${result.title}`}
-              className={selectedIndex === indexPosition ? 'selected' : ''}
-              role="option"
-              aria-selected={selectedIndex === indexPosition}
-              onMouseEnter={() => setSelectedIndex(indexPosition)}
-              onClick={() => openResult(result)}
-            >
-              <span>{result.module}</span>
-              <strong>{result.title}</strong>
-              <small>{result.subtitle}</small>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function CommandPalette({ open, onClose, setActivePage, allowedPages }) {
-  const [selectedIndex, setSelectedIndex] = useState(0);
   const dialogRef = useRef(null);
+  const inputRef = useRef(null);
   const actions = useMemo(() => [
     { label: 'Open Onboarding', page: 'Onboarding', icon: Compass },
     { label: 'Open Product Tour', page: 'Product Tour', icon: PlayCircle },
@@ -4435,39 +4353,72 @@ function CommandPalette({ open, onClose, setActivePage, allowedPages }) {
     { label: 'Open Audit Logs', page: 'Audit Logs', icon: ShieldCheck },
     { label: 'Open Command Center', page: 'Command Center', icon: LayoutDashboard },
   ].filter((action) => allowedPages.includes(action.page)), [allowedPages]);
+  const normalizedQuery = query.trim().toLowerCase();
+  const actionResults = useMemo(() => {
+    const filtered = normalizedQuery
+      ? actions.filter((action) => `${action.label} ${action.page}`.toLowerCase().includes(normalizedQuery))
+      : actions;
+    return filtered.slice(0, normalizedQuery ? 6 : 10).map((action) => ({
+      type: 'action',
+      key: `action-${action.label}`,
+      title: action.label,
+      subtitle: action.page,
+      module: 'Action',
+      icon: action.icon,
+      page: action.page,
+    }));
+  }, [actions, normalizedQuery]);
+  const recordResults = useMemo(
+    () => normalizedQuery
+      ? searchIndex(index, query, allowedPages).slice(0, 8).map((result) => ({
+        type: 'record',
+        key: `record-${result.module}-${result.title}`,
+        title: result.title,
+        subtitle: result.subtitle,
+        module: result.module,
+        icon: Search,
+        page: result.page,
+      }))
+      : [],
+    [allowedPages, index, normalizedQuery, query],
+  );
+  const results = useMemo(() => [...actionResults, ...recordResults].slice(0, 12), [actionResults, recordResults]);
 
   useEffect(() => {
     if (!open) return;
+    setQuery('');
     setSelectedIndex(0);
-    window.requestAnimationFrame(() => dialogRef.current?.focus());
+    window.requestAnimationFrame(() => inputRef.current?.focus());
   }, [open]);
+
+  useEffect(() => {
+    setSelectedIndex(0);
+  }, [query]);
 
   if (!open) return null;
 
-  function runAction(action) {
-    if (!action) return;
-    setActivePage(action.page);
+  function runResult(result) {
+    if (!result) return;
+    setActivePage(result.page);
     onClose();
   }
 
   function handleKeyDown(event) {
-    if (!actions.length) return;
-
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setSelectedIndex((current) => (current + 1) % actions.length);
+      if (results.length) setSelectedIndex((current) => (current + 1) % results.length);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      setSelectedIndex((current) => (current - 1 + actions.length) % actions.length);
+      if (results.length) setSelectedIndex((current) => (current - 1 + results.length) % results.length);
     } else if (event.key === 'Home') {
       event.preventDefault();
       setSelectedIndex(0);
     } else if (event.key === 'End') {
       event.preventDefault();
-      setSelectedIndex(actions.length - 1);
+      setSelectedIndex(Math.max(results.length - 1, 0));
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      runAction(actions[selectedIndex]);
+      runResult(results[selectedIndex]);
     } else if (event.key === 'Escape') {
       event.preventDefault();
       onClose();
@@ -4477,44 +4428,57 @@ function CommandPalette({ open, onClose, setActivePage, allowedPages }) {
   return (
     <div className="command-backdrop" onClick={onClose}>
       <section
-        className="command-dialog"
+        className="command-dialog spotlight-dialog"
         ref={dialogRef}
         tabIndex="-1"
         role="dialog"
         aria-modal="true"
-        aria-label="Velora command palette"
+        aria-label="Velora Spotlight"
         onClick={(event) => event.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
-        <div className="card-heading">
-          <div>
-            <p className="eyebrow">Command palette</p>
-            <h2>Quick actions</h2>
-          </div>
-          <div className="command-key-hints">
-            <kbd>↑↓</kbd>
-            <kbd>Enter</kbd>
-            <kbd>Esc</kbd>
-          </div>
+        <label className="spotlight-search">
+          <Search size={18} />
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Velora Spotlight"
+            aria-label="Search Velora Spotlight"
+          />
+          <kbd>Ctrl Space</kbd>
+        </label>
+        <div className="spotlight-hints">
+          <span>Search modules, records, customers, orders, and shipments</span>
+          <span>Up/Down - Enter - Esc</span>
         </div>
-        <div className="command-list" role="listbox" aria-label="Quick actions">
-          {actions.map((action, index) => {
-            const { label, icon: Icon } = action;
+        <div className="command-list" role="listbox" aria-label="Velora Spotlight results">
+          {results.map((result, indexPosition) => {
+            const Icon = result.icon;
             return (
             <button
-              key={label}
-              className={selectedIndex === index ? 'selected' : ''}
+              key={result.key}
+              className={selectedIndex === indexPosition ? 'selected' : ''}
               role="option"
-              aria-selected={selectedIndex === index}
+              aria-selected={selectedIndex === indexPosition}
               tabIndex="-1"
-              onMouseEnter={() => setSelectedIndex(index)}
-              onClick={() => runAction(action)}
+              onMouseEnter={() => setSelectedIndex(indexPosition)}
+              onClick={() => runResult(result)}
             >
               <Icon size={18} />
-              <span>{label}</span>
+              <span>
+                <strong>{result.title}</strong>
+                <small>{result.module} - {result.subtitle}</small>
+              </span>
             </button>
             );
           })}
+          {!results.length && (
+            <div className="spotlight-empty">
+              <Search size={18} />
+              <span>No matching Velora result found.</span>
+            </div>
+          )}
         </div>
       </section>
     </div>
@@ -8512,7 +8476,7 @@ function App() {
 
   useEffect(() => {
     function onKeyDown(event) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if ((event.ctrlKey || event.metaKey) && (event.code === 'Space' || event.key === ' ' || event.key === 'Spacebar')) {
         event.preventDefault();
         setCommandOpen(true);
       }
@@ -8561,10 +8525,6 @@ function App() {
         <button className="sidebar-toggle" onClick={() => setSidebarCollapsed((value) => !value)} aria-label="Toggle sidebar">
           {sidebarCollapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
         </button>
-        <button className="quick-action" onClick={() => setCommandOpen(true)}>
-          <Plus size={18} />
-          <span>Quick action</span>
-        </button>
           <div className="user-profile">
             <div className="avatar">{userName(user).slice(0, 1).toUpperCase()}</div>
             <strong>{userName(user)}</strong>
@@ -8606,14 +8566,9 @@ function App() {
             <h1>{activePage}</h1>
           </div>
           <div className="topbar-actions">
-            <GlobalSearch index={searchIndexData} setActivePage={goToPage} allowedPages={permissions.allowedPages} />
             <button className="theme-toggle ai-button" onClick={() => setAiOpen(true)}>
               <Sparkles size={17} />
               <span>AI COO</span>
-            </button>
-            <button className="theme-toggle command-button" onClick={() => setCommandOpen(true)}>
-              <Command size={17} />
-              <span>Commands</span>
             </button>
             <button className="theme-toggle" onClick={() => setTheme(appearance.themeId === 'velora-light' ? 'velora-dark' : 'velora-light')}>
               {appearance.themeId === 'velora-light' ? <Moon size={17} /> : <Sun size={17} />}
@@ -8678,7 +8633,7 @@ function App() {
         ) : (
           <div className="app-message error">This area is locked for {permissions.role}.</div>
         )}
-        <CommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} setActivePage={goToPage} allowedPages={permissions.allowedPages} />
+        <CommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} setActivePage={goToPage} allowedPages={permissions.allowedPages} index={searchIndexData} />
       </main>
       <AiAssistant
         open={aiOpen}

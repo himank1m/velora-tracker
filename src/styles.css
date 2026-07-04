@@ -3607,7 +3607,6 @@ tbody tr:hover {
     flex-wrap: wrap;
   }
 
-  .command-button span,
   .ai-button span {
     display: none;
   }
