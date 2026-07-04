@@ -172,7 +172,12 @@ export function normalizeAppearance(value = {}) {
   const density = densityOptions.includes(value.density) ? value.density : defaultAppearance.density;
   const dashboardStyle = dashboardStyles.includes(value.dashboardStyle) ? value.dashboardStyle : defaultAppearance.dashboardStyle;
   const brandMode = brandModes.includes(value.brandMode) ? value.brandMode : defaultAppearance.brandMode;
-  const accentColor = /^#[0-9a-f]{6}$/i.test(String(value.accentColor || '')) ? value.accentColor : theme.tokens.accent || defaultAccentColor;
+  const rawAccentColor = String(value.accentColor || '');
+  const hasValidAccent = /^#[0-9a-f]{6}$/i.test(rawAccentColor);
+  const carriesLegacyBlue = hasValidAccent
+    && rawAccentColor.toLowerCase() === defaultAccentColor.toLowerCase()
+    && theme.tokens.accent.toLowerCase() !== defaultAccentColor.toLowerCase();
+  const accentColor = hasValidAccent && !carriesLegacyBlue ? rawAccentColor : theme.tokens.accent || defaultAccentColor;
 
   return {
     ...defaultAppearance,
@@ -209,12 +214,24 @@ export function saveAppearance(userId, appearance) {
   window.localStorage.setItem('velora-theme', normalized.themeId);
 }
 
+export function readableTextOn(hexColor) {
+  const hex = String(hexColor || '').replace('#', '');
+  if (!/^[0-9a-f]{6}$/i.test(hex)) return '#ffffff';
+  const [r, g, b] = [0, 2, 4].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255);
+  const linear = [r, g, b].map((value) => (
+    value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  ));
+  const luminance = (0.2126 * linear[0]) + (0.7152 * linear[1]) + (0.0722 * linear[2]);
+  return luminance > 0.54 ? '#07111f' : '#ffffff';
+}
+
 export function applyAppearanceTheme(appearance) {
   if (typeof document === 'undefined') return;
   const normalized = normalizeAppearance(appearance);
   const theme = resolveTheme(normalized.themeId);
   const root = document.documentElement;
   const accent = normalized.accentColor || theme.tokens.accent;
+  const accentContrast = readableTextOn(accent);
 
   root.dataset.theme = theme.mode;
   root.dataset.themePreset = theme.id;
@@ -231,6 +248,12 @@ export function applyAppearanceTheme(appearance) {
   root.style.setProperty('--nav', theme.tokens.nav);
   root.style.setProperty('--blue', accent);
   root.style.setProperty('--accent', accent);
+  root.style.setProperty('--accent-strong', accent);
+  root.style.setProperty('--accent-contrast', accentContrast);
+  root.style.setProperty('--accent-soft', `${accent}24`);
+  root.style.setProperty('--accent-faint', `${accent}12`);
+  root.style.setProperty('--accent-border', `${accent}55`);
+  root.style.setProperty('--accent-glow', `${accent}38`);
   root.style.setProperty('--blue-soft', `${accent}24`);
   root.style.setProperty('--info', theme.tokens.info || accent);
 }

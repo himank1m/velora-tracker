@@ -115,6 +115,7 @@ import {
   defaultAppearance,
   loadAppearance,
   normalizeAppearance,
+  resolveTheme,
   saveAppearance,
 } from './services/themeService';
 import {
@@ -2520,7 +2521,8 @@ function useTheme(userId) {
   }, [appearance, userId]);
 
   function setTheme(themeId) {
-    setAppearance((current) => normalizeAppearance({ ...current, themeId }));
+    const preset = resolveTheme(themeId);
+    setAppearance((current) => normalizeAppearance({ ...current, themeId, accentColor: preset.tokens.accent }));
   }
 
   function updateAppearance(patch) {
@@ -5716,11 +5718,11 @@ function Dashboard({ vehicles, orders, customers, shipments, procurementRequests
             {analytics.revenueTrend.length || analytics.profitTrend.length ? (
               <ResponsiveContainer width="100%" height={300}>
                 <AreaChart data={analytics.revenueTrend.map((item) => ({ ...item, revenue: item.value, profit: analytics.profitTrend.find((profit) => profit.month === item.month)?.value || 0 }))}>
-                  <defs><linearGradient id="executiveRevenue" x1="0" x2="0" y1="0" y2="1"><stop offset="5%" stopColor="#3b82f6" stopOpacity={0.5} /><stop offset="95%" stopColor="#3b82f6" stopOpacity={0} /></linearGradient></defs>
+                  <defs><linearGradient id="executiveRevenue" x1="0" x2="0" y1="0" y2="1"><stop offset="5%" stopColor="var(--accent)" stopOpacity={0.5} /><stop offset="95%" stopColor="var(--accent)" stopOpacity={0} /></linearGradient></defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                   <XAxis dataKey="month" stroke="var(--muted)" /><YAxis stroke="var(--muted)" />
                   <Tooltip formatter={(value) => money.format(value)} contentStyle={{ background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 12 }} />
-                  <Area type="monotone" dataKey="revenue" stroke="#3b82f6" fill="url(#executiveRevenue)" strokeWidth={3} />
+                  <Area type="monotone" dataKey="revenue" stroke="var(--accent)" fill="url(#executiveRevenue)" strokeWidth={3} />
                   <Area type="monotone" dataKey="profit" stroke="#22c55e" fill="transparent" strokeWidth={3} />
                 </AreaChart>
               </ResponsiveContainer>
@@ -5733,11 +5735,11 @@ function Dashboard({ vehicles, orders, customers, shipments, procurementRequests
       <div className="dashboard-grid executive-analytics-grid">
         <section className="chart-card customer-growth-card">
           <div className="card-heading"><div><p className="eyebrow">Customer analytics</p><h2>Customer growth</h2></div></div>
-          {analytics.customerGrowth.length ? <ResponsiveContainer width="100%" height={230}><AreaChart data={analytics.customerGrowth}><CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" /><XAxis dataKey="month" stroke="var(--muted)" /><YAxis allowDecimals={false} stroke="var(--muted)" /><Tooltip contentStyle={{ background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 12 }} /><Area type="monotone" dataKey="value" stroke="#38bdf8" fill="#38bdf833" strokeWidth={3} /></AreaChart></ResponsiveContainer> : <EmptyState label="Customer growth will appear as records are added." icon={Users} />}
+          {analytics.customerGrowth.length ? <ResponsiveContainer width="100%" height={230}><AreaChart data={analytics.customerGrowth}><CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" /><XAxis dataKey="month" stroke="var(--muted)" /><YAxis allowDecimals={false} stroke="var(--muted)" /><Tooltip contentStyle={{ background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 12 }} /><Area type="monotone" dataKey="value" stroke="var(--info)" fill="var(--accent-soft)" strokeWidth={3} /></AreaChart></ResponsiveContainer> : <EmptyState label="Customer growth will appear as records are added." icon={Users} />}
         </section>
         <section className="chart-card shipment-status-card">
           <div className="card-heading"><div><p className="eyebrow">Logistics analytics</p><h2>Shipment status</h2></div></div>
-          {shipmentBreakdown.length ? <ResponsiveContainer width="100%" height={230}><PieChart><Pie data={shipmentBreakdown} dataKey="value" nameKey="name" innerRadius={52} outerRadius={82} paddingAngle={4}>{shipmentBreakdown.map((entry, index) => <Cell key={entry.name} fill={['#3b82f6', '#22c55e', '#f59e0b', '#38bdf8', '#ef4444'][index % 5]} />)}</Pie><Tooltip contentStyle={{ background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 12 }} /></PieChart></ResponsiveContainer> : <EmptyState label="Shipment status appears when logistics records are added." icon={Truck} />}
+          {shipmentBreakdown.length ? <ResponsiveContainer width="100%" height={230}><PieChart><Pie data={shipmentBreakdown} dataKey="value" nameKey="name" innerRadius={52} outerRadius={82} paddingAngle={4}>{shipmentBreakdown.map((entry, index) => <Cell key={entry.name} fill={['var(--accent)', 'var(--green)', 'var(--amber)', 'var(--info)', 'var(--red)'][index % 5]} />)}</Pie><Tooltip contentStyle={{ background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 12 }} /></PieChart></ResponsiveContainer> : <EmptyState label="Shipment status appears when logistics records are added." icon={Truck} />}
         </section>
         <ExecutiveRanking eyebrow="Commercial" title="Top customers" items={analytics.topCustomers} emptyLabel="Customer rankings need order data." />
         <ExecutiveRanking eyebrow="Procurement" title="Top suppliers" items={analytics.topSuppliers} emptyLabel="Supplier rankings need procurement data." />

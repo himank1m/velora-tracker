@@ -37,15 +37,15 @@ const initialFilters = {
 };
 
 const mapColors = {
-  Customer: '#38bdf8',
+  Customer: 'var(--info)',
   Supplier: '#a78bfa',
   Origin: '#22c55e',
   Destination: '#f59e0b',
 };
 
 const graphColors = {
-  Customer: '#38bdf8',
-  Order: '#3b82f6',
+  Customer: 'var(--info)',
+  Order: 'var(--accent)',
   Vehicle: '#22c55e',
   Shipment: '#f59e0b',
   Supplier: '#a78bfa',
@@ -236,8 +236,8 @@ function CompanyMap({ map, selected, onSelect }) {
         >
           <defs>
             <radialGradient id="mapGlow">
-              <stop offset="0%" stopColor="#3b82f6" stopOpacity=".22" />
-              <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
+              <stop offset="0%" stopColor="var(--accent)" stopOpacity=".22" />
+              <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
             </radialGradient>
           </defs>
           <rect width="820" height="390" fill="transparent" />

@@ -181,7 +181,7 @@ function ScenarioChart({ projections }) {
             />
             <Legend />
             <Bar dataKey="expenses" name="Expenses" fill="#334155" radius={[4, 4, 0, 0]} />
-            <Line type="monotone" dataKey="revenue" name="Revenue" stroke="#60a5fa" strokeWidth={2.5} dot={false} />
+            <Line type="monotone" dataKey="revenue" name="Revenue" stroke="var(--accent)" strokeWidth={2.5} dot={false} />
             <Line type="monotone" dataKey="profit" name="Profit" stroke="#22c55e" strokeWidth={2.5} dot={false} />
           </ComposedChart>
         </ResponsiveContainer>
@@ -209,8 +209,8 @@ function OperationsChart({ projections }) {
                 <stop offset="100%" stopColor="#a78bfa" stopOpacity={0} />
               </linearGradient>
               <linearGradient id="war-shipments" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.28} />
-                <stop offset="100%" stopColor="#38bdf8" stopOpacity={0} />
+                <stop offset="0%" stopColor="var(--info)" stopOpacity={0.28} />
+                <stop offset="100%" stopColor="var(--info)" stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid stroke="rgba(148, 163, 184, .12)" vertical={false} />
@@ -226,7 +226,7 @@ function OperationsChart({ projections }) {
             />
             <Legend />
             <Area type="monotone" dataKey="inventoryUnits" name="Inventory" stroke="#a78bfa" fill="url(#war-inventory)" strokeWidth={2.3} />
-            <Area type="monotone" dataKey="shipmentUnits" name="Shipments" stroke="#38bdf8" fill="url(#war-shipments)" strokeWidth={2.3} />
+            <Area type="monotone" dataKey="shipmentUnits" name="Shipments" stroke="var(--info)" fill="url(#war-shipments)" strokeWidth={2.3} />
             <Line type="monotone" dataKey="shortageUnits" name="Shortage" stroke="#f87171" strokeWidth={2} dot={false} />
           </AreaChart>
         </ResponsiveContainer>

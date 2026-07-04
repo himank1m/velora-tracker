@@ -91,9 +91,9 @@
 
 .coo-hero-actions > button {
   align-items: center;
-  background: linear-gradient(135deg, #0f766e, #2563eb);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 62%, var(--green)), var(--accent));
   border-radius: 12px;
-  color: #fff;
+  color: var(--accent-contrast);
   display: flex;
   font-weight: 850;
   gap: 8px;
@@ -404,7 +404,7 @@
 
 .coo-insight-card > button:hover {
   background: var(--blue-soft);
-  color: #bfdbfe;
+  color: color-mix(in srgb, var(--accent) 28%, var(--ink));
 }
 
 .coo-severity {

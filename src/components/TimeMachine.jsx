@@ -216,8 +216,8 @@ function HistoricalChart({ title, description, data, firstKey, secondKey, firstL
             <AreaChart data={data} margin={{ top: 10, right: 14, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id={`${firstKey}-fill`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#60a5fa" stopOpacity={0.34} />
-                  <stop offset="100%" stopColor="#60a5fa" stopOpacity={0} />
+                  <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.34} />
+                  <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id={`${secondKey}-fill`} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#22c55e" stopOpacity={0.28} />
@@ -244,7 +244,7 @@ function HistoricalChart({ title, description, data, firstKey, secondKey, firstL
                 type="monotone"
                 dataKey={firstKey}
                 name={firstLabel}
-                stroke="#60a5fa"
+                stroke="var(--accent)"
                 strokeWidth={2.5}
                 fill={`url(#${firstKey}-fill)`}
               />

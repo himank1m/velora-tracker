@@ -1,8 +1,8 @@
 .product-page {
   background:
     linear-gradient(135deg, rgba(8, 13, 23, .98), rgba(15, 23, 42, .92)),
-    radial-gradient(circle at 15% -10%, rgba(79, 140, 255, .28), transparent 34rem),
-    radial-gradient(circle at 90% 5%, rgba(56, 189, 248, .13), transparent 30rem),
+    radial-gradient(circle at 15% -10%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 34rem),
+    radial-gradient(circle at 90% 5%, color-mix(in srgb, var(--info) 13%, transparent), transparent 30rem),
     #08111f;
   color: var(--ink);
   min-height: 100vh;
@@ -63,9 +63,9 @@
 
 .product-brand span {
   align-items: center;
-  background: linear-gradient(135deg, #4f8cff, #38bdf8);
+  background: linear-gradient(135deg, var(--accent), var(--info));
   border-radius: 16px;
-  color: #fff;
+  color: var(--accent-contrast);
   display: grid;
   font-weight: 950;
   height: 48px;
@@ -206,7 +206,7 @@
 }
 
 .demo-flow span {
-  color: #93c5fd;
+  color: color-mix(in srgb, var(--accent) 34%, var(--ink));
   font-size: 11px;
   font-weight: 900;
 }
@@ -293,7 +293,7 @@
 .feature-grid svg,
 .demo-sections svg,
 .showcase-grid svg {
-  color: #93c5fd;
+  color: color-mix(in srgb, var(--accent) 34%, var(--ink));
 }
 
 .demo-sections article {
@@ -319,8 +319,8 @@
 }
 
 .demo-sections article p svg {
-  background: rgba(147, 197, 253, .1);
-  border: 1px solid rgba(147, 197, 253, .18);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
   border-radius: 10px;
   box-sizing: content-box;
   flex: 0 0 auto;
@@ -333,7 +333,7 @@
 .showcase-band {
   align-items: center;
   background:
-    linear-gradient(135deg, rgba(79, 140, 255, .18), rgba(56, 189, 248, .08)),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, transparent), color-mix(in srgb, var(--info) 8%, transparent)),
     rgba(15, 23, 42, .74);
   border: 1px solid var(--line);
   border-radius: 28px;
@@ -382,7 +382,7 @@
 }
 
 .setup-progress span {
-  background: linear-gradient(90deg, #4f8cff, #22c55e);
+  background: linear-gradient(90deg, var(--accent), var(--green));
   display: block;
   height: 100%;
 }
@@ -446,8 +446,8 @@
 
 .tour-layout aside button.active {
   background: var(--blue-soft);
-  border-color: rgba(147, 197, 253, .18);
-  color: #bfdbfe;
+  border-color: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: color-mix(in srgb, var(--accent) 28%, var(--ink));
 }
 
 .tour-layout section {
@@ -468,7 +468,7 @@
   align-items: center;
   background: var(--blue-soft);
   border-radius: 999px;
-  color: #93c5fd;
+  color: color-mix(in srgb, var(--accent) 34%, var(--ink));
   display: inline-flex;
   flex: 0 0 auto;
   font-weight: 900;
@@ -496,7 +496,7 @@
 }
 
 .release-list span {
-  color: #93c5fd;
+  color: color-mix(in srgb, var(--accent) 34%, var(--ink));
   display: block;
   font-size: 24px;
   font-weight: 950;

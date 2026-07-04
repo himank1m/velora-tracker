@@ -39,6 +39,7 @@ import {
   brandModes,
   dashboardStyles,
   densityOptions,
+  readableTextOn,
   resolveTheme,
   themePresets,
 } from '../services/themeService';
@@ -731,6 +732,7 @@ export function SettingsCenter({
                 '--preview-ink': preset.tokens.ink,
                 '--preview-muted': preset.tokens.muted,
                 '--preview-accent': preset.id === activePreset.id ? activeAppearance.accentColor || preset.tokens.accent : preset.tokens.accent,
+                '--preview-accent-contrast': readableTextOn(preset.id === activePreset.id ? activeAppearance.accentColor || preset.tokens.accent : preset.tokens.accent),
               }}>
                 <div className="preview-kpi">
                   <span>Revenue</span>
