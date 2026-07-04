@@ -1948,6 +1948,15 @@ kbd {
   overflow-wrap: anywhere;
 }
 
+.metric-card > div > strong {
+  margin-right: 8px;
+}
+
+.metric-card > div > strong + small {
+  display: inline-block;
+  margin-top: 10px;
+}
+
 .dashboard-grid .metric strong,
 .metrics-grid .metric strong {
   font-size: clamp(16px, 1.2vw, 23px);
