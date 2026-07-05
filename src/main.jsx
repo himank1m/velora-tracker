@@ -1520,10 +1520,10 @@ function toCustomerRow(customer, userId, includeEnterprise = true) {
     email: customer.email,
     location: customer.location,
     notes: customer.notes,
-    department: customer.department,
     ...(userId ? { created_by: userId } : {}),
   };
   if (includeEnterprise) Object.assign(row, {
+    department: customer.department,
     customer_type: customer.customerType,
     country: customer.country,
     city: customer.city,
@@ -2665,6 +2665,7 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
   const [leaveRequests, setLeaveRequests] = useState([]);
   const [performanceNotes, setPerformanceNotes] = useState([]);
   const [phase2Ready, setPhase2Ready] = useState(false);
+  const [customerEnterpriseReady, setCustomerEnterpriseReady] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState(null);
@@ -3184,10 +3185,24 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
       persistGuestPatch({ customers: next });
       return saved;
     }
-    const query = editingId
-      ? scopeQuery(supabase.from('customers').update(toCustomerRow(customer, null, phase2Ready)).eq('id', editingId)).select().single()
-      : supabase.from('customers').insert(scopeRow(toCustomerRow(customer, user.id, phase2Ready))).select().single();
-    const saved = fromCustomerRow(await runRequest(query));
+    const customerSaveQuery = (includeEnterprise) => editingId
+      ? scopeQuery(supabase.from('customers').update(toCustomerRow(customer, null, includeEnterprise)).eq('id', editingId)).select().single()
+      : supabase.from('customers').insert(scopeRow(toCustomerRow(customer, user.id, includeEnterprise))).select().single();
+    const includeCustomerEnterprise = phase2Ready && customerEnterpriseReady;
+    let saved;
+    try {
+      saved = fromCustomerRow(await runRequest(customerSaveQuery(includeCustomerEnterprise), 'save customer'));
+    } catch (requestError) {
+      if (!includeCustomerEnterprise || !isOptionalSchemaError(requestError)) throw requestError;
+      saved = fromCustomerRow(await runRequest(customerSaveQuery(false), 'save customer with base schema'));
+      setCustomerEnterpriseReady(false);
+      setError('');
+      recordHealthEvent({
+        type: 'supabase-query',
+        message: 'Customer optional columns are unavailable, so Velora saved the customer using the base schema.',
+        context: { operation: 'save customer fallback', code: requestError.code },
+      });
+    }
     setCustomers((current) => editingId ? current.map((item) => item.id === editingId ? saved : item) : [saved, ...current]);
     return saved;
   }
