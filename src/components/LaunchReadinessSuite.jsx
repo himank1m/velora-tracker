@@ -131,6 +131,129 @@ function moduleRows(records, moduleName) {
   return (records || []).map((record) => ({ module: moduleName, ...record }));
 }
 
+const restoreDataKeys = {
+  vehicles: [],
+  orders: [],
+  quotes: [],
+  customers: [],
+  shipments: [],
+  procurementRequests: [],
+  suppliers: [],
+  financeRecords: [],
+  documents: [],
+};
+
+const moduleAliases = {
+  inventory: 'vehicles',
+  vehicle: 'vehicles',
+  vehicles: 'vehicles',
+  orders: 'orders',
+  order: 'orders',
+  quotes: 'quotes',
+  quote: 'quotes',
+  customers: 'customers',
+  customer: 'customers',
+  shipments: 'shipments',
+  shipment: 'shipments',
+  procurement: 'procurementRequests',
+  procurementrequests: 'procurementRequests',
+  procurement_requests: 'procurementRequests',
+  suppliers: 'suppliers',
+  supplier: 'suppliers',
+  finance: 'financeRecords',
+  financerecords: 'financeRecords',
+  finance_records: 'financeRecords',
+  documents: 'documents',
+  document: 'documents',
+};
+
+function cleanBackupValue(value) {
+  const text = String(value ?? '').trim();
+  if (text.toLowerCase() === 'true') return true;
+  if (text.toLowerCase() === 'false') return false;
+  return text;
+}
+
+function parseBackupCsvLine(line) {
+  const cells = [];
+  let current = '';
+  let inQuotes = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index];
+    const next = line[index + 1];
+    if (char === '"' && inQuotes && next === '"') {
+      current += '"';
+      index += 1;
+    } else if (char === '"') {
+      inQuotes = !inQuotes;
+    } else if (char === ',' && !inQuotes) {
+      cells.push(current);
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  cells.push(current);
+  return cells;
+}
+
+function parseBackupCsv(text) {
+  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter((line) => line.trim());
+  if (!lines.length) return [];
+  const headers = parseBackupCsvLine(lines[0]).map((header) => header.trim());
+  return lines.slice(1).map((line) => {
+    const cells = parseBackupCsvLine(line);
+    return headers.reduce((row, header, index) => {
+      row[header] = cleanBackupValue(cells[index]);
+      return row;
+    }, {});
+  });
+}
+
+function emptyBackupData() {
+  return Object.fromEntries(Object.keys(restoreDataKeys).map((key) => [key, []]));
+}
+
+function normalizeModuleName(value) {
+  return String(value || '').replace(/[^a-zA-Z_]/g, '').toLowerCase();
+}
+
+function backupDataFromCsv(rows) {
+  const data = emptyBackupData();
+  rows.forEach((row) => {
+    const moduleName = row.module || row.Module || row.section || row.Section || '';
+    const key = moduleAliases[normalizeModuleName(moduleName)];
+    if (!key) return;
+    const record = { ...row };
+    delete record.module;
+    delete record.Module;
+    delete record.section;
+    delete record.Section;
+    data[key].push(record);
+  });
+  return data;
+}
+
+function normalizeBackupPayload(raw) {
+  const source = raw?.data && typeof raw.data === 'object' ? raw.data : raw;
+  const data = emptyBackupData();
+  Object.keys(data).forEach((key) => {
+    data[key] = Array.isArray(source?.[key]) ? source[key] : [];
+  });
+  return {
+    metadata: raw?.metadata || {},
+    data,
+  };
+}
+
+function recordKey(record, keys) {
+  return keys.map((key) => String(record?.[key] ?? '').trim().toLowerCase()).find(Boolean) || '';
+}
+
+function restoreDisplayName(record, keys) {
+  return keys.map((key) => record?.[key]).find(Boolean) || record?.id || record?.name || 'backup record';
+}
+
 export function BackupRecoveryCenter({
   company,
   user,
@@ -146,7 +269,20 @@ export function BackupRecoveryCenter({
   financeRecords,
   documents,
   alerts,
+  saveVehicle,
+  saveOrder,
+  saveQuote,
+  saveCustomer,
+  saveShipment,
+  saveProcurementRequest,
+  saveSupplier,
+  saveFinanceRecord,
+  restoreDocumentMetadata,
 }) {
+  const [restorePreview, setRestorePreview] = useState(null);
+  const [restoreMessage, setRestoreMessage] = useState('');
+  const [restoreBusy, setRestoreBusy] = useState(false);
+
   const payload = useMemo(() => buildBackupPayload({
     company,
     user,
@@ -175,17 +311,103 @@ export function BackupRecoveryCenter({
     ...moduleRows(documents, 'Documents'),
   ];
 
+  const restoreConfigs = useMemo(() => [
+    { key: 'vehicles', label: 'Inventory', current: vehicles, keys: ['id'], titleKeys: ['id', 'brand', 'model'], save: saveVehicle ? (row) => saveVehicle(row, '') : null },
+    { key: 'orders', label: 'Orders', current: orders, keys: ['id', 'orderNumber'], titleKeys: ['orderNumber', 'customerName'], save: saveOrder ? (row) => saveOrder(row, '') : null },
+    { key: 'quotes', label: 'Quotes', current: quotes, keys: ['quoteId'], titleKeys: ['quoteId', 'customerName'], save: saveQuote ? (row) => saveQuote(row, '') : null },
+    { key: 'customers', label: 'Customers', current: customers, keys: ['id', 'email', 'name'], titleKeys: ['name', 'email'], save: saveCustomer ? (row) => saveCustomer(row, '') : null },
+    { key: 'shipments', label: 'Shipments', current: shipments, keys: ['shipmentId'], titleKeys: ['shipmentId', 'customerName'], save: saveShipment ? (row) => saveShipment(row, '') : null },
+    { key: 'procurementRequests', label: 'Procurement', current: procurementRequests, keys: ['procurementId'], titleKeys: ['procurementId', 'vehicleBrand', 'vehicleModel'], save: saveProcurementRequest ? (row) => saveProcurementRequest(row, '') : null },
+    { key: 'suppliers', label: 'Suppliers', current: suppliers, keys: ['id', 'email', 'supplierName'], titleKeys: ['supplierName', 'email'], save: saveSupplier ? (row) => saveSupplier(row, '') : null },
+    { key: 'financeRecords', label: 'Finance', current: financeRecords, keys: ['id', 'orderId'], titleKeys: ['orderId', 'paymentStatus'], save: saveFinanceRecord ? (row) => saveFinanceRecord(row, '') : null },
+    { key: 'documents', label: 'Documents', current: documents, keys: ['id', 'storagePath', 'fileName'], titleKeys: ['fileName', 'category'], save: restoreDocumentMetadata ? (row) => restoreDocumentMetadata(row) : null },
+  ], [customers, documents, financeRecords, orders, procurementRequests, quotes, restoreDocumentMetadata, saveCustomer, saveFinanceRecord, saveOrder, saveProcurementRequest, saveQuote, saveShipment, saveSupplier, saveVehicle, shipments, suppliers, vehicles]);
+
+  const restorePlan = useMemo(() => {
+    if (!restorePreview) return [];
+    return restoreConfigs.map((config) => {
+      const rows = restorePreview.data[config.key] || [];
+      const existing = new Set((config.current || []).flatMap((item) => config.keys.map((key) => String(item?.[key] ?? '').trim().toLowerCase()).filter(Boolean)));
+      const seen = new Set();
+      const missing = [];
+      rows.forEach((row) => {
+        const key = recordKey(row, config.keys) || JSON.stringify(row);
+        if (existing.has(key) || seen.has(key)) return;
+        seen.add(key);
+        missing.push(row);
+      });
+      return {
+        ...config,
+        total: rows.length,
+        skipped: rows.length - missing.length,
+        missing,
+      };
+    }).filter((item) => item.total);
+  }, [restoreConfigs, restorePreview]);
+
+  const restoreTotals = restorePlan.reduce((total, item) => ({
+    total: total.total + item.total,
+    missing: total.missing + item.missing.length,
+    skipped: total.skipped + item.skipped,
+  }), { total: 0, missing: 0, skipped: 0 });
+
+  async function handleRestoreFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setRestoreBusy(false);
+    setRestoreMessage('Reading backup file...');
+    try {
+      const text = await file.text();
+      const isCsv = /\.csv$/i.test(file.name) || file.type.includes('csv');
+      const parsed = isCsv
+        ? { metadata: { sourceFile: file.name, importedAt: new Date().toISOString() }, data: backupDataFromCsv(parseBackupCsv(text)) }
+        : normalizeBackupPayload(JSON.parse(text));
+      setRestorePreview({ ...parsed, fileName: file.name });
+      setRestoreMessage('Backup loaded. Review the preview before restoring missing records.');
+    } catch (error) {
+      setRestorePreview(null);
+      setRestoreMessage(error.message || 'Could not read this backup file.');
+    }
+  }
+
+  async function restoreMissingRecords() {
+    if (!restorePlan.length || !restoreTotals.missing) return;
+    setRestoreBusy(true);
+    setRestoreMessage('Restoring missing records...');
+    const failures = [];
+    let restored = 0;
+    for (const modulePlan of restorePlan) {
+      for (const row of modulePlan.missing) {
+        if (!modulePlan.save) {
+          failures.push({ module: modulePlan.label, record: restoreDisplayName(row, modulePlan.titleKeys), error: 'Restore handler is unavailable.' });
+          continue;
+        }
+        try {
+          await modulePlan.save(row);
+          restored += 1;
+        } catch (error) {
+          failures.push({ module: modulePlan.label, record: restoreDisplayName(row, modulePlan.titleKeys), error: error.message || 'Restore failed.' });
+        }
+      }
+    }
+    setRestoreBusy(false);
+    setRestoreMessage(failures.length
+      ? `Restored ${restored} record(s). ${failures.length} record(s) need review. First issue: ${failures[0].module} / ${failures[0].record}: ${failures[0].error}`
+      : `Restore complete. ${restored} missing record(s) were added without overwriting existing data.`);
+  }
+
   const stamp = safeFileStamp();
   return (
     <div className="launch-page">
       <header className="launch-hero">
         <p className="eyebrow">Backup and recovery</p>
         <h1>Data safety center</h1>
-        <p>Export authorized company data for audit, archive, migration planning, and recovery preparation. Restore writes are intentionally disabled in this phase.</p>
+        <p>Export authorized company data for audit, archive, migration planning, and safe recovery. Import JSON or CSV backups to restore missing records without overwriting existing data.</p>
       </header>
       <div className="launch-grid three">
         <Metric icon={Database} label="Authorized records" value={exportRows.length} detail="Current role-scoped dataset" />
-        <Metric icon={ShieldCheck} label="Restore mode" value="Prepared only" detail="No destructive import actions" tone="success" />
+        <Metric icon={ShieldCheck} label="Restore mode" value="Insert missing" detail="No overwrite or delete actions" tone="success" />
         <Metric icon={Lock} label="Financial scope" value={canViewFinancials ? 'Included' : 'Restricted'} detail="Export follows current role access" tone={canViewFinancials ? 'default' : 'warning'} />
       </div>
       <Panel
@@ -205,13 +427,52 @@ export function BackupRecoveryCenter({
         </div>
         <div className="safety-list">
           <div><ShieldCheck size={18} /><span>Exports contain only data already loaded for this role.</span></div>
-          <div><AlertTriangle size={18} /><span>Restore actions must be reviewed manually before any database write.</span></div>
+          <div><AlertTriangle size={18} /><span>Restore imports add missing records only. Existing records are never overwritten or deleted.</span></div>
           <div><UploadCloud size={18} /><span>Keep backup files encrypted when stored outside Velora OS.</span></div>
+        </div>
+      </Panel>
+      <Panel
+        eyebrow="Restore import"
+        title="Import backup to recover missing data"
+        description="Upload a Velora JSON backup or exported CSV backup, preview what is missing, then restore only records that are absent from the current workspace."
+      >
+        <div className="restore-import-shell">
+          <label className="restore-dropzone">
+            <UploadCloud size={24} />
+            <strong>Choose JSON or CSV backup</strong>
+            <span>Velora checks the file first and never deletes or overwrites existing data.</span>
+            <input type="file" accept=".json,.csv,application/json,text/csv" onChange={handleRestoreFile} />
+          </label>
+          <div className="restore-summary-card">
+            <small>Restore preview</small>
+            <strong>{restorePreview ? restorePreview.fileName : 'No backup selected'}</strong>
+            <span>{restorePreview ? `${restoreTotals.missing} missing of ${restoreTotals.total} imported record(s). ${restoreTotals.skipped} already exist.` : 'Upload a backup to see recoverable records.'}</span>
+            <button type="button" onClick={restoreMissingRecords} disabled={!restoreTotals.missing || restoreBusy}>
+              <Save size={17} />
+              {restoreBusy ? 'Restoring...' : 'Restore missing records'}
+            </button>
+          </div>
+        </div>
+        {restorePreview && (
+          <div className="restore-module-grid">
+            {restorePlan.map((item) => (
+              <article key={item.key}>
+                <small>{item.label}</small>
+                <strong>{item.missing.length}</strong>
+                <span>{item.skipped} already present / {item.total} imported</span>
+              </article>
+            ))}
+          </div>
+        )}
+        {restoreMessage && <div className="restore-message"><CheckCircle2 size={17} /><span>{restoreMessage}</span></div>}
+        <div className="safety-list">
+          <div><Lock size={18} /><span>Role permissions still apply. Restricted modules will be skipped with a review message.</span></div>
+          <div><FileArchive size={18} /><span>Document recovery restores metadata only; re-upload file objects if Supabase Storage files were also lost.</span></div>
         </div>
       </Panel>
       <Panel eyebrow="Restore preparation" title="Recovery checklist">
         <div className="launch-checklist">
-          {['Confirm target Supabase project', 'Verify user and role ownership', 'Validate company scope', 'Review financial access', 'Run restore in a staging project first'].map((item) => (
+          {['Confirm target Supabase project', 'Verify user and role ownership', 'Validate company scope', 'Review financial access', 'Prefer a staging restore before production recovery'].map((item) => (
             <div key={item}><CheckCircle2 size={17} /><span>{item}</span></div>
           ))}
         </div>

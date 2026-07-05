@@ -3575,6 +3575,54 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
     }
   }
 
+  async function restoreDocumentMetadata(documentRecord) {
+    if (!permissions?.canManageDocuments()) throw new Error('Your role cannot restore document metadata.');
+    const fileName = documentRecord.fileName || 'Restored backup document';
+    const restoredNotes = [
+      documentRecord.notes,
+      'Restored from backup metadata. Re-upload the file if the Supabase Storage object is missing.',
+    ].filter(Boolean).join('\n');
+
+    if (guestMode) {
+      const saved = {
+        ...documentRecord,
+        id: documentRecord.id || guestId('document'),
+        fileName,
+        fileType: documentRecord.fileType || 'application/octet-stream',
+        fileSize: numberValue(documentRecord.fileSize),
+        storagePath: documentRecord.storagePath || '',
+        notes: restoredNotes,
+        uploadedAt: documentRecord.uploadedAt || new Date().toISOString(),
+      };
+      const next = [saved, ...documents];
+      setDocuments(next);
+      persistGuestPatch({ documents: next });
+      return saved;
+    }
+
+    if (!phase2Ready) throw new Error('Install the Phase 2 Supabase migration before restoring document metadata.');
+    const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, '-');
+    const storagePath = documentRecord.storagePath || `restored-metadata/${user.id}/${Date.now()}-${safeName}`;
+    const row = {
+      ...(isUuid(documentRecord.id) ? { id: documentRecord.id } : {}),
+      file_name: fileName,
+      file_type: documentRecord.fileType || 'application/octet-stream',
+      file_size: numberValue(documentRecord.fileSize),
+      category: documentRecord.category || 'Other',
+      linked_module: documentRecord.linkedModule || null,
+      linked_record_id: documentRecord.linkedRecordId || null,
+      storage_path: storagePath,
+      notes: restoredNotes,
+      uploaded_by: user.id,
+    };
+    const saved = fromDocumentRow(await runRequest(
+      supabase.from('documents').insert(scopeRow(row)).select().single(),
+      'restore document metadata',
+    ));
+    setDocuments((current) => [saved, ...current]);
+    return saved;
+  }
+
   async function openDocument(documentRecord) {
     if (guestMode) {
       window.alert(documentRecord.notes || 'Guest mode document preview only. No file is stored.');
@@ -8625,7 +8673,7 @@ function App() {
             {activePage === 'Reports' && <Reports vehicles={vehicles} orders={orders} customers={customers} shipments={shipments} procurementRequests={procurementRequests} suppliers={suppliers} employees={employees} payrollRecords={payrollRecords} attendanceRecords={attendanceRecords} hrDepartments={hrDepartments} />}
             {activePage === 'Alerts Center' && <AlertsCenter alerts={alerts} />}
             {activePage === 'Notifications' && <NotificationCenter alerts={alerts} orders={orders} shipments={shipments} procurementRequests={procurementRequests} financeRecords={permissions.canViewFinancials() ? financeRecords : []} healthEvents={healthEvents} onNavigate={goToPage} />}
-            {activePage === 'Backup & Recovery' && <BackupRecoveryCenter company={ecosystem.currentCompany} user={user} role={permissions.role} canViewFinancials={permissions.canViewFinancials()} vehicles={vehicles} orders={orders} quotes={quotes} customers={customers} shipments={shipments} procurementRequests={procurementRequests} suppliers={suppliers} financeRecords={financeRecords} documents={documents} alerts={alerts} />}
+            {activePage === 'Backup & Recovery' && <BackupRecoveryCenter company={ecosystem.currentCompany} user={user} role={permissions.role} canViewFinancials={permissions.canViewFinancials()} vehicles={vehicles} orders={orders} quotes={quotes} customers={customers} shipments={shipments} procurementRequests={procurementRequests} suppliers={suppliers} financeRecords={financeRecords} documents={documents} alerts={alerts} saveVehicle={saveVehicle} saveOrder={saveOrder} saveQuote={saveQuote} saveCustomer={saveCustomer} saveShipment={saveShipment} saveProcurementRequest={saveProcurementRequest} saveSupplier={saveSupplier} saveFinanceRecord={saveFinanceRecord} restoreDocumentMetadata={restoreDocumentMetadata} />}
             {activePage === 'Settings' && <SettingsCenter theme={theme} setTheme={setTheme} appearance={appearance} updateAppearance={updateAppearance} resetAppearance={resetAppearance} user={user} company={ecosystem.currentCompany} companies={ecosystem.companies} currentCompanyId={ecosystem.currentCompanyId} setCurrentCompanyId={ecosystem.setCurrentCompanyId} saveCompany={ecosystem.saveCompany} canManageCompany={permissions.isExecutive} />}
             {activePage === 'User Management' && <UserRoleManagement currentUser={user} permissions={permissions} />}
             {activePage === 'Release Notes' && <ReleaseNotesCenter />}

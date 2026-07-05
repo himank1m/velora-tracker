@@ -216,6 +216,142 @@
   margin-top: 16px;
 }
 
+.restore-import-shell {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr);
+}
+
+.restore-dropzone,
+.restore-summary-card,
+.restore-module-grid article,
+.restore-message {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--panel-elevated) 72%, transparent), color-mix(in srgb, var(--panel-solid) 56%, transparent)),
+    var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+
+.restore-dropzone {
+  align-items: center;
+  cursor: pointer;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  min-height: 190px;
+  padding: 24px;
+  position: relative;
+  text-align: center;
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+
+.restore-dropzone:hover {
+  background: color-mix(in srgb, var(--blue) 8%, var(--panel));
+  border-color: color-mix(in srgb, var(--blue) 36%, var(--line));
+  transform: translateY(-1px);
+}
+
+.restore-dropzone svg {
+  background: var(--blue-soft);
+  border: 1px solid color-mix(in srgb, var(--blue) 24%, transparent);
+  border-radius: 16px;
+  color: color-mix(in srgb, var(--blue) 42%, var(--ink));
+  height: 52px;
+  padding: 13px;
+  width: 52px;
+}
+
+.restore-dropzone strong,
+.restore-summary-card strong {
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.restore-dropzone span,
+.restore-summary-card span,
+.restore-module-grid span {
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.restore-dropzone input {
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+}
+
+.restore-summary-card {
+  align-content: start;
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+}
+
+.restore-summary-card small,
+.restore-module-grid small {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.restore-summary-card button {
+  align-items: center;
+  background: linear-gradient(135deg, var(--blue), color-mix(in srgb, var(--blue) 68%, var(--info)));
+  border: 1px solid color-mix(in srgb, var(--blue) 30%, transparent);
+  border-radius: 13px;
+  color: var(--accent-contrast);
+  display: inline-flex;
+  font-weight: 900;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 4px;
+  min-height: 42px;
+  padding: 10px 14px;
+}
+
+.restore-summary-card button:disabled {
+  cursor: not-allowed;
+  filter: grayscale(.25);
+  opacity: .52;
+}
+
+.restore-module-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  margin-top: 14px;
+}
+
+.restore-module-grid article {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px;
+}
+
+.restore-module-grid strong {
+  color: var(--ink);
+  font-size: 28px;
+  line-height: 1;
+}
+
+.restore-message {
+  align-items: center;
+  color: var(--ink);
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 13px 14px;
+}
+
+.restore-message svg {
+  color: var(--green);
+  flex: 0 0 auto;
+}
+
 .safety-list div,
 .launch-checklist div,
 .readiness-list > div {
@@ -1143,6 +1279,7 @@
   .server-form,
   .server-primary-strip,
   .server-facts,
+  .restore-import-shell,
   .invite-form {
     grid-template-columns: 1fr;
   }
@@ -1199,6 +1336,7 @@
 
   .theme-preset-grid,
   .theme-preset-meta,
+  .restore-module-grid,
   .server-detail-card,
   .server-list > button {
     grid-template-columns: 1fr;
