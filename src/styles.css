@@ -196,6 +196,14 @@ textarea:focus-visible {
   box-shadow: 0 16px 36px var(--accent-glow);
 }
 
+.brand-mark span img {
+  border-radius: 10px;
+  display: block;
+  max-height: 34px;
+  max-width: 34px;
+  object-fit: contain;
+}
+
 .brand-mark strong,
 .brand-mark small,
 .user-profile strong,

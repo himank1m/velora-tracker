@@ -824,6 +824,38 @@ export function SettingsCenter({
     setNotice('Appearance preferences saved.');
   }
 
+  function handleLogoUpload(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setNotice('Choose an image file for the workspace logo.');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setNotice('Logo image must be 2 MB or smaller.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      updateAppearance?.({ logoUrl: reader.result, brandMode: 'Custom logo' });
+      const next = { ...branding, logoUrl: reader.result, brandMode: 'Custom logo' };
+      setBranding(next);
+      localStorage.setItem('velora-branding-preferences', JSON.stringify(next));
+      setNotice('Logo uploaded and saved locally.');
+    };
+    reader.onerror = () => setNotice('Logo upload failed. Try another image.');
+    reader.readAsDataURL(file);
+  }
+
+  function clearLogo() {
+    updateAppearance?.({ logoUrl: '', brandMode: 'Velora mark' });
+    const next = { ...branding, logoUrl: '', brandMode: 'Velora mark' };
+    setBranding(next);
+    localStorage.setItem('velora-branding-preferences', JSON.stringify(next));
+    setNotice('Logo removed.');
+  }
+
   function resetThemeStudio() {
     resetAppearance?.();
     setNotice('Theme Studio reset to Velora defaults.');
@@ -963,14 +995,37 @@ export function SettingsCenter({
           </label>
           <label>
             <span>Logo mode</span>
-            <select value={activeAppearance.brandMode || branding.logoMode || 'Velora mark'} onChange={(event) => updateBranding('brandMode', event.target.value)}>
+            <select value={activeAppearance.brandMode || branding.brandMode || 'Velora mark'} onChange={(event) => updateBranding('brandMode', event.target.value)}>
               {brandModes.map((mode) => <option key={mode}>{mode}</option>)}
             </select>
           </label>
-          <label>
-            <span>Logo URL foundation</span>
-            <input value={activeAppearance.logoUrl || ''} onChange={(event) => updateAppearanceSetting('logoUrl', event.target.value)} placeholder="Optional future hosted logo URL" />
-          </label>
+          <div className="logo-manager">
+            <div className="logo-preview">
+              {activeAppearance.logoUrl || branding.logoUrl ? (
+                <img src={activeAppearance.logoUrl || branding.logoUrl} alt="Workspace logo preview" />
+              ) : (
+                <span>{(activeAppearance.displayName || branding.displayName || company?.name || 'Velora').slice(0, 2).toUpperCase()}</span>
+              )}
+            </div>
+            <div className="logo-controls">
+              <label>
+                <span>Logo image</span>
+                <input type="file" accept="image/*" onChange={handleLogoUpload} />
+              </label>
+              <label>
+                <span>Hosted logo URL</span>
+                <input
+                  value={activeAppearance.logoUrl || branding.logoUrl || ''}
+                  onChange={(event) => {
+                    updateAppearance?.({ logoUrl: event.target.value, brandMode: event.target.value ? 'Custom logo' : activeAppearance.brandMode });
+                    updateBranding('logoUrl', event.target.value);
+                  }}
+                  placeholder="https://example.com/logo.png"
+                />
+              </label>
+              <button type="button" className="secondary-action" onClick={clearLogo}>Remove logo</button>
+            </div>
+          </div>
         </div>
       </Panel>
       <Panel eyebrow="Theme Studio" title="Appearance control room" description="Preview, apply, and recover professional Velora OS themes without changing business data.">

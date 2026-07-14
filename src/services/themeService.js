@@ -149,7 +149,7 @@ export const themePresets = [
 
 export const densityOptions = ['Comfortable', 'Compact', 'Executive'];
 export const dashboardStyles = ['Classic', 'Command Center', 'Minimal', 'Executive'];
-export const brandModes = ['Velora mark', 'Company initials', 'Text only', 'Branded workspace'];
+export const brandModes = ['Velora mark', 'Company initials', 'Custom logo', 'Text only', 'Branded workspace'];
 
 export const defaultAppearance = {
   themeId: 'velora-dark',

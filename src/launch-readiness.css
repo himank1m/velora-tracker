@@ -429,6 +429,63 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.logo-manager {
+  align-items: stretch;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--panel-elevated) 72%, transparent), color-mix(in srgb, var(--panel-solid) 56%, transparent)),
+    var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  display: grid;
+  gap: 16px;
+  grid-column: 1 / -1;
+  grid-template-columns: 140px minmax(0, 1fr);
+  padding: 16px;
+}
+
+.logo-preview {
+  align-items: center;
+  background: var(--blue-soft);
+  border: 1px solid color-mix(in srgb, var(--blue) 28%, transparent);
+  border-radius: 18px;
+  display: grid;
+  justify-items: center;
+  min-height: 132px;
+  overflow: hidden;
+  padding: 12px;
+}
+
+.logo-preview img {
+  display: block;
+  max-height: 100px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.logo-preview span {
+  align-items: center;
+  background: linear-gradient(135deg, var(--blue), color-mix(in srgb, var(--blue) 68%, var(--info)));
+  border-radius: 16px;
+  color: var(--accent-contrast);
+  display: grid;
+  font-size: 22px;
+  font-weight: 950;
+  height: 72px;
+  justify-items: center;
+  width: 72px;
+}
+
+.logo-controls {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.logo-controls input[type="file"] {
+  cursor: pointer;
+  padding: 12px;
+}
+
 .launch-form label,
 .preference-list label {
   display: grid;
@@ -1337,6 +1394,7 @@
   .theme-preset-grid,
   .theme-preset-meta,
   .restore-module-grid,
+  .logo-manager,
   .server-detail-card,
   .server-list > button {
     grid-template-columns: 1fr;

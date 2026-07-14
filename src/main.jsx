@@ -1878,12 +1878,12 @@ function toShipmentRow(shipment, userId, includeEnterprise = true) {
     eta: shipment.eta,
     status: shipment.status,
     notes: shipment.notes,
-    location_name: shipment.locationName,
-    department: shipment.department,
     ...(userId ? { created_by: userId } : {}),
   };
   if (includeEnterprise) Object.assign(row, {
     customer_id: shipment.customerId || null,
+    location_name: shipment.locationName,
+    department: shipment.department,
     destination_city: shipment.destinationCity,
     origin_country: shipment.originCountry,
     origin_city: shipment.originCity,
@@ -2666,6 +2666,7 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
   const [performanceNotes, setPerformanceNotes] = useState([]);
   const [phase2Ready, setPhase2Ready] = useState(false);
   const [customerEnterpriseReady, setCustomerEnterpriseReady] = useState(true);
+  const [shipmentEnterpriseReady, setShipmentEnterpriseReady] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState(null);
@@ -3228,10 +3229,24 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
       persistGuestPatch({ shipments: next });
       return saved;
     }
-    const query = editingId
-      ? scopeQuery(supabase.from('shipments').update(toShipmentRow(shipmentToSave, null, phase2Ready)).eq('shipment_id', editingId)).select().single()
-      : supabase.from('shipments').insert(scopeRow(toShipmentRow(shipmentToSave, user.id, phase2Ready))).select().single();
-    const saved = fromShipmentRow(await runRequest(query));
+    const shipmentSaveQuery = (includeEnterprise) => editingId
+      ? scopeQuery(supabase.from('shipments').update(toShipmentRow(shipmentToSave, null, includeEnterprise)).eq('shipment_id', editingId)).select().single()
+      : supabase.from('shipments').insert(scopeRow(toShipmentRow(shipmentToSave, user.id, includeEnterprise))).select().single();
+    const includeShipmentEnterprise = phase2Ready && shipmentEnterpriseReady;
+    let saved;
+    try {
+      saved = fromShipmentRow(await runRequest(shipmentSaveQuery(includeShipmentEnterprise), 'save shipment'));
+    } catch (requestError) {
+      if (!includeShipmentEnterprise || !isOptionalSchemaError(requestError)) throw requestError;
+      saved = fromShipmentRow(await runRequest(shipmentSaveQuery(false), 'save shipment with base schema'));
+      setShipmentEnterpriseReady(false);
+      setError('');
+      recordHealthEvent({
+        type: 'supabase-query',
+        message: 'Shipment optional columns are unavailable, so Velora saved the shipment using the base schema.',
+        context: { operation: 'save shipment fallback', code: requestError.code },
+      });
+    }
     const previous = shipments.find((item) => item.shipmentId === editingId);
     setShipments((current) => editingId ? current.map((item) => item.shipmentId === editingId ? saved : item) : [saved, ...current]);
     if (phase2Ready && (!editingId || previous?.status !== saved.status)) {
@@ -8576,13 +8591,21 @@ function App() {
     setMobileNavOpen(false);
   }
 
+  const workspaceDisplayName = appearance.displayName || ecosystem.currentCompany.name;
+  const workspaceLogoUrl = appearance.logoUrl || '';
+  const showWorkspaceLogo = Boolean(workspaceLogoUrl && ['Custom logo', 'Branded workspace'].includes(appearance.brandMode));
+
   return (
     <div className={`app ${sidebarCollapsed ? 'sidebar-collapsed' : ''} ${mobileNavOpen ? 'mobile-nav-open' : ''}`}>
       <aside className="sidebar">
         <div className="brand-mark">
-          <span>{ecosystem.currentCompany.name.slice(0, 2).toUpperCase()}</span>
+          <span>
+            {showWorkspaceLogo
+              ? <img src={workspaceLogoUrl} alt={`${workspaceDisplayName} logo`} />
+              : workspaceDisplayName.slice(0, 2).toUpperCase()}
+          </span>
           <div>
-            <strong>{ecosystem.currentCompany.name}</strong>
+            <strong>{workspaceDisplayName}</strong>
             <small>Velora OS Ecosystem</small>
           </div>
         </div>
