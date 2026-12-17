@@ -495,6 +495,7 @@ export function SettingsCenter({
   saveCompany,
   canManageCompany,
 }) {
+  const [settingsSection, setSettingsSection] = useState('Workspace');
   const [profile, setProfile] = useState(() => ({
     name: company?.name || '',
     industry: company?.industry || '',
@@ -891,10 +892,11 @@ export function SettingsCenter({
       <header className="launch-hero">
         <p className="eyebrow">Settings</p>
         <h1>Workspace preferences</h1>
-        <p>Control company profile details, interface preferences, notifications, currency defaults, and AI settings foundation.</p>
+        <p>{settingsSection === 'Workspace' ? 'Company profile, personal preferences and notifications.' : settingsSection === 'Appearance' ? 'Brand identity, workspace themes and box outlines.' : 'Server configurations, connections and health history.'}</p>
       </header>
-      {notice && <div className="launch-notice success">{notice}</div>}
-      <Panel eyebrow="Workspace" title="Company workspace" description="Choose the active company context from Settings instead of the top navigation.">
+      <nav className="settings-sections" aria-label="Settings sections">{['Workspace', 'Appearance', 'Infrastructure'].map(item => <button key={item} type="button" aria-current={settingsSection === item ? 'page' : undefined} onClick={() => setSettingsSection(item)}>{item}</button>)}</nav>
+      {notice && <div role="status" className="launch-notice success">{notice}</div>}
+      {settingsSection === 'Workspace' && <><Panel eyebrow="Workspace" title="Active company">
         <div className="settings-company-switcher">
           <div>
             <Building2 size={22} />
@@ -983,7 +985,8 @@ export function SettingsCenter({
           </div>
         </Panel>
       </div>
-      <Panel eyebrow="Branding" title="Product identity foundation" description="Local brand preferences prepare future white-label exports and customer-facing experiences.">
+      </>}
+      {settingsSection === 'Appearance' && <><Panel eyebrow="Branding" title="Workspace identity">
         <div className="preference-list brand-preferences">
           <label>
             <span>Workspace display name</span>
@@ -1085,8 +1088,9 @@ export function SettingsCenter({
           ))}
         </div>
       </Panel>
-      <div className="launch-grid two">
-        <Panel eyebrow="Server Control Center" title="Infrastructure command layer" description="Add, monitor, and prepare server configurations for multi-region Velora OS infrastructure. Secrets are never stored here.">
+      </>}
+      {settingsSection === 'Infrastructure' && <><div className="launch-grid two">
+        <Panel eyebrow="Server Control Center" title="Infrastructure overview" description="Configuration, health checks and regional connections.">
           <div className="launch-grid three server-metrics-grid">
             <Metric icon={Server} label="Total servers" value={serverSummary.total} detail="Configured infrastructure nodes" />
             <Metric icon={CheckCircle2} label="Active servers" value={serverSummary.active} detail="Currently marked online" tone="success" />
@@ -1333,6 +1337,7 @@ export function SettingsCenter({
           </div>
         </Panel>
       </div>
+      </>}
     </div>
   );
 }

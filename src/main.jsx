@@ -126,7 +126,9 @@ import {
 import './styles.css';
 import './halo.css';
 import { AccountMenu, DashboardSections, useHaloPreference } from './components/HaloWorkspace';
-import { Aperture, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { OrderFlow, RecordEntry, VeloraMark } from './components/WorkspacePrimitives';
+import './workspace.css';
 
 installGlobalHealthListeners();
 applyAppearanceTheme(loadAppearance());
@@ -158,6 +160,8 @@ const money = {
     return `\u20b9${formatIndianNumber(value)}`;
   },
 };
+
+const compactRupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', notation: 'compact', maximumFractionDigits: 1 });
 
 const today = new Date().toISOString().slice(0, 10);
 
@@ -372,12 +376,12 @@ const guestSessionKey = 'velora-guest-session';
 const guestRecordsKey = 'velora-guest-records';
 const pages = ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Procurement', 'Inventory', 'Orders', 'Quotes', 'Customers', 'Portals', 'Employees', 'Payroll', 'Communication', 'Shipments', 'Finance', 'Documents', 'Knowledge Hub', 'Timeline', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'User Management', 'Release Notes', 'Launch Readiness', 'Audit Logs'];
 const navGroups = [
-  { label: 'Command', pages: ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room'] },
-  { label: 'Operations', pages: ['Projects', 'Procurement', 'Inventory', 'Orders', 'Quotes', 'Customers', 'Portals'] },
+  { label: 'Workspace', pages: ['Command Center', 'Alerts Center', 'Notifications', 'Projects'] },
+  { label: 'Commercial', pages: ['Orders', 'Quotes', 'Customers', 'Portals', 'Ecosystem', 'Marketplace'] },
+  { label: 'Supply chain', pages: ['Procurement', 'Inventory', 'Shipments', 'Timeline'] },
   { label: 'People', pages: ['Employees', 'Payroll', 'Communication'] },
-  { label: 'Logistics', pages: ['Shipments', 'Timeline'] },
-  { label: 'Intelligence', pages: ['Finance', 'Reports', 'Alerts Center', 'Notifications'] },
-  { label: 'Knowledge', pages: ['Documents', 'Knowledge Hub', 'Release Notes'] },
+  { label: 'Intelligence', pages: ['Finance', 'Reports', 'AI COO', 'AIOS', 'Digital Twin', 'Time Machine', 'Strategic War Room'] },
+  { label: 'Resources', pages: ['Documents', 'Knowledge Hub', 'Onboarding', 'Product Tour', 'Showcase', 'Release Notes'] },
   { label: 'System', pages: ['Backup & Recovery', 'Settings', 'User Management', 'Launch Readiness', 'Audit Logs'] },
 ];
 const navIcons = {
@@ -649,16 +653,23 @@ function ConfirmProvider({ children }) {
 
   useEffect(() => {
     if (!request) return undefined;
-    window.requestAnimationFrame(() => confirmButtonRef.current?.focus());
+    const opener = document.activeElement;
+    const frame = window.requestAnimationFrame(() => confirmButtonRef.current?.focus());
     function handleKeyDown(event) {
-      if (event.key === 'Escape') {
+      if (event.key === 'Tab') {
+        const buttons = confirmButtonRef.current?.parentElement?.querySelectorAll('button');
+        if (buttons?.length) {
+          event.preventDefault();
+          (document.activeElement === buttons[0] ? buttons[1] : buttons[0]).focus();
+        }
+      } else if (event.key === 'Escape') {
         event.preventDefault();
         request.resolve(false);
         setRequest(null);
       }
     }
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('keydown', handleKeyDown); if (opener?.isConnected) opener.focus(); };
   }, [request]);
 
   function confirm(options) {
@@ -697,8 +708,8 @@ function ConfirmProvider({ children }) {
               <p>{request.message}</p>
             </div>
             <div className="confirm-actions">
-              <button className="secondary" onClick={() => close(false)}>Cancel</button>
-              <button ref={confirmButtonRef} className={request.danger ? 'danger-button' : ''} onClick={() => close(true)}>
+              <button ref={confirmButtonRef} className="secondary" onClick={() => close(false)}>Cancel</button>
+              <button className={request.danger ? 'danger-button' : ''} onClick={() => close(true)}>
                 {request.confirmLabel}
               </button>
             </div>
@@ -4157,7 +4168,6 @@ function EmptyState({ label, icon: Icon = Search }) {
     <div className="empty-state">
       <Icon size={30} />
       <strong>{label}</strong>
-      <span>Try adjusting filters or add a new record to keep operations moving.</span>
     </div>
   );
 }
@@ -4309,20 +4319,20 @@ function CsvImportPanel({ title, description, sampleHeaders, onImport }) {
   }
 
   return (
-    <section className="csv-import-card">
+    <details className="import-disclosure"><summary><Upload size={16} />{title}<ChevronRight size={16} /></summary><section className="csv-import-card">
       <div>
         <p className="eyebrow">CSV import</p>
         <h3>{title}</h3>
         <span>{description}</span>
         <code>{sampleHeaders}</code>
-        {message && <small>{message}</small>}
+        {message && <small role="status">{message}</small>}
       </div>
       <label className={`csv-upload ${busy ? 'disabled' : ''}`}>
         <Upload size={17} />
         <span>{busy ? 'Importing...' : 'Upload CSV'}</span>
         <input type="file" accept=".csv,text/csv" disabled={busy} onChange={handleFile} />
       </label>
-    </section>
+    </section></details>
   );
 }
 
@@ -5431,17 +5441,17 @@ function AuthView({ authError, onGuestSignIn }) {
   const helper = mode === 'signin'
     ? 'Access Velora inventory, orders, and customer records.'
     : mode === 'signup'
-      ? 'Create a secure Velora Tracker account.'
+      ? 'Create your Velora OS workspace account.'
       : 'Enter your email and we will send reset instructions.';
 
   return (
     <main className="auth-page">
       <section className="auth-card">
         <div className="brand-mark auth-brand">
-          <span>VM</span>
+          <span><VeloraMark /></span>
           <div>
-            <strong>Velora Motors</strong>
-            <small>Tracker</small>
+            <strong>Velora OS</strong>
+            <small>Workspace access</small>
           </div>
         </div>
         <div>
@@ -5477,7 +5487,12 @@ function AuthView({ authError, onGuestSignIn }) {
               <input type="password" value={form.confirmPassword} onChange={(e) => updateField('confirmPassword', e.target.value)} minLength="8" required />
             </Field>
           )}
-          {error && <div className="auth-alert error">{error}</div>}
+          {!isSupabaseConfigured && <div className="auth-alert">
+            <strong>Account sign-in is unavailable in this build.</strong>
+            <p>{mode === 'signin' ? 'Continue as Guest to explore the sample workspace.' : 'Return to sign in to open the guest workspace.'}</p>
+            <details><summary>Configuration details</summary><small>{supabaseConfigError}</small></details>
+          </div>}
+          {error && error !== supabaseConfigError && <div role="alert" className="auth-alert error">{error}</div>}
           {message && <div className="auth-alert">{message}</div>}
           <button className="auth-submit" type="submit" disabled={submitting}>
             {submitting ? 'Please wait...' : title}
@@ -5542,14 +5557,7 @@ function AuthView({ authError, onGuestSignIn }) {
           {mode !== 'signup' && <button onClick={() => setMode('signup')}>Create account</button>}
           {mode !== 'forgot' && <button onClick={() => setMode('forgot')}>Forgot password?</button>}
         </div>
-        <section className="auth-downloads" aria-labelledby="downloads-title">
-          <div className="auth-downloads-heading">
-            <div>
-              <p className="eyebrow">Desktop and mobile</p>
-              <h2 id="downloads-title">Downloads</h2>
-            </div>
-            <Download size={19} />
-          </div>
+        <details className="auth-downloads"><summary><Download size={16} />Desktop and mobile downloads</summary>
           <div className="download-list">
             <a href="/downloads/VeloraTracker-1.0.0.msi" download>
               <span className="download-platform-icon"><Laptop size={18} /></span>
@@ -5576,7 +5584,7 @@ function AuthView({ authError, onGuestSignIn }) {
               <Download className="download-action-icon" size={17} />
             </a>
           </div>
-        </section>
+        </details>
         <a className="auth-privacy-link" href="/privacy">Privacy Policy</a>
       </section>
     </main>
@@ -5784,15 +5792,15 @@ function Dashboard({ workspaceId, workspaceName, vehicles, orders, customers, sh
       <div className="hero premium-hero executive-hero">
         <div>
           <p className="eyebrow">{workspaceName} / Executive overview</p>
-          <h1>Executive Command Center</h1>
-          <p>Company performance, operating risk, cash collection, and management priorities in one decision-ready workspace.</p>
+          <h1>Operating overview</h1>
+          <OrderFlow stages={countByStatus(orders)} />
         </div>
-        <div className="executive-hero-score"><span>Company health</span><strong>{analytics.health.score}</strong><small>out of 100</small></div>
+        <div className="executive-hero-score"><span>Company health</span><strong>{analytics.health.score}<small> / 100</small></strong><progress aria-label="Company health" value={analytics.health.score} max={100} /></div>
       </div>
 
       <div className="metrics-grid executive-kpis">
         {canViewFinancials && <Metric label="Revenue" value={money.format(analytics.revenue)} tone="accent" icon={BarChart3} />}
-        {canViewFinancials && <Metric label="Profit" value={money.format(analytics.profit)} tone="success" icon={Activity} />}
+        {canViewFinancials && <Metric label="Profit" value={money.format(analytics.profit)} tone={analytics.profit < 0 ? 'danger' : 'success'} icon={Activity} />}
         <Metric label="Active orders" value={analytics.activeOrders} icon={ClipboardList} />
         <Metric label="Active shipments" value={analytics.activeShipments} icon={Truck} />
         <Metric label="Delayed shipments" value={analytics.delayedShipments} tone={analytics.delayedShipments ? 'danger' : 'success'} icon={AlertTriangle} />
@@ -5806,15 +5814,21 @@ function Dashboard({ workspaceId, workspaceName, vehicles, orders, customers, sh
         {canViewFinancials && (
           <section className="chart-card executive-trend-card">
             <div className="card-heading"><div><p className="eyebrow">Financial performance</p><h2>Revenue and profit trend</h2></div></div>
-            {analytics.revenueTrend.length || analytics.profitTrend.length ? (
+            {analytics.revenueTrend.length === 1 ? (
+              <dl className="period-ledger">
+                <dt>Reporting month</dt><dd>{analytics.revenueTrend[0].month}</dd>
+                <dt>Revenue</dt><dd>{money.format(analytics.revenueTrend[0].value)}</dd>
+                <dt>Profit</dt><dd>{money.format(analytics.profitTrend.find((item) => item.month === analytics.revenueTrend[0].month)?.value || 0)}</dd>
+              </dl>
+            ) : analytics.revenueTrend.length || analytics.profitTrend.length ? (
               <ResponsiveContainer width="100%" height={300}>
                 <AreaChart data={analytics.revenueTrend.map((item) => ({ ...item, revenue: item.value, profit: analytics.profitTrend.find((profit) => profit.month === item.month)?.value || 0 }))}>
                   <defs><linearGradient id="executiveRevenue" x1="0" x2="0" y1="0" y2="1"><stop offset="5%" stopColor="var(--accent)" stopOpacity={0.5} /><stop offset="95%" stopColor="var(--accent)" stopOpacity={0} /></linearGradient></defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-                  <XAxis dataKey="month" stroke="var(--muted)" /><YAxis stroke="var(--muted)" />
+                  <XAxis dataKey="month" stroke="var(--muted)" tickLine={false} axisLine={false} /><YAxis stroke="var(--muted)" tickLine={false} axisLine={false} tickFormatter={(value) => compactRupees.format(value)} />
                   <Tooltip formatter={(value) => money.format(value)} contentStyle={{ background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 12 }} />
-                  <Area type="monotone" dataKey="revenue" stroke="var(--accent)" fill="url(#executiveRevenue)" strokeWidth={3} />
-                  <Area type="monotone" dataKey="profit" stroke="#22c55e" fill="transparent" strokeWidth={3} />
+                  <Area name="Revenue" type="monotone" dataKey="revenue" stroke="var(--accent)" fill="url(#executiveRevenue)" strokeWidth={2} dot={{r: 3}} isAnimationActive={false} />
+                  <Area name="Profit" type="monotone" dataKey="profit" stroke="var(--amber)" fill="transparent" strokeWidth={2} dot={{r: 3}} isAnimationActive={false} />
                 </AreaChart>
               </ResponsiveContainer>
             ) : <EmptyState label="Revenue and profit trends will appear after orders are recorded." icon={BarChart3} />}
@@ -5965,7 +5979,7 @@ function Inventory({ vehicles, vehicleEvents = {}, saveVehicle, deleteVehicle, c
           ]} />
         </div>
       </PageHeader>
-      {canEdit && <VehicleForm value={form} onChange={setForm} onSubmit={submitVehicle} editingId={editingId} onCancel={() => { setForm(newVehicleForm); setEditingId(''); }} />}
+      {canEdit && <RecordEntry label="vehicle" editingId={editingId}><VehicleForm value={form} onChange={setForm} onSubmit={submitVehicle} editingId={editingId} onCancel={() => { setForm(newVehicleForm); setEditingId(''); }} /></RecordEntry>}
       {canEdit && (
         <CsvImportPanel
           title="Import inventory"
@@ -6221,7 +6235,7 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
         <Metric label="Pending approvals" value={totals.pendingApprovals} tone="danger" icon={ShieldCheck} />
         <Metric label="Incoming inventory" value={totals.incomingInventory} tone="success" icon={Warehouse} />
       </div>
-      {canEdit && <ProcurementRequestForm value={requestForm} onChange={setRequestForm} onSubmit={submitRequest} editingId={editingRequestId} suppliers={suppliers} orders={orders} onCancel={() => { setRequestForm(newRequestForm); setEditingRequestId(''); }} />}
+      {canEdit && <RecordEntry label="procurement request" editingId={editingRequestId}><ProcurementRequestForm value={requestForm} onChange={setRequestForm} onSubmit={submitRequest} editingId={editingRequestId} suppliers={suppliers} orders={orders} onCancel={() => { setRequestForm(newRequestForm); setEditingRequestId(''); }} /></RecordEntry>}
       {canEdit && (
         <CsvImportPanel
           title="Import procurement"
@@ -6321,7 +6335,7 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
           { value: 'contactPerson', label: 'Contact person' },
         ]} />
       </div>
-      {canEdit && <SupplierForm value={supplierForm} onChange={setSupplierForm} onSubmit={submitSupplier} editingId={editingSupplierId} onCancel={() => { setSupplierForm(blankSupplier); setEditingSupplierId(''); }} />}
+      {canEdit && <RecordEntry label="supplier" editingId={editingSupplierId}><SupplierForm value={supplierForm} onChange={setSupplierForm} onSubmit={submitSupplier} editingId={editingSupplierId} onCancel={() => { setSupplierForm(blankSupplier); setEditingSupplierId(''); }} /></RecordEntry>}
       {canEdit && (
         <CsvImportPanel
           title="Import suppliers"
@@ -6470,7 +6484,7 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
           ]} />
         </div>
       </PageHeader>
-      {canEdit && <OrderForm value={form} onChange={setForm} onSubmit={submitOrder} editingId={editingId} vehicleOptions={vehicles} customerOptions={customers} onCancel={() => { setForm(newOrderForm); setEditingId(''); }} />}
+      {canEdit && <RecordEntry label="order" editingId={editingId}><OrderForm value={form} onChange={setForm} onSubmit={submitOrder} editingId={editingId} vehicleOptions={vehicles} customerOptions={customers} onCancel={() => { setForm(newOrderForm); setEditingId(''); }} /></RecordEntry>}
       {canEdit && (
         <CsvImportPanel
           title="Import orders"
@@ -6648,7 +6662,7 @@ function Quotes({ quotes, saveQuote, deleteQuote, vehicles, customers, canEdit, 
           ]} />
         </div>
       </PageHeader>
-      {canEdit && <QuoteForm value={form} onChange={setForm} onSubmit={submitQuote} editingId={editingId} vehicleOptions={vehicles} customerOptions={customers} onCancel={() => { setForm(newQuoteForm); setEditingId(''); }} />}
+      {canEdit && <RecordEntry label="quote" editingId={editingId}><QuoteForm value={form} onChange={setForm} onSubmit={submitQuote} editingId={editingId} vehicleOptions={vehicles} customerOptions={customers} onCancel={() => { setForm(newQuoteForm); setEditingId(''); }} /></RecordEntry>}
       {canEdit && (
         <CsvImportPanel
           title="Import quotes"
@@ -6849,7 +6863,7 @@ function Customers({
         <Metric label="High-value customers" value={customerMetrics.highValue} tone="accent" icon={CircleDollarSign} />
         <Metric label="Risk customers" value={customerMetrics.risk} tone="danger" icon={AlertTriangle} />
       </div>
-      {canEdit && <CustomerForm value={form} onChange={setForm} onSubmit={submitCustomer} editingId={editingId} onCancel={() => { setForm(blankCustomer); setEditingId(''); }} />}
+      {canEdit && <RecordEntry label="customer" editingId={editingId}><CustomerForm value={form} onChange={setForm} onSubmit={submitCustomer} editingId={editingId} onCancel={() => { setForm(blankCustomer); setEditingId(''); }} /></RecordEntry>}
       {canEdit && (
         <CsvImportPanel
           title="Import customers"
@@ -7151,7 +7165,7 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
         <Metric label="Delivered this month" value={shipmentMetrics.deliveredThisMonth} tone="success" icon={PackageCheck} />
         <Metric label="Total freight cost" value={money.format(shipmentMetrics.freight)} tone="accent" icon={CircleDollarSign} />
       </div>
-      {canEdit && <ShipmentForm value={form} onChange={setForm} onSubmit={submitShipment} editingId={editingId} orderOptions={orders} logisticsPartners={logisticsPartners} onCancel={() => { setForm(blankShipment); setEditingId(''); }} />}
+      {canEdit && <RecordEntry label="shipment" editingId={editingId}><ShipmentForm value={form} onChange={setForm} onSubmit={submitShipment} editingId={editingId} orderOptions={orders} logisticsPartners={logisticsPartners} onCancel={() => { setForm(blankShipment); setEditingId(''); }} /></RecordEntry>}
       {canEdit && (
         <CsvImportPanel
           title="Import shipments"
@@ -7246,7 +7260,7 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
           { value: 'serviceType', label: 'Service type' },
         ]} />
       </div>
-      {canEdit && <LogisticsPartnerForm value={partnerForm} onChange={setPartnerForm} onSubmit={submitPartner} editingId={editingPartnerId} onCancel={() => { setPartnerForm(blankLogisticsPartner); setEditingPartnerId(''); }} />}
+      {canEdit && <RecordEntry label="logistics partner" editingId={editingPartnerId}><LogisticsPartnerForm value={partnerForm} onChange={setPartnerForm} onSubmit={submitPartner} editingId={editingPartnerId} onCancel={() => { setPartnerForm(blankLogisticsPartner); setEditingPartnerId(''); }} /></RecordEntry>}
       {canEdit && saveLogisticsPartner && (
         <CsvImportPanel
           title="Import logistics partners"
@@ -7462,7 +7476,7 @@ function Finance({ financeRecords, orders, customers, shipments, procurementRequ
         <Metric label="Overdue payments" value={money.format(totals.overdue)} tone="danger" icon={AlertTriangle} />
       </div>
       {canEdit && (
-        <form className="entry-form finance-form" onSubmit={submitFinance}>
+        <RecordEntry label="finance record" editingId={editingId}><form className="entry-form finance-form" onSubmit={submitFinance}>
           <Field label="Linked Order">
             <select value={form.orderId} onChange={(event) => applyOrder(event.target.value)} required>
               <option value="">Select order</option>
@@ -7504,7 +7518,7 @@ function Finance({ financeRecords, orders, customers, shipments, procurementRequ
             <button type="submit">{editingId ? 'Save finance record' : 'Create finance record'}</button>
             {editingId && <button type="button" className="secondary" onClick={() => { setForm(blankFinanceRecord); setEditingId(''); }}>Cancel</button>}
           </div>
-        </form>
+        </form></RecordEntry>
       )}
       {canEdit && (
         <CsvImportPanel
@@ -7621,7 +7635,7 @@ function DocumentVault({ documents, uploadDocument, openDocument, deleteDocument
         </div>
       </PageHeader>
       {canEdit && (
-        <form className="entry-form document-form" onSubmit={submitDocument}>
+        <RecordEntry label="document"><form className="entry-form document-form" onSubmit={submitDocument}>
           <Field label="File">
             <input type="file" accept=".pdf,.png,.jpg,.jpeg,.csv,.docx" onChange={(event) => setForm({ ...form, file: event.target.files?.[0] || null })} required />
           </Field>
@@ -7630,7 +7644,7 @@ function DocumentVault({ documents, uploadDocument, openDocument, deleteDocument
           <Field label="Linked Record ID"><input value={form.linkedRecordId} onChange={(event) => setForm({ ...form, linkedRecordId: event.target.value })} placeholder="Order UUID, customer ID, shipment ID..." /></Field>
           <Field label="Notes"><textarea value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></Field>
           <div className="form-actions"><button type="submit" disabled={busy}>{busy ? 'Uploading securely...' : 'Upload document'}</button></div>
-        </form>
+        </form></RecordEntry>
       )}
       {message && <div className={`app-message ${message.includes('uploaded') ? '' : 'error'}`}>{message}</div>}
       <div className="document-grid">
@@ -8620,11 +8634,11 @@ function App() {
           <span>
             {showWorkspaceLogo
               ? <img src={workspaceLogoUrl} alt={`${workspaceDisplayName} logo`} />
-              : appearance.brandMode === 'Company initials' ? workspaceDisplayName.slice(0, 2).toUpperCase() : <Aperture size={26} />}
+              : appearance.brandMode === 'Company initials' ? workspaceDisplayName.slice(0, 2).toUpperCase() : <VeloraMark />}
           </span>
           <div>
             <strong>{workspaceDisplayName}</strong>
-            <small>Velora OS / HALO</small>
+            <small>Velora OS</small>
           </div>
         </div>
         <button className="mobile-close" onClick={() => setMobileNavOpen(false)} aria-label="Close navigation">
@@ -8668,6 +8682,7 @@ function App() {
             <h1>{activePage}</h1>
           </div>
           <div className="halo-tools">
+            {isGuestUser(user) && <span className="demo-indicator">Demo workspace</span>}
             <button aria-label="Open Spotlight" title="Spotlight (Ctrl+K)" onClick={() => setCommandOpen(true)}><Search size={18} /></button>
             {permissions.canViewPage('Notifications') && <button aria-label="Notifications" title="Notifications" onClick={() => goToPage('Notifications')}><Bell size={18} /></button>}
             <button aria-label="Open AI assistant" title="AI COO" onClick={() => setAiOpen(true)}><Sparkles size={18} /></button>
@@ -8677,7 +8692,7 @@ function App() {
         </header>
         {loading && <PageSkeleton />}
         {error && (
-          <div className="app-message error retry-message">
+          <div className="app-message error retry-message" role="alert">
             <span>{error}</span>
             <button onClick={refreshRecords}>Retry</button>
           </div>

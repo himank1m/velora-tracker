@@ -29,13 +29,14 @@ import {
   tourSteps,
 } from '../services/productizationService';
 import '../productization.css';
+import { VeloraMark } from './WorkspacePrimitives';
 
 const money = (value) => `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Number(value) || 0)}`;
 
 function ProductBrand({ compact = false }) {
   return (
     <div className={`product-brand ${compact ? 'compact' : ''}`}>
-      <span>VO</span>
+      <span><VeloraMark /></span>
       <div>
         <strong>Velora OS</strong>
         <small>Automotive operations platform</small>
@@ -83,12 +84,11 @@ export function ProductLandingPage() {
       </nav>
       <section className="product-hero">
         <div>
-          <p className="eyebrow">Automotive operations / HALO</p>
+          <p className="eyebrow">Automotive operations</p>
           <h1>Velora OS</h1>
           <p>
-            Velora OS combines dealership operations, procurement, shipment tracking,
-            financial intelligence, AI COO recommendations, historical memory, and
-            future simulations in a premium enterprise workspace.
+            Follow each vehicle from purchase to delivery. Manage inventory, customers,
+            shipments and margins in one workspace.
           </p>
           <div className="product-actions">
             <a href="/app">Open Velora OS <ArrowRight size={17} /></a>
@@ -96,7 +96,7 @@ export function ProductLandingPage() {
           </div>
         </div>
       </section>
-      <section className="halo-product-preview" aria-label="Executive dashboard preview"><DemoPreview /></section>
+      <section className="halo-product-preview" aria-label="Executive dashboard preview"><header className="preview-caption"><h2>Executive overview</h2><span>Sample company data</span></header><DemoPreview /></section>
       <section className="product-strip">
         {[
           ['AI COO', 'Executive recommendations'],
@@ -124,8 +124,8 @@ export function ProductLandingPage() {
       </section>
       <section className="showcase-band">
         <div>
-          <p className="eyebrow">Investor-ready</p>
-          <h2>A platform story, not just an internal tool.</h2>
+          <p className="eyebrow">Showcase</p>
+          <h2>Explore the operating workspace</h2>
           <p>Use Showcase Mode to present AI COO, Digital Twin, Time Machine, Strategic War Room, and Ecosystem capabilities without exposing production data.</p>
         </div>
         <a href="/showcase">Open showcase <ArrowRight size={17} /></a>
