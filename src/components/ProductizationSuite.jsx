@@ -83,8 +83,8 @@ export function ProductLandingPage() {
       </nav>
       <section className="product-hero">
         <div>
-          <p className="eyebrow">Velora Motors operating system</p>
-          <h1>Run automotive sales, exports, logistics, finance, and strategy from one command layer.</h1>
+          <p className="eyebrow">Automotive operations / HALO</p>
+          <h1>Velora OS</h1>
           <p>
             Velora OS combines dealership operations, procurement, shipment tracking,
             financial intelligence, AI COO recommendations, historical memory, and
@@ -95,8 +95,8 @@ export function ProductLandingPage() {
             <a href="/demo" className="secondary">View safe demo <PlayCircle size={17} /></a>
           </div>
         </div>
-        <DemoPreview />
       </section>
+      <section className="halo-product-preview" aria-label="Executive dashboard preview"><DemoPreview /></section>
       <section className="product-strip">
         {[
           ['AI COO', 'Executive recommendations'],

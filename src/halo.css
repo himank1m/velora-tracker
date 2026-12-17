@@ -1,0 +1,99 @@
+/* HALO uses the theme engine for color; geometry and typography live here. */
+:root {
+  --halo-radius: 8px;
+  --halo-space: 18px;
+  --halo-row: 36px;
+  --halo-rule: color-mix(in srgb, var(--ink) 16%, transparent);
+  --halo-inset: color-mix(in srgb, var(--bg) 65%, var(--panel-solid));
+}
+:root[data-density="compact"] { --halo-space: 12px; --halo-row: 32px }
+:root[data-density="executive"] { --halo-space: 24px; --halo-row: 42px }
+.app.halo { background: var(--bg); grid-template-columns: 244px minmax(0,1fr); transition: none }
+.app.halo.sidebar-collapsed { grid-template-columns: 76px minmax(0,1fr) }
+.app.halo.halo-focus { grid-template-columns: minmax(0,1fr) }
+.halo-focus:not(.mobile-nav-open) .sidebar { display: none }
+.app.halo .sidebar { background: var(--nav); backdrop-filter: none; padding: 16px 12px; gap: 14px; border-color: var(--halo-rule) }
+.halo .brand-mark { padding-bottom: 14px; border-bottom: 1px solid var(--halo-rule) }
+.halo .brand-mark > span { background: var(--accent); border-radius: 8px; width: 38px; height: 38px; box-shadow: none }
+.halo .brand-mark small, .halo .breadcrumb, .halo .eyebrow, .halo .data-freshness { font-family: ui-monospace, Consolas, monospace; font-weight: 550; letter-spacing: 0 }
+.halo .sidebar-toggle { width: 28px; height: 28px; right: -12px }
+.halo .sidebar nav { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin }
+.halo { --surface: var(--panel-solid); --surface-muted: var(--halo-inset); --border: var(--halo-rule) }
+.halo main > :is([class$="-page"],.page-stack) { gap: var(--halo-space) }
+.halo :is([class$="-metric"],[class$="-metric-card"]) { background: var(--panel-solid); border: 1px solid var(--halo-rule); border-radius: var(--halo-radius); box-shadow: none; font-variant-numeric: tabular-nums }
+.halo :is([class$="-metric"],[class$="-metric-card"]) > span:first-child:has(svg) { color: var(--accent); background: var(--accent-soft); border-radius: 6px }
+.halo :is([class$="-tabs"],[role="tablist"]) button { border-radius: 5px; font-weight: 600 }
+.halo :is([class$="-panel"],.form-card,.chart-card,.activity-card) { padding: var(--halo-space) }
+.halo :is([class$="-panel"],.form-card,.chart-card,.activity-card) h2 { font-size: 17px; font-weight: 650; letter-spacing: 0 }
+.halo .sidebar .nav-group { display: grid; gap: 2px; padding-bottom: 6px }
+.halo .sidebar nav button { border-radius: 5px; min-height: var(--halo-row); font-size: 13px; font-weight: 510; padding-block: 6px; letter-spacing: 0 }
+.halo .sidebar nav .halo-group { display: flex; justify-content: space-between; align-items: center; min-height: 29px; background: none; border: 0; color: var(--muted); text-transform: uppercase; font: 600 10px ui-monospace, Consolas, monospace; }
+.halo .halo-group[aria-expanded="true"] svg { transform: rotate(90deg) }
+.halo.sidebar-collapsed .sidebar .halo-group { display: none }
+.halo .sidebar nav button.active { background: var(--accent-soft); color: var(--ink); box-shadow: inset 3px 0 var(--accent); border-color: transparent }
+.halo .sidebar nav button.active svg { color: var(--accent) }
+.halo main { padding: 0 var(--halo-space) 40px; min-width: 0 }
+.halo .topbar { display: flex; align-items: center; gap: 12px; padding: 15px 0; margin: 0 0 var(--halo-space); border-bottom: 1px solid var(--halo-rule) }
+.halo .page-title { flex: 1 }
+.halo .page-title h1 { font-size: 22px; line-height: 1.2; font-weight: 650 }
+.halo .breadcrumb { font-size: 11px; line-height: 1.45 }
+.halo .halo-tools { display: flex; align-items: center; gap: 3px }
+.halo-tools button, .halo-pop button { display: inline-flex; gap: 8px; align-items: center; justify-content: center; border-radius: 6px; border: 1px solid var(--halo-rule); color: var(--ink); background: var(--panel-solid); padding: 7px 10px; min-height: 34px; cursor: pointer }
+.halo .halo-tools > button, .halo-tools .halo-pop > button { width: 36px; height: 36px; padding: 0; background: transparent; border-color: transparent }
+.halo .halo-tools button:hover, .halo .halo-pop button:hover:not(:disabled), .halo .halo-tools button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--halo-rule) }
+.halo .halo-tools .halo-pop > button { border: 1px solid var(--halo-rule); border-radius: 50%; background: var(--panel-solid) }
+.halo-pop { position: relative }
+.halo-pop-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 24; width: min(280px, calc(100vw - 28px)); display: grid; gap: 14px; padding: 16px; color: var(--ink); background: var(--panel-solid); border: 1px solid var(--halo-rule); border-radius: var(--halo-radius); box-shadow: 0 12px 36px #0003; animation: halo-enter .14s ease-out }
+.halo-pop-panel label, .halo-identity { display: grid; gap: 5px; font-size: 13px; text-align: left }
+.halo-identity small, .halo-identity span { color: var(--muted); overflow-wrap: anywhere }
+.halo-pop-panel footer, .halo-order, .halo-section-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px }
+.halo-order span { margin-right: auto }
+.halo-order button:disabled { opacity: .35; cursor: default }
+.halo .halo-section-bar h2 { margin: 0; font-size: 17px }
+.halo .data-freshness { color: var(--muted); padding-bottom: 8px }
+.halo .data-freshness::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; background: var(--green); border-radius: 50% }
+.halo .executive-dashboard { gap: var(--halo-space) }
+.halo .executive-dashboard .executive-hero { padding: var(--halo-space); min-height: auto; align-items: center; background: var(--panel-solid); border-radius: 0; border: 0; border-top: 2px solid var(--accent); border-bottom: 1px solid var(--halo-rule); box-shadow: none }
+.halo .executive-dashboard .executive-hero::before, .halo .executive-dashboard .executive-hero::after { display: none }
+.halo .executive-hero h1 { font-size: 30px; line-height: 1.16; letter-spacing: 0; font-weight: 650 }
+.halo .executive-hero-score { background: var(--halo-inset); color: var(--ink); border-radius: var(--halo-radius); font-variant-numeric: tabular-nums }
+.halo :is(.section-heading,header[class*="-hero"],.workspace-product-hero) { box-shadow: none; border-radius: 0; background: transparent; border: 0; border-bottom: 1px solid var(--halo-rule); padding: var(--halo-space) 0; }
+.halo :is(.section-heading,header[class*="-hero"]) :is(h1,h2) { font-size: 24px; line-height: 1.22; letter-spacing: 0; font-weight: 650 }
+.halo :is(.section-heading,header[class*="-hero"]) > div:first-child { text-align: left; justify-items: start; min-width: 0 }
+.halo :is(.chart-card,.activity-card,.metric,.table-shell,.form-card,[class$="-panel"],[class$="-card"]):not(.halo-pop-panel) { border-radius: var(--halo-radius); border-color: var(--halo-rule); background-color: var(--panel-solid); box-shadow: none }
+.halo :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),textarea,select) { border-radius: 6px; border-color: var(--halo-rule); color: var(--ink) }
+.halo table { font-variant-numeric: tabular-nums }
+.halo :is(td,th) { border-color: var(--halo-rule); padding-block: calc(var(--halo-space) * .65) }
+.halo th { color: var(--muted); background: var(--halo-inset); font-size: 11px }
+.halo :is(button,a,summary):focus-visible, .product-page a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.halo .table-shell { overflow-x: auto }
+.halo main > :is(.page-stack,[class$="-page"]) { min-width: 0; animation: halo-enter .14s ease-out }
+.product-page.product-page, .auth-page.auth-page, .privacy-page.privacy-page { background-color: var(--bg); color: var(--ink) }
+.product-page :is(.product-nav,.product-strip), .auth-page .auth-card, .privacy-page .privacy-document { border-radius: var(--halo-radius); border-color: var(--halo-rule); box-shadow: none }
+.product-page .product-nav { border-bottom: 1px solid var(--halo-rule) }
+.product-page :is(.product-hero,.showcase-hero) h1 { letter-spacing: 0; line-height: 1.1 }
+@keyframes halo-enter { from { opacity: .7; transform: translateY(3px) } to { opacity: 1; transform: none } }
+.product-page > section.product-hero:not(.compact) { display: flex; align-items: end; padding: 28px; min-height: min(550px, 60svh); background: linear-gradient(0deg,#101719ec,transparent), url("https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1600&q=80") center 54% / cover, #192524; border-radius: 0; color: white }
+.product-page > section.product-hero:not(.compact) h1 { font-size: 58px; color: white }
+.product-page > section.product-hero:not(.compact) p { color: #edf5f4; max-width: 57ch }
+.product-page.product-page { background: var(--bg) }
+.product-page :is(.demo-preview,.demo-kpis article,.demo-flow > div,.feature-grid article,.product-strip article,.showcase-band,.demo-sections article) { background: var(--panel-solid); border-color: var(--halo-rule); border-radius: var(--halo-radius); box-shadow: none; color: var(--ink) }
+.product-page .product-brand span { background: var(--accent); border-radius: var(--halo-radius) }
+.halo-product-preview { padding: var(--halo-space) 0; max-width: 1180px; margin: auto }
+.halo-product-preview > * { max-width: none; width: 100% }
+@media(max-width:900px) {
+  .app.halo,.app.halo.sidebar-collapsed { grid-template-columns: minmax(0,1fr) }
+  .halo .sidebar { visibility: hidden }
+  .halo.mobile-nav-open .sidebar { visibility: visible }
+}
+@media(max-width:620px) {
+  .halo main { padding-inline: 12px }
+  .halo .topbar { flex-wrap: wrap; justify-content: start; gap: 8px }
+  .halo .topbar .page-title { flex: 1 1 calc(100% - 60px) }
+  .halo .halo-tools { margin-left: auto }
+  .halo .executive-hero h1 { font-size: 24px }
+  .halo .executive-hero-score { min-width: 0 }
+}
+@media(prefers-reduced-motion:reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important }
+}

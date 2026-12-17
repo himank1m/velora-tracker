@@ -1,22 +1,22 @@
-export const defaultAccentColor = '#4f8cff';
+export const defaultAccentColor = '#74d5bd';
 
 export const themePresets = [
   {
     id: 'velora-dark',
     name: 'Velora Dark',
     mode: 'dark',
-    description: 'Default graphite and deep-blue operations theme.',
+    description: 'Graphite surfaces and a sea-glass operational accent.',
     tokens: {
-      bg: '#0b111c',
-      bgSoft: '#101827',
-      panel: 'rgba(17, 25, 40, .82)',
-      panelSolid: '#121b2b',
-      panelElevated: '#182335',
-      ink: '#f8fafc',
-      muted: '#9aa8bd',
-      nav: 'rgba(9, 14, 24, .9)',
-      accent: '#4f8cff',
-      info: '#38bdf8',
+      bg: '#111515',
+      bgSoft: '#191e1e',
+      panel: '#1b2020',
+      panelSolid: '#1b2020',
+      panelElevated: '#252c2b',
+      ink: '#f2f5f3',
+      muted: '#acb9b7',
+      nav: '#151919',
+      accent: defaultAccentColor,
+      info: '#96c6d0',
     },
   },
   {
@@ -33,8 +33,8 @@ export const themePresets = [
       ink: '#101827',
       muted: '#64748b',
       nav: 'rgba(255, 255, 255, .92)',
-      accent: '#2563eb',
-      info: '#0284c7',
+      accent: '#126d5e',
+      info: '#356776',
     },
   },
   {
@@ -93,7 +93,7 @@ export const themePresets = [
   },
   {
     id: 'grey-white',
-    name: 'Grey & White',
+    name: 'HALO Neutral',
     mode: 'light',
     description: 'Neutral ERP-style workspace with restrained contrast.',
     tokens: {
@@ -222,7 +222,7 @@ export function readableTextOn(hexColor) {
     value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
   ));
   const luminance = (0.2126 * linear[0]) + (0.7152 * linear[1]) + (0.0722 * linear[2]);
-  return luminance > 0.54 ? '#07111f' : '#ffffff';
+  return (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05) ? '#000000' : '#ffffff';
 }
 
 export function applyAppearanceTheme(appearance) {

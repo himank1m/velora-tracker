@@ -90,7 +90,7 @@ function ProjectManagementCenter({
   const [statusFilter, setStatusFilter] = useState('All');
   const [departmentFilter, setDepartmentFilter] = useState('All');
   const [notice, setNotice] = useState('');
-  const [syncAvailable, setSyncAvailable] = useState(true);
+  const [syncAvailable, setSyncAvailable] = useState(Boolean(supabase && user?.id && !user.isGuest));
 
   const userDisplayName = profile?.full_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Velora user';
   const analytics = useMemo(() => buildProjectAnalytics(projects, tasks, employees), [employees, projects, tasks]);
@@ -113,7 +113,7 @@ function ProjectManagementCenter({
   useEffect(() => {
     let mounted = true;
     async function loadProjects() {
-      if (!user?.id) return;
+      if (!supabase || !user?.id || user.isGuest) { setSyncAvailable(false); return; }
       const [projectResult, taskResult, commentResult] = await Promise.all([
         supabase.from('project_records').select('*').order('created_at', { ascending: false }),
         supabase.from('project_tasks').select('*').order('created_at', { ascending: false }),

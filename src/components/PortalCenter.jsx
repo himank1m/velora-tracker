@@ -79,7 +79,7 @@ function PortalCenter({
   const [selectedSupplierId, setSelectedSupplierId] = useState('');
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState('');
-  const [syncAvailable, setSyncAvailable] = useState(true);
+  const [syncAvailable, setSyncAvailable] = useState(Boolean(supabase && user?.id && !user.isGuest));
 
   const selectedCustomer = customers.find((customer) => customer.id === selectedCustomerId) || customers[0];
   const selectedSupplier = suppliers.find((supplier) => supplier.id === selectedSupplierId) || suppliers[0];
@@ -116,7 +116,7 @@ function PortalCenter({
   useEffect(() => {
     let mounted = true;
     async function loadPortals() {
-      if (!user?.id) return;
+      if (!supabase || !user?.id || user.isGuest) { setSyncAvailable(false); return; }
       const [usersResult, noticesResult, activityResult] = await Promise.all([
         supabase.from('portal_users').select('*').order('created_at', { ascending: false }),
         supabase.from('portal_notices').select('*').order('created_at', { ascending: false }),

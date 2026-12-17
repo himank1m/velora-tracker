@@ -66,17 +66,17 @@ import {
 } from 'recharts';
 import { isSupabaseConfigured, supabase, supabaseConfigError } from './supabaseClient';
 import AppErrorBoundary from './components/AppErrorBoundary';
-import AiCooCommandCenter from './components/AiCooCommandCenter';
-import AiOperatingSystemCenter from './components/AiOperatingSystemCenter';
-import CommunicationCenter from './components/CommunicationCenter';
-import DigitalTwin from './components/DigitalTwin';
-import EcosystemCenter from './components/EcosystemCenter';
-import HrWorkforceCenter from './components/HrWorkforceCenter';
-import KnowledgeHub from './components/KnowledgeHub';
-import MarketplaceCenter from './components/MarketplaceCenter';
-import PayrollCompensationCenter from './components/PayrollCompensationCenter';
-import PortalCenter from './components/PortalCenter';
-import ProjectManagementCenter from './components/ProjectManagementCenter';
+const AiCooCommandCenter = React.lazy(() => import('./components/AiCooCommandCenter'));
+const AiOperatingSystemCenter = React.lazy(() => import('./components/AiOperatingSystemCenter'));
+const CommunicationCenter = React.lazy(() => import('./components/CommunicationCenter'));
+const DigitalTwin = React.lazy(() => import('./components/DigitalTwin'));
+const EcosystemCenter = React.lazy(() => import('./components/EcosystemCenter'));
+const HrWorkforceCenter = React.lazy(() => import('./components/HrWorkforceCenter'));
+const KnowledgeHub = React.lazy(() => import('./components/KnowledgeHub'));
+const MarketplaceCenter = React.lazy(() => import('./components/MarketplaceCenter'));
+const PayrollCompensationCenter = React.lazy(() => import('./components/PayrollCompensationCenter'));
+const PortalCenter = React.lazy(() => import('./components/PortalCenter'));
+const ProjectManagementCenter = React.lazy(() => import('./components/ProjectManagementCenter'));
 import {
   BackupRecoveryCenter,
   LaunchReadinessDashboard,
@@ -93,8 +93,8 @@ import {
   ReleaseNotesCenter,
   VersionBadge,
 } from './components/ProductizationSuite';
-import StrategicWarRoom from './components/StrategicWarRoom';
-import TimeMachine from './components/TimeMachine';
+const StrategicWarRoom = React.lazy(() => import('./components/StrategicWarRoom'));
+const TimeMachine = React.lazy(() => import('./components/TimeMachine'));
 import useEcosystemWorkspace from './hooks/useEcosystemWorkspace';
 import {
   getHealthEvents,
@@ -124,8 +124,12 @@ import {
   projectOrderFinance,
 } from './services/enterpriseService';
 import './styles.css';
+import './halo.css';
+import { AccountMenu, DashboardSections, useHaloPreference } from './components/HaloWorkspace';
+import { Aperture, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
 installGlobalHealthListeners();
+applyAppearanceTheme(loadAppearance());
 
 function formatIndianNumber(value) {
   const rounded = Math.round(Number(value) || 0);
@@ -4433,7 +4437,9 @@ function CommandPalette({ open, onClose, setActivePage, allowedPages, index }) {
     { label: 'Open Launch Readiness', page: 'Launch Readiness', icon: ShieldCheck },
     { label: 'Open Audit Logs', page: 'Audit Logs', icon: ShieldCheck },
     { label: 'Open Command Center', page: 'Command Center', icon: LayoutDashboard },
-  ].filter((action) => allowedPages.includes(action.page)), [allowedPages]);
+  ].filter((action) => allowedPages.includes(action.page))
+    .concat(allowedPages.map((page) => ({ label: page, page, icon: navIcons[page] || Compass })))
+    .filter((action, i, list) => list.findIndex((item) => item.page === action.page) === i), [allowedPages]);
   const normalizedQuery = query.trim().toLowerCase();
   const actionResults = useMemo(() => {
     const filtered = normalizedQuery
@@ -4469,7 +4475,9 @@ function CommandPalette({ open, onClose, setActivePage, allowedPages, index }) {
     if (!open) return;
     setQuery('');
     setSelectedIndex(0);
-    window.requestAnimationFrame(() => inputRef.current?.focus());
+    const previous = document.activeElement;
+    const frame = window.requestAnimationFrame(() => inputRef.current?.focus());
+    return () => { window.cancelAnimationFrame(frame); if (previous?.isConnected) previous.focus(); };
   }, [open]);
 
   useEffect(() => {
@@ -4516,7 +4524,10 @@ function CommandPalette({ open, onClose, setActivePage, allowedPages, index }) {
         aria-modal="true"
         aria-label="Velora Spotlight"
         onClick={(event) => event.stopPropagation()}
-        onKeyDown={handleKeyDown}
+        onKeyDown={(event) => {
+          if (event.key === 'Tab') { event.preventDefault(); inputRef.current?.focus(); }
+          else handleKeyDown(event);
+        }}
       >
         <label className="spotlight-search">
           <Search size={18} />
@@ -4527,7 +4538,7 @@ function CommandPalette({ open, onClose, setActivePage, allowedPages, index }) {
             placeholder="Velora Spotlight"
             aria-label="Search Velora Spotlight"
           />
-          <kbd>Ctrl Space</kbd>
+          <kbd>{/Mac/i.test(navigator.platform) ? 'Cmd' : 'Ctrl'} K</kbd>
         </label>
         <div className="spotlight-hints">
           <span>Search modules, records, customers, orders, and shipments</span>
@@ -5757,7 +5768,7 @@ function CompanyHealthScore({ health }) {
   );
 }
 
-function Dashboard({ vehicles, orders, customers, shipments, procurementRequests, suppliers, financeRecords, documents, orderTimelines, setActivePage, error, authError, healthEvents, canViewFinancials = true }) {
+function Dashboard({ workspaceId, workspaceName, vehicles, orders, customers, shipments, procurementRequests, suppliers, financeRecords, documents, orderTimelines, setActivePage, error, authError, healthEvents, canViewFinancials = true }) {
   const analytics = useMemo(() => buildExecutiveAnalytics({
     vehicles, orders, customers, shipments, procurementRequests, suppliers, financeRecords, documents,
   }), [vehicles, orders, customers, shipments, procurementRequests, suppliers, financeRecords, documents]);
@@ -5772,7 +5783,7 @@ function Dashboard({ vehicles, orders, customers, shipments, procurementRequests
     <section className="page-stack executive-dashboard">
       <div className="hero premium-hero executive-hero">
         <div>
-          <p className="eyebrow">Velora Motors Ltd.</p>
+          <p className="eyebrow">{workspaceName} / Executive overview</p>
           <h1>Executive Command Center</h1>
           <p>Company performance, operating risk, cash collection, and management priorities in one decision-ready workspace.</p>
         </div>
@@ -5790,7 +5801,8 @@ function Dashboard({ vehicles, orders, customers, shipments, procurementRequests
         {canViewFinancials && <Metric label="Freight cost" value={money.format(analytics.freightCost)} icon={Truck} />}
       </div>
 
-      <div className="executive-primary-grid">
+      <DashboardSections workspaceId={workspaceId}>
+      <div key="performance" className="executive-primary-grid">
         {canViewFinancials && (
           <section className="chart-card executive-trend-card">
             <div className="card-heading"><div><p className="eyebrow">Financial performance</p><h2>Revenue and profit trend</h2></div></div>
@@ -5811,7 +5823,7 @@ function Dashboard({ vehicles, orders, customers, shipments, procurementRequests
         <CompanyHealthScore health={analytics.health} />
       </div>
 
-      <div className="dashboard-grid executive-analytics-grid">
+      <div key="analytics" className="dashboard-grid executive-analytics-grid">
         <section className="chart-card customer-growth-card">
           <div className="card-heading"><div><p className="eyebrow">Customer analytics</p><h2>Customer growth</h2></div></div>
           {analytics.customerGrowth.length ? <ResponsiveContainer width="100%" height={230}><AreaChart data={analytics.customerGrowth}><CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" /><XAxis dataKey="month" stroke="var(--muted)" /><YAxis allowDecimals={false} stroke="var(--muted)" /><Tooltip contentStyle={{ background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 12 }} /><Area type="monotone" dataKey="value" stroke="var(--info)" fill="var(--accent-soft)" strokeWidth={3} /></AreaChart></ResponsiveContainer> : <EmptyState label="Customer growth will appear as records are added." icon={Users} />}
@@ -5825,7 +5837,7 @@ function Dashboard({ vehicles, orders, customers, shipments, procurementRequests
         <ExecutiveRanking eyebrow="Product demand" title="Top vehicle models" items={analytics.topModels} emptyLabel="Vehicle rankings need order data." />
       </div>
 
-      <div className="executive-decision-grid">
+      <div key="decisions" className="executive-decision-grid">
         <section className="chart-card executive-alert-card">
           <div className="card-heading"><div><p className="eyebrow">Alert Center</p><h2>Priority risks</h2></div><button className="mini" onClick={() => setActivePage('Alerts Center')}>View all</button></div>
           <div className="alert-list compact">{alerts.slice(0, 5).map((alert) => <div className="alert-row" key={alert.id}><AlertBadge severity={alert.severity} /><div><strong>{alert.title}</strong><small>{alert.message}</small></div></div>)}{!alerts.length && <EmptyState label="No operating risks need attention." icon={ShieldCheck} />}</div>
@@ -5836,11 +5848,12 @@ function Dashboard({ vehicles, orders, customers, shipments, procurementRequests
         </section>
       </div>
 
-      <section className="activity-card executive-activity-card">
+      <section key="activity" className="activity-card executive-activity-card">
         <div className="card-heading"><div><p className="eyebrow">Global activity</p><h2>Company-wide operating feed</h2></div></div>
         <div className="activity-list">{analytics.activities.slice(0, 10).map((item, index) => <div className="activity-item" key={`${item.type}-${item.label}-${index}`}><span><Activity size={16} /></span><div><strong>{item.label}</strong><small>{item.type} - {item.meta || 'Velora record'}{item.time ? ` - ${new Date(item.time).toLocaleString()}` : ''}</small></div></div>)}{!analytics.activities.length && <EmptyState label="Company activity will appear as teams update records." icon={Activity} />}</div>
       </section>
 
+      </DashboardSections>
       {canViewFinancials && <section className="chart-card executive-report-center"><div className="card-heading"><div><p className="eyebrow">Report Center</p><h2>Management exports</h2></div><button className="report-center-action" onClick={() => setActivePage('Reports')}><FileText size={17} />Open all reports</button></div><div className="executive-report-links">{['Revenue report', 'Profit report', 'Customer report', 'Shipment report'].map((label) => <button key={label} onClick={() => setActivePage('Reports')}><FileText size={18} /><span>{label}</span><Download size={16} /></button>)}</div></section>}
 
       <div className="section-heading compact-heading"><div><p className="eyebrow">Live pipeline</p><h2>Recent orders</h2></div></div>
@@ -8397,12 +8410,14 @@ function App() {
   const [activePage, setActivePage] = useState('Command Center');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [closedGroups, setClosedGroups] = useState([]);
   const [commandOpen, setCommandOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [strategicScenarios, setStrategicScenarios] = useState([]);
   const healthEvents = useHealthEvents();
   const { user, authLoading, authError, signOut, signInAsGuest } = useAuthSession();
   const [theme, setTheme, appearance, updateAppearance, resetAppearance] = useTheme(user?.id);
+  const [focus, setFocus] = useHaloPreference(user?.id, 'focus', false);
   const { profile, profileLoading, profileError } = useUserProfile(user);
   const permissions = useMemo(() => createPermissions(profile?.role), [profile?.role]);
   const ecosystem = useEcosystemWorkspace(user, profile?.role);
@@ -8558,11 +8573,11 @@ function App() {
 
   useEffect(() => {
     function onKeyDown(event) {
-      if ((event.ctrlKey || event.metaKey) && (event.code === 'Space' || event.key === ' ' || event.key === 'Spacebar')) {
+      if ((event.ctrlKey || event.metaKey) && (event.key.toLowerCase() === 'k' || event.code === 'Space' || event.key === ' ' || event.key === 'Spacebar')) {
         event.preventDefault();
         setCommandOpen(true);
       }
-      if (event.key === 'Escape') setCommandOpen(false);
+      if (event.key === 'Escape') { setCommandOpen(false); setMobileNavOpen(false); }
       if (event.key === 'Escape') setAiOpen(false);
     }
 
@@ -8587,7 +8602,10 @@ function App() {
   }
 
   function goToPage(page) {
-    setActivePage(permissions.canViewPage(page) ? page : permissions.allowedPages[0]);
+    const next = permissions.canViewPage(page) ? page : permissions.allowedPages[0];
+    setActivePage(next);
+    setClosedGroups((groups) => groups.filter((label) => !visibleNavGroups.find((group) => group.label === label)?.pages.includes(next)));
+    window.scrollTo(0, 0);
     setMobileNavOpen(false);
   }
 
@@ -8596,17 +8614,17 @@ function App() {
   const showWorkspaceLogo = Boolean(workspaceLogoUrl && ['Custom logo', 'Branded workspace'].includes(appearance.brandMode));
 
   return (
-    <div className={`app ${sidebarCollapsed ? 'sidebar-collapsed' : ''} ${mobileNavOpen ? 'mobile-nav-open' : ''}`}>
+    <div className={`app halo ${focus ? 'halo-focus' : ''} ${sidebarCollapsed && !mobileNavOpen ? 'sidebar-collapsed' : ''} ${mobileNavOpen ? 'mobile-nav-open' : ''}`}>
       <aside className="sidebar">
         <div className="brand-mark">
           <span>
             {showWorkspaceLogo
               ? <img src={workspaceLogoUrl} alt={`${workspaceDisplayName} logo`} />
-              : workspaceDisplayName.slice(0, 2).toUpperCase()}
+              : appearance.brandMode === 'Company initials' ? workspaceDisplayName.slice(0, 2).toUpperCase() : <Aperture size={26} />}
           </span>
           <div>
             <strong>{workspaceDisplayName}</strong>
-            <small>Velora OS Ecosystem</small>
+            <small>Velora OS / HALO</small>
           </div>
         </div>
         <button className="mobile-close" onClick={() => setMobileNavOpen(false)} aria-label="Close navigation">
@@ -8615,23 +8633,17 @@ function App() {
         <button className="sidebar-toggle" onClick={() => setSidebarCollapsed((value) => !value)} aria-label="Toggle sidebar">
           {sidebarCollapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
         </button>
-          <div className="user-profile">
-            <div className="avatar">{userName(user).slice(0, 1).toUpperCase()}</div>
-            <strong>{userName(user)}</strong>
-            <small>{user.email}</small>
-            <span className="role-badge">{permissions.role}</span>
-            <VersionBadge />
-            <button onClick={signOut}>Sign Out</button>
-          </div>
-        <nav>
+        <nav aria-label="Workspace modules">
           {visibleNavGroups.map((group) => (
             <div className="nav-group" key={group.label}>
-              <small>{group.label}</small>
-              {group.pages.map((page) => {
+              <button className="halo-group" aria-expanded={!closedGroups.includes(group.label)} onClick={() => setClosedGroups((list) => list.includes(group.label) ? list.filter((item) => item !== group.label) : [...list, group.label])}>
+                {group.label}<ChevronRight size={13} />
+              </button>
+              {(!closedGroups.includes(group.label) || (sidebarCollapsed && !mobileNavOpen)) && group.pages.map((page) => {
                 const Icon = navIcons[page];
                 return (
                   <button
-                    key={page}
+                    key={page} title={page} aria-label={page}
                     className={activePage === page ? 'active' : ''}
                     aria-current={activePage === page ? 'page' : undefined}
                     onClick={() => goToPage(page)}
@@ -8652,18 +8664,15 @@ function App() {
             <Menu size={20} />
           </button>
           <div className="page-title">
-            <p className="breadcrumb">{ecosystem.currentCompany.name} / {activePage}</p>
+            <p className="breadcrumb">{ecosystem.currentCompany.name} / {visibleNavGroups.find((group) => group.pages.includes(activePage))?.label}</p>
             <h1>{activePage}</h1>
           </div>
-          <div className="topbar-actions">
-            <button className="theme-toggle ai-button" onClick={() => setAiOpen(true)}>
-              <Sparkles size={17} />
-              <span>AI COO</span>
-            </button>
-            <button className="theme-toggle" onClick={() => setTheme(appearance.themeId === 'velora-light' ? 'velora-dark' : 'velora-light')}>
-              {appearance.themeId === 'velora-light' ? <Moon size={17} /> : <Sun size={17} />}
-              <span>{appearance.themeId === 'velora-light' ? 'Dark mode' : 'Light mode'}</span>
-            </button>
+          <div className="halo-tools">
+            <button aria-label="Open Spotlight" title="Spotlight (Ctrl+K)" onClick={() => setCommandOpen(true)}><Search size={18} /></button>
+            {permissions.canViewPage('Notifications') && <button aria-label="Notifications" title="Notifications" onClick={() => goToPage('Notifications')}><Bell size={18} /></button>}
+            <button aria-label="Open AI assistant" title="AI COO" onClick={() => setAiOpen(true)}><Sparkles size={18} /></button>
+            <button aria-label="Focus mode" aria-pressed={focus} title={focus ? 'Exit focus mode' : 'Enter focus mode'} onClick={() => setFocus(!focus)}>{focus ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button>
+            <AccountMenu name={userName(user)} email={user.email} role={permissions.role} appearance={appearance} setTheme={setTheme} updateAppearance={updateAppearance} signOut={signOut} version={<VersionBadge />} />
           </div>
         </header>
         {loading && <PageSkeleton />}
@@ -8682,9 +8691,10 @@ function App() {
         {!loading && !error && lastUpdated && (
           <div className="data-freshness">Data refreshed {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
         )}
+        <React.Suspense fallback={<PageSkeleton />}>
         {permissions.canViewPage(activePage) ? (
           <>
-            {activePage === 'Command Center' && <Dashboard vehicles={vehicles} orders={orders} customers={customers} shipments={shipments} procurementRequests={procurementRequests} suppliers={suppliers} financeRecords={financeRecords} documents={documents} orderTimelines={orderTimelines} setActivePage={goToPage} error={error} authError={authError} healthEvents={healthEvents} canViewFinancials={permissions.canViewFinancials()} />}
+            {activePage === 'Command Center' && <Dashboard workspaceId={`${user.id}:${ecosystem.currentCompanyId}`} workspaceName={workspaceDisplayName} vehicles={vehicles} orders={orders} customers={customers} shipments={shipments} procurementRequests={procurementRequests} suppliers={suppliers} financeRecords={financeRecords} documents={documents} orderTimelines={orderTimelines} setActivePage={goToPage} error={error} authError={authError} healthEvents={healthEvents} canViewFinancials={permissions.canViewFinancials()} />}
             {activePage === 'Onboarding' && <OnboardingCenter company={ecosystem.currentCompany} profile={profile} hasData={Boolean(vehicles.length || orders.length || customers.length || shipments.length)} onNavigate={goToPage} />}
             {activePage === 'Product Tour' && <ProductTourCenter activePage={activePage} onNavigate={goToPage} />}
             {activePage === 'Showcase' && <ProductShowcasePage embedded />}
@@ -8723,6 +8733,7 @@ function App() {
         ) : (
           <div className="app-message error">This area is locked for {permissions.role}.</div>
         )}
+        </React.Suspense>
         <CommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} setActivePage={goToPage} allowedPages={permissions.allowedPages} index={searchIndexData} />
       </main>
       <AiAssistant

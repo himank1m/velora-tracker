@@ -86,7 +86,7 @@ function MarketplaceCenter({
   const [industryFilter, setIndustryFilter] = useState('All');
   const [regionFilter, setRegionFilter] = useState('All');
   const [notice, setNotice] = useState('');
-  const [syncAvailable, setSyncAvailable] = useState(true);
+  const [syncAvailable, setSyncAvailable] = useState(Boolean(supabase && user?.id && !user.isGuest));
 
   const allCompanies = useMemo(() => {
     const existingIds = new Set(companies.map((company) => company.id));
@@ -119,7 +119,7 @@ function MarketplaceCenter({
   useEffect(() => {
     let mounted = true;
     async function loadMarketplace() {
-      if (!user?.id) return;
+      if (!supabase || !user?.id || user.isGuest) { setSyncAvailable(false); return; }
       const [companyResult, opportunityResult, relationshipResult] = await Promise.all([
         supabase.from('marketplace_companies').select('*').order('created_at', { ascending: false }),
         supabase.from('marketplace_opportunities').select('*').order('created_at', { ascending: false }),

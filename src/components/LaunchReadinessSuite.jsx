@@ -550,8 +550,8 @@ export function SettingsCenter({
   const [groupForm, setGroupForm] = useState(blankServerGroup);
   const [editingServerId, setEditingServerId] = useState('');
   const [selectedServerId, setSelectedServerId] = useState('');
-  const [serverSyncAvailable, setServerSyncAvailable] = useState(true);
-  const [networkSyncAvailable, setNetworkSyncAvailable] = useState(true);
+  const [serverSyncAvailable, setServerSyncAvailable] = useState(Boolean(supabase && user?.id && !user.isGuest));
+  const [networkSyncAvailable, setNetworkSyncAvailable] = useState(Boolean(supabase && user?.id && !user.isGuest));
 
   useEffect(() => {
     setProfile({
@@ -566,7 +566,7 @@ export function SettingsCenter({
   useEffect(() => {
     let mounted = true;
     async function loadServers() {
-      if (!user?.id) return;
+      if (!supabase || !user?.id || user.isGuest) { setServerSyncAvailable(false); return; }
       const { data, error } = await supabase
         .from('server_configurations')
         .select('*')
@@ -590,7 +590,7 @@ export function SettingsCenter({
   useEffect(() => {
     let mounted = true;
     async function loadNetwork() {
-      if (!user?.id) return;
+      if (!supabase || !user?.id || user.isGuest) { setNetworkSyncAvailable(false); return; }
       const [linksResult, groupsResult] = await Promise.all([
         supabase.from('server_links').select('*').order('created_at', { ascending: false }),
         supabase.from('server_groups').select('*').order('created_at', { ascending: false }),

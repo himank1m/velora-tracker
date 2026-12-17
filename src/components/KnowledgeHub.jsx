@@ -88,7 +88,7 @@ function KnowledgeHub({ user, profile, companyId, documents = [], canEdit = fals
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
   const [notice, setNotice] = useState('');
-  const [syncAvailable, setSyncAvailable] = useState(true);
+  const [syncAvailable, setSyncAvailable] = useState(Boolean(supabase && user?.id && !user.isGuest));
 
   const userDisplayName = profile?.full_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Velora user';
   const analytics = useMemo(() => buildKnowledgeAnalytics(articles, sops, trainings, decisions), [articles, decisions, sops, trainings]);
@@ -103,7 +103,7 @@ function KnowledgeHub({ user, profile, companyId, documents = [], canEdit = fals
   useEffect(() => {
     let mounted = true;
     async function loadKnowledge() {
-      if (!user?.id) return;
+      if (!supabase || !user?.id || user.isGuest) { setSyncAvailable(false); return; }
       const [articleResult, sopResult, trainingResult, decisionResult, revisionResult] = await Promise.all([
         supabase.from('knowledge_articles').select('*').order('updated_at', { ascending: false }),
         supabase.from('knowledge_sops').select('*').order('updated_at', { ascending: false }),

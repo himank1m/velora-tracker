@@ -1,0 +1,80 @@
+// Run against a local Vite dev or preview server. Never send requests to a live tenant.
+const assert = require('node:assert/strict');
+const { chromium } = require('@playwright/test');
+const base = process.env.HALO_TEST_URL || 'http://127.0.0.1:4179';
+assert.ok(['localhost', '127.0.0.1'].includes(new URL(base).hostname));
+
+(async () => {
+  const browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: 1366, height: 880 } });
+  await context.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    return url.origin === new URL(base).origin || ['blob:', 'data:'].includes(url.protocol)
+      ? route.continue() : route.abort();
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(45000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.stack || e.message));
+  try {
+    for (const path of ['/', '/home', '/demo', '/showcase', '/privacy']) {
+      await page.goto(base + path, { waitUntil: 'domcontentloaded' });
+      await page.locator('main h1').first().waitFor();
+      console.log('Public', path);
+    }
+    await page.goto(base + '/app');
+    await page.getByRole('button', { name: 'Continue as Guest' }).click();
+    const nav = page.getByRole('navigation', { name: 'Workspace modules' });
+    const pages = await nav.locator('button[title]').evaluateAll((els) => els.map((el) => el.title));
+    assert.ok(pages.length > 10);
+    assert.ok(!pages.includes('User Management'), 'Guest must not see role administration');
+    const group = nav.locator('.halo-group').first();
+    await group.click();
+    assert.equal(await group.getAttribute('aria-expanded'), 'false');
+    await group.click();
+    const rail = page.getByRole('button', { name: 'Toggle sidebar' });
+    await rail.click();
+    await page.locator('.app.sidebar-collapsed').waitFor();
+    await rail.click();
+    for (const name of pages) {
+      await nav.getByRole('button', { name, exact: true }).click();
+      await page.waitForFunction((n) => document.querySelector('.page-title h1')?.textContent === n, name);
+      await page.locator('main > .page-skeleton').waitFor({ state: 'detached' });
+      await page.locator('main > :is(section,div,article,header):not(.topbar,.data-freshness,.app-message,[class*="skeleton"])').last().waitFor({ state: 'attached' });
+      assert.equal(await page.getByText('Something interrupted this screen').count(), 0, name);
+      console.log('Workspace', name);
+    }
+    await page.keyboard.press('Control+k');
+    await page.getByRole('textbox', { name: 'Search Velora Spotlight' }).fill('Command Center');
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Arrange dashboard' }).click();
+    await page.getByRole('button', { name: 'Move Risks and decisions up' }).click();
+    assert.ok(await page.locator('.executive-decision-grid').evaluate((el) => el.nextElementSibling.classList.contains('executive-analytics-grid')));
+    await page.keyboard.press('Escape');
+    const account = page.getByRole('button', { name: 'Account and appearance' });
+    await account.click();
+    for (const theme of ['velora-light', 'grey-white', 'velora-dark']) {
+      await page.getByLabel('Workspace theme').selectOption(theme);
+      await page.waitForFunction((id) => document.documentElement.dataset.themePreset === id, theme);
+    }
+    await page.getByLabel('Content density').selectOption('Compact');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Focus mode' }).click();
+    assert.equal(await nav.isVisible(), false);
+    await page.reload();
+    await page.locator('.app.halo-focus').waitFor();
+    await page.getByRole('button', { name: 'Focus mode' }).click();
+    for (const width of [820, 390]) {
+      await page.setViewportSize({ width, height: 850 });
+      await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
+      await nav.getByRole('button', { name: 'Command Center', exact: true }).click();
+      await page.locator('.executive-dashboard').waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Dashboard overflow at ' + width);
+    }
+    await account.click();
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await page.getByRole('button', { name: 'Continue as Guest' }).waitFor();
+    assert.deepEqual(errors, []);
+    console.log('Passed 5 public paths, guest sign-in/out, ' + pages.length + ' modules, Spotlight, widget order, themes, density, focus, tablet and phone.');
+  } finally { await browser.close(); }
+})().catch((error) => { console.error(error); process.exitCode = 1; });

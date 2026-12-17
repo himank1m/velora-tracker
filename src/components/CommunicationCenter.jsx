@@ -97,7 +97,7 @@ function CommunicationCenter({
   const [departmentFilter, setDepartmentFilter] = useState('All');
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [notice, setNotice] = useState('');
-  const [syncAvailable, setSyncAvailable] = useState(true);
+  const [syncAvailable, setSyncAvailable] = useState(Boolean(supabase && user?.id && !user.isGuest));
 
   const userDisplayName = profile?.full_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Velora user';
   const aiAlerts = useMemo(
@@ -128,7 +128,7 @@ function CommunicationCenter({
   useEffect(() => {
     let mounted = true;
     async function loadCommunication() {
-      if (!user?.id) return;
+      if (!supabase || !user?.id || user.isGuest) { setSyncAvailable(false); return; }
       const [announcementResult, messageResult, eventResult, receiptResult] = await Promise.all([
         supabase.from('communication_announcements').select('*').order('created_at', { ascending: false }),
         supabase.from('communication_messages').select('*').order('created_at', { ascending: false }),
