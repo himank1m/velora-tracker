@@ -44,10 +44,21 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(base).hostname));
       assert.equal(await page.getByText('Something interrupted this screen').count(), 0, name);
       console.log('Workspace', name);
     }
+    await nav.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByLabel('Outline color', { exact: true }).selectOption('Custom');
+    await page.getByLabel('Custom outline color', { exact: true }).fill('#bc7860');
+    await page.getByLabel('Outline width').selectOption('3');
     await page.keyboard.press('Control+k');
     await page.getByRole('textbox', { name: 'Search Velora Spotlight' }).fill('Command Center');
     await page.keyboard.press('Enter');
     await page.getByRole('button', { name: 'Arrange dashboard' }).click();
+    const checkOutline = () => page.waitForFunction(() => {
+      return ['.executive-kpis .metric', '.executive-trend-card', '.executive-dashboard .table-shell'].every((selector) => {
+        const box = document.querySelector(selector);
+        return box && getComputedStyle(box).borderTopWidth === '3px' && getComputedStyle(box).borderTopColor === 'rgb(188, 120, 96)';
+      });
+    });
+    await checkOutline();
     await page.getByRole('button', { name: 'Move Risks and decisions up' }).click();
     assert.ok(await page.locator('.executive-decision-grid').evaluate((el) => el.nextElementSibling.classList.contains('executive-analytics-grid')));
     await page.keyboard.press('Escape');
@@ -63,6 +74,7 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(base).hostname));
     assert.equal(await nav.isVisible(), false);
     await page.reload();
     await page.locator('.app.halo-focus').waitFor();
+    await checkOutline();
     await page.getByRole('button', { name: 'Focus mode' }).click();
     for (const width of [820, 390]) {
       await page.setViewportSize({ width, height: 850 });

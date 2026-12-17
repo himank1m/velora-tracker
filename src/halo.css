@@ -81,6 +81,19 @@
 .product-page .product-brand span { background: var(--accent); border-radius: var(--halo-radius) }
 .halo-product-preview { padding: var(--halo-space) 0; max-width: 1180px; margin: auto }
 .halo-product-preview > * { max-width: none; width: 100% }
+/* Match surface classes even when followed by a status or layout modifier. */
+.app.halo main :is(.metric,.table-shell,.executive-hero-score,.aios-scorecard,
+  [class$="-card"],[class*="-card "],[class$="-panel"],[class*="-panel "],
+  [class$="-metric"],[class*="-metric "],[class$="-kpi"],[class*="-kpi "],
+  .feature-grid > article,.demo-kpis > article,.showcase-grid > article),
+.product-page.product-page :is(.demo-preview,.feature-grid article,.demo-kpis article,.demo-flow > div,.product-strip article,.demo-sections article,.showcase-band),
+.auth-page.auth-page .auth-card,.privacy-page.privacy-page .privacy-document {
+  border: var(--box-outline-width, 1px) solid var(--box-outline-color, var(--halo-rule));
+}
+.halo .box-outline-settings { min-width: 0; display: flex; flex-wrap: wrap; gap: 12px; padding: 12px 0 18px; margin: 12px 0; border: 0 }
+.halo .box-outline-settings legend { padding: 0; font-weight: 650 }
+.halo .box-outline-settings label { display: grid; gap: 5px; min-width: 0; font-size: 13px }
+.halo .box-outline-settings input[type="color"] { width: 54px; height: 40px; padding: 3px; cursor: pointer }
 @media(max-width:900px) {
   .app.halo,.app.halo.sidebar-collapsed { grid-template-columns: minmax(0,1fr) }
   .halo .sidebar { visibility: hidden }

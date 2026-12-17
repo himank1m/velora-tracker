@@ -154,6 +154,9 @@ export const brandModes = ['Velora mark', 'Company initials', 'Custom logo', 'Te
 export const defaultAppearance = {
   themeId: 'velora-dark',
   accentColor: defaultAccentColor,
+  outlineMode: 'Automatic',
+  outlineColor: '#849b95',
+  outlineWidth: 1,
   density: 'Comfortable',
   dashboardStyle: 'Command Center',
   displayName: '',
@@ -184,6 +187,9 @@ export function normalizeAppearance(value = {}) {
     ...value,
     themeId: theme.id,
     accentColor,
+    outlineMode: ['Automatic', 'Accent', 'Custom'].includes(value.outlineMode) ? value.outlineMode : defaultAppearance.outlineMode,
+    outlineColor: /^#[0-9a-f]{6}$/i.test(value.outlineColor || '') ? value.outlineColor : defaultAppearance.outlineColor,
+    outlineWidth: [1, 2, 3].includes(value.outlineWidth) ? value.outlineWidth : defaultAppearance.outlineWidth,
     density,
     dashboardStyle,
     brandMode,
@@ -248,6 +254,10 @@ export function applyAppearanceTheme(appearance) {
   root.style.setProperty('--nav', theme.tokens.nav);
   root.style.setProperty('--blue', accent);
   root.style.setProperty('--accent', accent);
+  const outlineColor = normalized.outlineMode === 'Custom' ? normalized.outlineColor
+    : normalized.outlineMode === 'Accent' ? accent : 'color-mix(in srgb, var(--ink) 42%, var(--panel-solid))';
+  root.style.setProperty('--box-outline-color', outlineColor);
+  root.style.setProperty('--box-outline-width', normalized.outlineWidth + 'px');
   root.style.setProperty('--accent-strong', accent);
   root.style.setProperty('--accent-contrast', accentContrast);
   root.style.setProperty('--accent-soft', `${accent}24`);

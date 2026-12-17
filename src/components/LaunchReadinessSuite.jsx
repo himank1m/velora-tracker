@@ -1039,6 +1039,22 @@ export function SettingsCenter({
           </div>
           <button type="button" onClick={resetThemeStudio}><RefreshCw size={16} />Reset to default</button>
         </div>
+        <fieldset className="box-outline-settings">
+          <legend>Box outlines</legend>
+          <label>Outline color
+            <select aria-label="Outline color" value={activeAppearance.outlineMode} onChange={(event) => updateAppearanceSetting('outlineMode', event.target.value)}>
+              <option>Automatic</option><option>Accent</option><option>Custom</option>
+            </select>
+          </label>
+          {activeAppearance.outlineMode === 'Custom' && <label>Custom outline color
+            <input type="color" value={activeAppearance.outlineColor} onChange={(event) => updateAppearanceSetting('outlineColor', event.target.value)} />
+          </label>}
+          <label>Outline width
+            <select aria-label="Outline width" value={activeAppearance.outlineWidth} onChange={(event) => updateAppearanceSetting('outlineWidth', Number(event.target.value))}>
+              {[1, 2, 3].map((width) => <option key={width} value={width}>{width} px</option>)}
+            </select>
+          </label>
+        </fieldset>
         <div className="theme-preset-grid">
           {themePresets.map((preset) => (
             <article className={`theme-preset-card ${preset.id === activePreset.id ? 'active' : ''}`} key={preset.id}>
