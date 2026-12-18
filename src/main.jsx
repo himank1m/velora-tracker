@@ -130,6 +130,8 @@ import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { OrderFlow, RecordEntry, VeloraMark } from './components/WorkspacePrimitives';
 import './workspace.css';
 
+const FirstSignInWizard = React.lazy(() => import('./components/FirstSignInWizard'));
+
 installGlobalHealthListeners();
 applyAppearanceTheme(loadAppearance());
 
@@ -2602,11 +2604,18 @@ function useUserProfile(user) {
         if (!data) {
           const fallbackRole = normalizeRole(pendingOAuthRole || user.user_metadata?.role || 'Inventory Manager');
           fallbackProfile.role = fallbackRole;
-          const { data: createdProfile, error: createError } = await supabase
+          let { data: createdProfile, error: createError } = await supabase
             .from('profiles')
             .insert(fallbackProfile)
             .select()
             .maybeSingle();
+          if (createError?.code === '23505') {
+            const existing = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+            if (existing.data) {
+              createdProfile = existing.data;
+              createError = null;
+            }
+          }
           if (createError) {
             window.localStorage.removeItem(pendingOAuthRoleKey);
             if (createError.code === '23505' && exclusiveRoles.includes(fallbackRole)) {
@@ -2619,7 +2628,7 @@ function useUserProfile(user) {
             throw createError;
           }
           window.localStorage.removeItem(pendingOAuthRoleKey);
-          if (mounted) setProfile(createdProfile || fallbackProfile);
+          if (mounted) setProfile({ ...(createdProfile || fallbackProfile), role: normalizeRole(createdProfile?.role || fallbackRole) });
         } else if (mounted) {
           window.localStorage.removeItem(pendingOAuthRoleKey);
           setProfile({ ...data, role: normalizeRole(data.role) });
@@ -2649,7 +2658,13 @@ function useUserProfile(user) {
     };
   }, [user?.id]);
 
-  return { profile, profileLoading, profileError };
+  function completeSetup(fullName, companyId) {
+    setProfile((current) => current?.id === user?.id
+      ? { ...current, full_name: fullName, onboarding_pending: false, onboarding_company_id: companyId }
+      : current);
+  }
+
+  return { profile, profileLoading: profileLoading || Boolean(user && profile?.id !== user.id && !profileError), profileError, completeSetup };
 }
 
 function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady) {
@@ -5402,7 +5417,7 @@ function AuthView({ authError, onGuestSignIn }) {
         if (await roleAlreadyAssigned(form.role)) {
           throw new Error(`${form.role} is already assigned. Please choose another role or ask the CEO to update access.`);
         }
-        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+        const { error: signUpError } = await supabase.auth.signUp({
           email: form.email,
           password: form.password,
           options: {
@@ -5411,15 +5426,6 @@ function AuthView({ authError, onGuestSignIn }) {
           },
         });
         if (signUpError) throw signUpError;
-        if (signUpData.user && signUpData.session) {
-          const { error: profileError } = await supabase.from('profiles').insert({
-            id: signUpData.user.id,
-            full_name: form.fullName,
-            email: form.email,
-            role: form.role,
-          });
-          if (profileError) throw profileError;
-        }
         setMessage('Account created. Check your email if confirmation is enabled.');
       }
 
@@ -8432,7 +8438,8 @@ function App() {
   const { user, authLoading, authError, signOut, signInAsGuest } = useAuthSession();
   const [theme, setTheme, appearance, updateAppearance, resetAppearance] = useTheme(user?.id);
   const [focus, setFocus] = useHaloPreference(user?.id, 'focus', false);
-  const { profile, profileLoading, profileError } = useUserProfile(user);
+  const { profile, profileLoading, profileError, completeSetup } = useUserProfile(user);
+  const needsSetup = !isGuestUser(user) && profile?.id === user?.id && profile?.onboarding_pending === true;
   const permissions = useMemo(() => createPermissions(profile?.role), [profile?.role]);
   const ecosystem = useEcosystemWorkspace(user, profile?.role);
   const {
@@ -8516,7 +8523,7 @@ function App() {
     deletePerformanceNote,
   } = useSupabaseRecords(
     user,
-    profileLoading || ecosystem.loading ? null : permissions,
+    profileLoading || ecosystem.loading || needsSetup ? null : permissions,
     ecosystem.currentCompanyId,
     ecosystem.ready,
   );
@@ -8586,6 +8593,7 @@ function App() {
   }, [activePage, permissions, profileLoading]);
 
   useEffect(() => {
+    if (!user || needsSetup) return;
     function onKeyDown(event) {
       if ((event.ctrlKey || event.metaKey) && (event.key.toLowerCase() === 'k' || event.code === 'Space' || event.key === ' ' || event.key === 'Spacebar')) {
         event.preventDefault();
@@ -8597,7 +8605,7 @@ function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [user?.id, needsSetup]);
 
   if (authLoading) {
     return <ScreenLoader label="Restoring your secure session..." />;
@@ -8613,6 +8621,18 @@ function App() {
 
   if (ecosystem.loading) {
     return <ScreenLoader label="Resolving your company workspace..." />;
+  }
+
+  if (needsSetup) {
+    return <React.Suspense fallback={<ScreenLoader label="Preparing first-time setup..." />}>
+      <FirstSignInWizard key={user.id} user={user} profile={profile}
+        companies={ecosystem.companies.filter((company) => company.id !== 'legacy-velora-motors')}
+        workspaceReady={ecosystem.ready && !ecosystem.error} onRetry={ecosystem.refresh} onSignOut={signOut}
+        onComplete={({ company, full_name }) => {
+          ecosystem.openSetupCompany(company);
+          completeSetup(full_name, company.id);
+        }} />
+    </React.Suspense>;
   }
 
   function goToPage(page) {
@@ -8687,7 +8707,7 @@ function App() {
             {permissions.canViewPage('Notifications') && <button aria-label="Notifications" title="Notifications" onClick={() => goToPage('Notifications')}><Bell size={18} /></button>}
             <button aria-label="Open AI assistant" title="AI COO" onClick={() => setAiOpen(true)}><Sparkles size={18} /></button>
             <button aria-label="Focus mode" aria-pressed={focus} title={focus ? 'Exit focus mode' : 'Enter focus mode'} onClick={() => setFocus(!focus)}>{focus ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button>
-            <AccountMenu name={userName(user)} email={user.email} role={permissions.role} appearance={appearance} setTheme={setTheme} updateAppearance={updateAppearance} signOut={signOut} version={<VersionBadge />} />
+            <AccountMenu name={profile?.full_name || userName(user)} email={user.email} role={permissions.role} appearance={appearance} setTheme={setTheme} updateAppearance={updateAppearance} signOut={signOut} version={<VersionBadge />} />
           </div>
         </header>
         {loading && <PageSkeleton />}

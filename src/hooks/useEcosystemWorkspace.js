@@ -158,6 +158,12 @@ export default function useEcosystemWorkspace(user, role) {
     [companies, currentCompanyId],
   );
 
+  function openSetupCompany(row) {
+    const company = companyFromRow(row);
+    setCompanies((current) => [...current.filter((item) => item.id !== company.id && item.id !== fallbackCompany.id), company]);
+    setCurrentCompanyId(company.id);
+  }
+
   const saveCompany = async (company) => {
     if (!ready || !supabase) throw new Error('Run the ecosystem migration before creating companies.');
     const payload = {
@@ -232,6 +238,7 @@ export default function useEcosystemWorkspace(user, role) {
     error,
     refresh: load,
     saveCompany,
+    openSetupCompany,
     saveRelationship,
     saveTransaction,
   };
