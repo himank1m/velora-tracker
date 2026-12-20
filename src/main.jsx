@@ -128,9 +128,12 @@ import './halo.css';
 import { AccountMenu, DashboardSections, useHaloPreference } from './components/HaloWorkspace';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { OrderFlow, RecordEntry, VeloraMark } from './components/WorkspacePrimitives';
+import { PdfExportProvider, usePdfExport } from './components/PdfExportContext';
+import { reportPdfModel } from './services/pdfStudio.mjs';
 import './workspace.css';
 
 const FirstSignInWizard = React.lazy(() => import('./components/FirstSignInWizard'));
+const TaxWorkbench = React.lazy(() => import('./components/TaxWorkbench'));
 
 installGlobalHealthListeners();
 applyAppearanceTheme(loadAppearance());
@@ -376,13 +379,13 @@ const pendingOAuthRoleKey = 'velora-pending-oauth-role';
 const pendingAuthErrorKey = 'velora-pending-auth-error';
 const guestSessionKey = 'velora-guest-session';
 const guestRecordsKey = 'velora-guest-records';
-const pages = ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Procurement', 'Inventory', 'Orders', 'Quotes', 'Customers', 'Portals', 'Employees', 'Payroll', 'Communication', 'Shipments', 'Finance', 'Documents', 'Knowledge Hub', 'Timeline', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'User Management', 'Release Notes', 'Launch Readiness', 'Audit Logs'];
+const pages = ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Procurement', 'Inventory', 'Orders', 'Quotes', 'Customers', 'Portals', 'Employees', 'Payroll', 'Communication', 'Shipments', 'Finance', 'Tax Workbench', 'Documents', 'Knowledge Hub', 'Timeline', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'User Management', 'Release Notes', 'Launch Readiness', 'Audit Logs'];
 const navGroups = [
   { label: 'Workspace', pages: ['Command Center', 'Alerts Center', 'Notifications', 'Projects'] },
   { label: 'Commercial', pages: ['Orders', 'Quotes', 'Customers', 'Portals', 'Ecosystem', 'Marketplace'] },
   { label: 'Supply chain', pages: ['Procurement', 'Inventory', 'Shipments', 'Timeline'] },
   { label: 'People', pages: ['Employees', 'Payroll', 'Communication'] },
-  { label: 'Intelligence', pages: ['Finance', 'Reports', 'AI COO', 'AIOS', 'Digital Twin', 'Time Machine', 'Strategic War Room'] },
+  { label: 'Intelligence', pages: ['Finance', 'Tax Workbench', 'Reports', 'AI COO', 'AIOS', 'Digital Twin', 'Time Machine', 'Strategic War Room'] },
   { label: 'Resources', pages: ['Documents', 'Knowledge Hub', 'Onboarding', 'Product Tour', 'Showcase', 'Release Notes'] },
   { label: 'System', pages: ['Backup & Recovery', 'Settings', 'User Management', 'Launch Readiness', 'Audit Logs'] },
 ];
@@ -410,6 +413,7 @@ const navIcons = {
   Communication: Send,
   Shipments: Truck,
   Finance: CircleDollarSign,
+  'Tax Workbench': FileText,
   Documents: FolderLock,
   'Knowledge Hub': BookOpen,
   Timeline: TimelineIcon,
@@ -1121,56 +1125,6 @@ function exportCsv(report) {
   downloadFile(`${report.slug}.csv`, csv, 'text/csv;charset=utf-8');
 }
 
-let pdfToolsPromise;
-
-function loadPdfTools() {
-  if (!pdfToolsPromise) {
-    pdfToolsPromise = Promise.all([
-      import('jspdf'),
-      import('jspdf-autotable'),
-    ]).then(([jsPdfModule, autoTableModule]) => ({
-      jsPDF: jsPdfModule.default,
-      autoTable: autoTableModule.default,
-    }));
-  }
-  return pdfToolsPromise;
-}
-
-async function exportPdf(report, totals) {
-  const { jsPDF, autoTable } = await loadPdfTools();
-  const doc = new jsPDF({ orientation: 'landscape' });
-  const generatedAt = new Date().toLocaleString();
-
-  doc.setFillColor(18, 25, 36);
-  doc.rect(0, 0, 297, 28, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(18);
-  doc.text('Velora Motors Tracker', 14, 12);
-  doc.setFontSize(10);
-  doc.text(report.title, 14, 20);
-  doc.text(`Generated: ${generatedAt}`, 220, 20);
-
-  doc.setTextColor(24, 32, 43);
-  doc.setFontSize(11);
-  const summary = [
-    `Revenue: ${money.format(totals.revenue)}`,
-    `Profit: ${money.format(totals.profit)}`,
-    `Freight: ${money.format(totals.freightCost)}`,
-    `Inventory Value: ${money.format(totals.inventoryValue)}`,
-  ];
-  doc.text(summary.join('   |   '), 14, 38);
-
-  autoTable(doc, {
-    startY: 46,
-    head: [report.columns.map((column) => column.label)],
-    body: report.rows.map((row) => report.columns.map((column) => row[column.key] ?? '')),
-    styles: { fontSize: 8, cellPadding: 2 },
-    headStyles: { fillColor: [18, 25, 36], textColor: 255 },
-  });
-
-  doc.save(`${report.slug}.pdf`);
-}
-
 function cleanFilePart(value) {
   return String(value || 'invoice').replace(/[^a-z0-9-]+/gi, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
 }
@@ -1187,174 +1141,21 @@ function quoteProfit(quote) {
   return numberValue(quote.sellingPrice) - numberValue(quote.purchaseCost);
 }
 
-async function generateOrderInvoice(order, customer) {
-  const { jsPDF, autoTable } = await loadPdfTools();
-  const doc = new jsPDF({ orientation: 'portrait' });
-  const generatedAt = new Date().toLocaleString();
-  const invoiceNo = invoiceNumber(order);
-  const quantity = numberValue(order.quantity);
-  const total = orderRevenue(order);
-  const unitPrice = quantity ? total / quantity : total;
-
-  doc.setFillColor(10, 17, 31);
-  doc.rect(0, 0, 210, 34, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(20);
-  doc.text('Velora Motors', 14, 15);
-  doc.setFontSize(9);
-  doc.text('Automotive dealership, exports and logistics operations', 14, 23);
-  doc.text('Invoice', 176, 15, { align: 'right' });
-  doc.text(invoiceNo, 176, 23, { align: 'right' });
-
-  doc.setTextColor(15, 23, 42);
-  doc.setFontSize(11);
-  doc.text('Bill To', 14, 48);
-  doc.setFontSize(16);
-  doc.text(order.customerName || 'Customer', 14, 57);
-  doc.setFontSize(9);
-  const buyerLines = [
-    customer?.email,
-    customer?.phone,
-    customer?.location,
-  ].filter(Boolean);
-  buyerLines.forEach((line, index) => doc.text(line, 14, 65 + index * 6));
-
-  doc.setFontSize(10);
-  const meta = [
-    ['Invoice Date', generatedAt],
-    ['Order Number', order.orderNumber || order.id],
-    ['Order Date', order.orderDate || '-'],
-    ['Order Status', order.status || '-'],
-  ];
-  meta.forEach(([label, value], index) => {
-    const y = 48 + index * 8;
-    doc.setTextColor(100, 116, 139);
-    doc.text(label, 128, y);
-    doc.setTextColor(15, 23, 42);
-    doc.text(String(value), 176, y, { align: 'right' });
-  });
-
-  autoTable(doc, {
-    startY: 92,
-    head: [['Vehicle', 'Quantity', 'Unit Price', 'Line Total']],
-    body: [[
-      order.vehicle || '-',
-      formatIndianNumber(quantity),
-      money.format(unitPrice),
-      money.format(total),
-    ]],
-    styles: { fontSize: 10, cellPadding: 4 },
-    headStyles: { fillColor: [15, 23, 42], textColor: 255 },
-    columnStyles: {
-      1: { halign: 'right' },
-      2: { halign: 'right' },
-      3: { halign: 'right' },
-    },
-  });
-
-  const finalY = doc.lastAutoTable.finalY + 14;
-  doc.setFillColor(241, 245, 249);
-  doc.roundedRect(120, finalY, 76, 30, 3, 3, 'F');
-  doc.setTextColor(71, 85, 105);
-  doc.setFontSize(10);
-  doc.text('Total Payable', 128, finalY + 11);
-  doc.setTextColor(15, 23, 42);
-  doc.setFontSize(18);
-  doc.text(money.format(total), 188, finalY + 22, { align: 'right' });
-
-  doc.setFontSize(9);
-  doc.setTextColor(100, 116, 139);
-  doc.text('This invoice was generated automatically from Velora Tracker order records.', 14, 270);
-  doc.text('Velora Motors Ltd.', 14, 278);
-
-  doc.save(`${cleanFilePart(invoiceNo)}-${cleanFilePart(order.customerName)}.pdf`);
-}
-
-async function generateQuotePdf(quote, customer) {
-  const { jsPDF, autoTable } = await loadPdfTools();
-  const doc = new jsPDF({ orientation: 'portrait' });
-  const generatedAt = new Date().toLocaleString();
-  const quantity = numberValue(quote.quantity);
-  const total = quoteTotal(quote);
-  const unitPrice = quantity ? total / quantity : total;
-
-  doc.setFillColor(10, 17, 31);
-  doc.rect(0, 0, 210, 34, 'F');
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(20);
-  doc.text('Velora Motors', 14, 15);
-  doc.setFontSize(9);
-  doc.text('Automotive dealership, exports and logistics operations', 14, 23);
-  doc.text('Quotation', 176, 15, { align: 'right' });
-  doc.text(quote.quoteId || 'Draft Quote', 176, 23, { align: 'right' });
-
-  doc.setTextColor(15, 23, 42);
-  doc.setFontSize(11);
-  doc.text('Prepared For', 14, 48);
-  doc.setFontSize(16);
-  doc.text(quote.customerName || 'Customer', 14, 57);
-  doc.setFontSize(9);
-  [customer?.email, customer?.phone, customer?.location].filter(Boolean).forEach((line, index) => {
-    doc.text(line, 14, 65 + index * 6);
-  });
-
-  const meta = [
-    ['Quote Date', generatedAt],
-    ['Valid Until', quote.validUntil || '-'],
-    ['Quote Status', quote.status || '-'],
-    ['Location', quote.locationName || '-'],
-  ];
-  meta.forEach(([label, value], index) => {
-    const y = 48 + index * 8;
-    doc.setFontSize(10);
-    doc.setTextColor(100, 116, 139);
-    doc.text(label, 128, y);
-    doc.setTextColor(15, 23, 42);
-    doc.text(String(value), 176, y, { align: 'right' });
-  });
-
-  autoTable(doc, {
-    startY: 92,
-    head: [['Vehicle', 'Quantity', 'Unit Price', 'Quoted Total']],
-    body: [[
-      quote.vehicle || '-',
-      formatIndianNumber(quantity),
-      money.format(unitPrice),
-      money.format(total),
-    ]],
-    styles: { fontSize: 10, cellPadding: 4 },
-    headStyles: { fillColor: [15, 23, 42], textColor: 255 },
-    columnStyles: {
-      1: { halign: 'right' },
-      2: { halign: 'right' },
-      3: { halign: 'right' },
-    },
-  });
-
-  const finalY = doc.lastAutoTable.finalY + 14;
-  doc.setFillColor(241, 245, 249);
-  doc.roundedRect(120, finalY, 76, 30, 3, 3, 'F');
-  doc.setTextColor(71, 85, 105);
-  doc.setFontSize(10);
-  doc.text('Quoted Amount', 128, finalY + 11);
-  doc.setTextColor(15, 23, 42);
-  doc.setFontSize(18);
-  doc.text(money.format(total), 188, finalY + 22, { align: 'right' });
-
-  if (quote.notes) {
-    doc.setFontSize(10);
-    doc.setTextColor(71, 85, 105);
-    doc.text('Notes', 14, finalY + 11);
-    doc.setFontSize(9);
-    doc.text(doc.splitTextToSize(quote.notes, 90), 14, finalY + 19);
-  }
-
-  doc.setFontSize(9);
-  doc.setTextColor(100, 116, 139);
-  doc.text('This quotation is valid until the date mentioned above and is subject to vehicle availability.', 14, 270);
-  doc.text('Velora Motors Ltd.', 14, 278);
-
-  doc.save(`${cleanFilePart(quote.quoteId || 'quote')}-${cleanFilePart(quote.customerName)}.pdf`);
+function commercialPdf(kind, reference, record, customer, total, dates, notes = []) {
+  const quantity = numberValue(record.quantity);
+  return {
+    title: kind, reference, filename: cleanFilePart(reference) + '-' + cleanFilePart(record.customerName),
+    intro: [kind === 'Invoice' ? 'Bill to: ' + (record.customerName || 'Customer') : 'Prepared for: ' + (record.customerName || 'Customer'),
+      ...[customer?.email, customer?.phone, customer?.location].filter(Boolean)],
+    sections: [
+      { columns: ['Reference', 'Value'], rows: dates, emphasizeFirst: true },
+      { title: 'Line items', columns: ['Vehicle', 'Quantity', 'Unit price', 'Line total'], rows: [
+        [record.vehicle || '-', formatIndianNumber(quantity), money.format(quantity ? total / quantity : total), money.format(total)],
+      ], numeric: [1, 2, 3] },
+      { columns: ['Summary', 'Amount due'], rows: [[kind === 'Invoice' ? 'Total payable' : 'Quoted amount', money.format(total)]], numeric: [1], emphasizeFirst: true },
+    ],
+    notes, footer: reference,
+  };
 }
 
 function fromVehicleRow(row) {
@@ -2162,7 +1963,7 @@ function createPermissions(role) {
     'Company Manager': pages.filter((page) => page !== 'User Management'),
     'Logistics Manager': ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Shipments', 'Documents', 'Knowledge Hub', 'Timeline', 'Alerts Center', 'Notifications', 'Settings', 'Release Notes'],
     'Inventory Manager': ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Procurement', 'Inventory', 'Documents', 'Knowledge Hub', 'Alerts Center', 'Notifications', 'Settings', 'Release Notes'],
-    'Finance Manager': ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Procurement', 'Quotes', 'Payroll', 'Finance', 'Documents', 'Knowledge Hub', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'Release Notes'],
+    'Finance Manager': ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Procurement', 'Quotes', 'Payroll', 'Finance', 'Tax Workbench', 'Documents', 'Knowledge Hub', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'Release Notes'],
   };
   const allowedPages = allowedPagesByRole[normalizedRole] || [];
 
@@ -6395,6 +6196,7 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
 }
 
 function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, customers, orderTimelines, addOrderTimelineNote, canEdit, canDelete }) {
+  const openPdf = usePdfExport();
   const confirm = useConfirm();
   const [query, setQuery] = useState('');
   const [locationFilter, setLocationFilter] = useState('All');
@@ -6424,7 +6226,9 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
 
   function generateInvoice(order) {
     const customer = customers.find((item) => sameText(item.name, order.customerName));
-    generateOrderInvoice(order, customer);
+    openPdf(commercialPdf('Invoice', invoiceNumber(order), order, customer, orderRevenue(order), [
+      ['Order number', order.orderNumber || order.id], ['Order date', order.orderDate || '-'], ['Order status', order.status || '-'],
+    ]));
   }
 
   async function confirmDeleteOrder(order) {
@@ -6566,6 +6370,7 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
 }
 
 function Quotes({ quotes, saveQuote, deleteQuote, vehicles, customers, canEdit, canDelete }) {
+  const openPdf = usePdfExport();
   const confirm = useConfirm();
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -6708,7 +6513,9 @@ function Quotes({ quotes, saveQuote, deleteQuote, vehicles, customers, canEdit, 
                 <td><StatusBadge status={quote.status} /></td>
                 <td>{quote.notes}</td>
                 <td className="row-actions">
-                  <button className="mini invoice-action" onClick={() => generateQuotePdf(quote, quoteCustomer(quote))}>Quote PDF</button>
+                  <button className="mini invoice-action" onClick={() => openPdf(commercialPdf('Quotation', quote.quoteId || 'Draft quote', quote, quoteCustomer(quote), quoteTotal(quote), [
+                    ['Valid until', quote.validUntil || '-'], ['Quote status', quote.status || '-'], ['Location', quote.locationName || '-'],
+                  ], [quote.notes, 'Subject to vehicle availability and the validity date above.'].filter(Boolean)))}>Quote PDF</button>
                   {canEdit && <button className="mini" onClick={() => { setForm(quote); setEditingId(quote.quoteId); }}>Edit</button>}
                   {canDelete && <button className="mini danger" onClick={() => confirmDeleteQuote(quote)}>Delete</button>}
                   {!canEdit && !canDelete && <span className="locked-label">Locked</span>}
@@ -7357,7 +7164,7 @@ function OrderTimeline({ order, events, addOrderTimelineNote }) {
   );
 }
 
-function Finance({ financeRecords, orders, customers, shipments, procurementRequests, saveFinanceRecord, deleteFinanceRecord, canEdit }) {
+function Finance({ financeRecords, orders, customers, shipments, procurementRequests, saveFinanceRecord, deleteFinanceRecord, canEdit, onOpenTax }) {
   const confirm = useConfirm();
   const [query, setQuery] = useState('');
   const [paymentFilter, setPaymentFilter] = useState('All');
@@ -7453,6 +7260,7 @@ function Finance({ financeRecords, orders, customers, shipments, procurementRequ
     <section className="page-stack">
       <PageHeader eyebrow="Finance" title="Profit center" description="Consolidate real revenue, acquisition cost, freight, duties, payments, invoices, and net margin.">
         <div className="toolbar">
+          <button type="button" onClick={onOpenTax}><FileText size={16} /> Tax Workbench</button>
           <input className="search" placeholder="Search finance records" value={query} onChange={(event) => setQuery(event.target.value)} />
           <select value={paymentFilter} onChange={(event) => setPaymentFilter(event.target.value)}>
             <option>All</option>
@@ -7677,6 +7485,7 @@ function DocumentVault({ documents, uploadDocument, openDocument, deleteDocument
 }
 
 function Reports({ vehicles, orders, customers, shipments, procurementRequests, suppliers, employees = [], payrollRecords = [], attendanceRecords = [], hrDepartments = [] }) {
+  const openPdf = usePdfExport();
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const filteredOrders = orders.filter((order) => inDateRange(order.orderDate, startDate, endDate));
@@ -7926,7 +7735,9 @@ function Reports({ vehicles, orders, customers, shipments, procurementRequests, 
             </div>
             <div className="report-actions">
               <button onClick={() => exportCsv(report)}>Export CSV</button>
-              <button onClick={() => exportPdf(report, totals)}>Export PDF</button>
+              <button onClick={() => openPdf(reportPdfModel(report.title, report.slug, report.columns, report.rows, [
+                ['Revenue', money.format(totals.revenue)], ['Profit', money.format(totals.profit)], ['Freight', money.format(totals.freightCost)], ['Inventory value', money.format(totals.inventoryValue)],
+              ]))}>Export PDF</button>
             </div>
           </article>
         ))}
@@ -8442,6 +8253,11 @@ function App() {
   const needsSetup = !isGuestUser(user) && profile?.id === user?.id && profile?.onboarding_pending === true;
   const permissions = useMemo(() => createPermissions(profile?.role), [profile?.role]);
   const ecosystem = useEcosystemWorkspace(user, profile?.role);
+  const [startPage, saveStartPage] = useHaloPreference(user?.id, 'start-page', 'Command Center');
+  useEffect(() => {
+    if (!user || profileLoading || needsSetup) return;
+    setActivePage(permissions.canViewPage(startPage) ? startPage : permissions.allowedPages[0]);
+  }, [user?.id, profileLoading, needsSetup, permissions, startPage]);
   const {
     vehicles,
     orders,
@@ -8627,9 +8443,11 @@ function App() {
     return <React.Suspense fallback={<ScreenLoader label="Preparing first-time setup..." />}>
       <FirstSignInWizard key={user.id} user={user} profile={profile}
         companies={ecosystem.companies.filter((company) => company.id !== 'legacy-velora-motors')}
+        startPages={['Command Center', 'Orders', 'Inventory', 'Shipments', 'Finance', 'Tax Workbench', 'Projects'].filter((page) => permissions.canViewPage(page))}
         workspaceReady={ecosystem.ready && !ecosystem.error} onRetry={ecosystem.refresh} onSignOut={signOut}
-        onComplete={({ company, full_name }) => {
-          ecosystem.openSetupCompany(company);
+        onComplete={({ company, full_name, setup }, page) => {
+          ecosystem.openSetupCompany({ ...company, settings: { setup } });
+          saveStartPage(page);
           completeSetup(full_name, company.id);
         }} />
     </React.Suspense>;
@@ -8648,6 +8466,8 @@ function App() {
   const showWorkspaceLogo = Boolean(workspaceLogoUrl && ['Custom logo', 'Branded workspace'].includes(appearance.brandMode));
 
   return (
+    <PdfExportProvider key={`${user.id}:${ecosystem.currentCompanyId}`}
+      owner={`${user.id}:${ecosystem.currentCompanyId}`} brand={{ name: ecosystem.currentCompany.setup?.printName || workspaceDisplayName, logo: showWorkspaceLogo ? workspaceLogoUrl : ecosystem.currentCompany.logoUrl }}>
     <div className={`app halo ${focus ? 'halo-focus' : ''} ${sidebarCollapsed && !mobileNavOpen ? 'sidebar-collapsed' : ''} ${mobileNavOpen ? 'mobile-nav-open' : ''}`}>
       <aside className="sidebar">
         <div className="brand-mark">
@@ -8751,7 +8571,8 @@ function App() {
             {activePage === 'Payroll' && <PayrollCompensationCenter employees={employees} hrDepartments={hrDepartments} payrollRecords={payrollRecords} payrollCycles={payrollCycles} salaryHistory={salaryHistory} bonuses={bonuses} deductions={deductions} performanceNotes={performanceNotes} savePayrollCycle={savePayrollCycle} updatePayrollCycleStatus={updatePayrollCycleStatus} saveSalaryHistory={saveSalaryHistory} saveBonus={saveBonus} saveDeduction={saveDeduction} canEdit={permissions.canManagePayroll()} canApprove={permissions.canManagePayroll()} canViewFinancials={permissions.canViewFinancials()} />}
             {activePage === 'Communication' && <CommunicationCenter user={user} profile={profile} role={permissions.role} companyId={ecosystem.ready ? ecosystem.currentCompanyId : null} alerts={alerts} financeRecords={permissions.canViewFinancials() ? financeRecords : []} procurementRequests={procurementRequests} payrollRecords={permissions.canViewFinancials() ? payrollRecords : []} documents={documents} employees={employees} canManage={permissions.canManageCommunication()} />}
             {activePage === 'Shipments' && <Shipments shipments={shipments} shipmentEvents={shipmentEvents} saveShipment={saveShipment} deleteShipment={deleteShipment} orders={orders} logisticsPartners={logisticsPartners} saveLogisticsPartner={saveLogisticsPartner} deleteLogisticsPartner={deleteLogisticsPartner} canEdit={permissions.canManageShipments()} canDelete={permissions.canDeleteRecords('Shipments')} />}
-            {activePage === 'Finance' && (phase2Ready ? <Finance financeRecords={financeRecords} orders={orders} customers={customers} shipments={shipments} procurementRequests={procurementRequests} saveFinanceRecord={saveFinanceRecord} deleteFinanceRecord={deleteFinanceRecord} canEdit={permissions.canManageFinance()} /> : <Phase2SetupState moduleName="Finance & Profit Center" />)}
+            {activePage === 'Finance' && (phase2Ready ? <Finance financeRecords={financeRecords} orders={orders} customers={customers} shipments={shipments} procurementRequests={procurementRequests} saveFinanceRecord={saveFinanceRecord} deleteFinanceRecord={deleteFinanceRecord} canEdit={permissions.canManageFinance()} onOpenTax={() => goToPage('Tax Workbench')} /> : <Phase2SetupState moduleName="Finance & Profit Center" />)}
+            {activePage === 'Tax Workbench' && <TaxWorkbench country={ecosystem.currentCompany.country} owner={`${user.id}:${ecosystem.currentCompanyId}`} />}
             {activePage === 'Documents' && (phase2Ready ? <DocumentVault documents={documents} uploadDocument={uploadDocument} openDocument={openDocument} deleteDocument={deleteDocument} canEdit={permissions.canManageDocuments()} /> : <Phase2SetupState moduleName="Document Vault" />)}
             {activePage === 'Knowledge Hub' && <KnowledgeHub user={user} profile={profile} companyId={ecosystem.ready ? ecosystem.currentCompanyId : null} documents={documents} canEdit={permissions.canManageKnowledge()} />}
             {activePage === 'Timeline' && <TimelineOverview orders={orders} orderTimelines={orderTimelines} />}
@@ -8806,6 +8627,7 @@ function App() {
         appearance={appearance}
       />
     </div>
+    </PdfExportProvider>
   );
 }
 

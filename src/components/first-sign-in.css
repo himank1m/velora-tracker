@@ -15,7 +15,10 @@
 .setup-form { display: grid; gap: 18px; }
 .setup-form label { display: grid; gap: 6px; min-width: 0; font-size: 13px; font-weight: 600; }
 .setup-form label small,.setup-review small { display: block; color: var(--muted); font-weight: 400; }
-.setup-form :is(input,select) { width: 100%; min-height: 42px; border-radius: 6px; border: 1px solid var(--halo-rule); background: var(--bg-soft); color: var(--ink); padding: 8px 11px; }
+.setup-form :is(input,select,textarea) { width: 100%; min-width: 0; min-height: 42px; border-radius: 6px; border: 1px solid var(--halo-rule); background: var(--bg-soft); color: var(--ink); padding: 8px 11px; }
+.setup-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.setup-full { grid-column: 1 / -1; }
+.setup-note { color: var(--muted); margin: 0; font-size: 13px; }
 .setup-account,.setup-review { display: grid; margin: 0; gap: 0; }
 .setup-account > div,.setup-review > div { min-width: 0; display: grid; gap: 4px; padding-block: 12px; border-top: 1px solid var(--halo-rule); }
 .setup-review > div { grid-template-columns: 26px minmax(0,1fr); }
@@ -34,4 +37,5 @@
   .setup-layout ol { display: flex; flex-wrap: wrap; gap: 10px 16px; }
   .setup-sheet { padding: 17px; }
   .setup-sheet h1 { font-size: 24px; }
+  .setup-fields { grid-template-columns: minmax(0,1fr); }
 }

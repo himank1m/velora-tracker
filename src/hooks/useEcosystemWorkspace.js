@@ -18,6 +18,7 @@ const companyFromRow = (row) => ({
   name: row.name,
   slug: row.slug,
   logoUrl: row.logo_url || '',
+  setup: row.settings?.setup || null,
   industry: row.industry || '',
   country: row.country || '',
   email: row.email || '',

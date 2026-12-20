@@ -34,16 +34,18 @@ const company = { id: companyId, name: 'Northline Motors', country: 'India', ind
         if (url.pathname === '/rest/v1/profiles') return reply([profile]);
         if (url.pathname === '/rest/v1/companies') return reply(companies);
         if (url.pathname === '/auth/v1/user') return reply(user);
-        if (url.pathname === '/rest/v1/rpc/finish_workspace_setup') {
+        if (url.pathname === '/rest/v1/rpc/finish_workspace_setup_v2') {
           calls += 1;
           const body = route.request().postDataJSON();
           assert.equal(body.p_full_name, 'Alex Rivera');
           assert.equal(body.p_company_id, kind === 'member' ? companyId : null);
           assert.equal(body.p_company_name, kind === 'new' ? company.name : null);
+          if (kind === 'new') assert.equal(body.p_setup.printName, 'Northline Trade');
+          else assert.deepEqual(body.p_setup, {});
           if (kind === 'new' && calls === 1) return reply({ message: 'Temporary error. Please retry.' }, 500);
-          companies = [company];
+          companies = [{ ...company, settings: { setup: body.p_setup } }];
           profile = { ...profile, full_name: body.p_full_name, onboarding_pending: false, onboarding_company_id: companyId };
-          return reply({ company, full_name: profile.full_name });
+          return reply({ company, full_name: profile.full_name, setup: body.p_setup });
         }
         return reply([]);
       });
@@ -55,10 +57,22 @@ const company = { id: companyId, name: 'Northline Motors', country: 'India', ind
         await page.getByLabel('Full name').fill('Alex Rivera');
         await page.getByRole('button', { name: 'Continue', exact: true }).click();
         if (kind === 'new') {
-          await page.getByLabel('Company name').fill(company.name);
+          await page.getByLabel('Legal company name').fill(company.name);
+          await page.getByLabel('Print name').fill('Northline Trade');
           await page.getByLabel('Country or region').fill(company.country);
         } else {
           assert.equal(await page.getByLabel('Company workspace').inputValue(), companyId);
+        }
+        await page.getByRole('button', { name: 'Continue', exact: true }).click();
+        if (kind === 'new') {
+          await page.getByLabel('Reference currency').selectOption('USD');
+          await page.getByLabel('Financial year begins').fill('2026-04-01');
+          await page.getByLabel('Books commence').fill('2027-04-01');
+          await page.getByRole('button', { name: 'Continue', exact: true }).click();
+          await page.getByRole('alert').filter({ hasText: 'within the first financial year' }).waitFor();
+          await page.getByLabel('Books commence').fill('2026-06-01');
+          await page.getByRole('button', { name: 'Continue', exact: true }).click();
+          await page.getByRole('combobox', { name: /Start page/ }).selectOption('Inventory');
         }
         await page.getByRole('button', { name: 'Continue', exact: true }).click();
         await page.getByRole('button', { name: 'Back', exact: true }).click();
@@ -68,12 +82,12 @@ const company = { id: companyId, name: 'Northline Motors', country: 'India', ind
           await page.getByRole('alert').filter({ hasText: 'Temporary error' }).waitFor();
           await page.getByRole('button', { name: 'Open workspace' }).click();
         }
-        await page.getByRole('heading', { name: 'Operating overview' }).waitFor();
+        await page.getByRole('heading', { name: kind === 'new' ? 'Vehicle stock' : 'Operating overview', exact: true }).waitFor();
         await page.getByRole('button', { name: 'Account and appearance' }).click();
         await page.locator('.halo-identity').getByText('Alex Rivera').waitFor();
         await page.reload();
       }
-      await page.getByRole('heading', { name: 'Operating overview' }).waitFor();
+      await page.getByRole('heading', { name: kind === 'new' ? 'Vehicle stock' : 'Operating overview', exact: true }).waitFor();
       assert.equal(await page.locator('.first-setup').count(), 0);
       assert.equal(calls, kind === 'new' ? 2 : kind === 'member' ? 1 : 0);
       assert.deepEqual(pageErrors, []);

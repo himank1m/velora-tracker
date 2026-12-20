@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { usePdfExport } from './PdfExportContext';
 import {
   CalendarDays,
   CheckCircle2,
@@ -99,33 +100,15 @@ function exportCsv(filename, columns, rows) {
   URL.revokeObjectURL(url);
 }
 
-async function exportPayslipPdf(payslip) {
-  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
-    import('jspdf'),
-    import('jspdf-autotable'),
-  ]);
-  const doc = new jsPDF();
-  doc.setFontSize(16);
-  doc.text('Velora Motors', 14, 16);
-  doc.setFontSize(11);
-  doc.text(`Payslip - ${payslip.payrollMonth}`, 14, 24);
-  autoTable(doc, {
-    startY: 34,
-    head: [['Field', 'Value']],
-    body: [
-      ['Employee', payslip.employeeName],
-      ['Employee ID', payslip.employeeCode],
-      ['Department', payslip.department],
-      ['Role', payslip.role],
-      ['Base Salary', money(payslip.baseSalary)],
-      ['Bonuses', money(payslip.bonuses)],
-      ['Deductions', money(payslip.deductions)],
-      ['Net Salary', money(payslip.netSalary)],
-      ['Payment Status', payslip.paymentStatus],
-    ],
-    headStyles: { fillColor: [30, 64, 175] },
-  });
-  doc.save(`velora-payslip-${payslip.employeeCode}-${payslip.payrollMonth}.pdf`);
+function payslipPdfModel(payslip) {
+  return {
+    title: 'Payslip', reference: payslip.payrollMonth, filename: `velora-payslip-${payslip.employeeCode}-${payslip.payrollMonth}`,
+    intro: [payslip.employeeName, [payslip.employeeCode, payslip.department, payslip.role].filter(Boolean).join(' / ')],
+    sections: [{ columns: ['Earnings and deductions', 'Amount'], rows: [
+      ['Base salary', money(payslip.baseSalary)], ['Bonuses', money(payslip.bonuses)], ['Deductions', money(payslip.deductions)], ['Net salary', money(payslip.netSalary)],
+    ], numeric: [1] }],
+    notes: ['Payment status: ' + payslip.paymentStatus], footer: 'Confidential payroll',
+  };
 }
 
 function Field({ label, children }) {
@@ -185,6 +168,7 @@ export default function PayrollCompensationCenter({
   canViewFinancials,
 }) {
   const [activeTab, setActiveTab] = useState('Command Center');
+  const openPdf = usePdfExport();
   const [cycleForm, setCycleForm] = useState(blankCycle);
   const [editingCycleId, setEditingCycleId] = useState('');
   const [salaryForm, setSalaryForm] = useState(blankSalaryHistory);
@@ -467,7 +451,7 @@ export default function PayrollCompensationCenter({
                 <span><small>Net salary</small><strong>{money(payslip.netSalary)}</strong></span>
                 <span><small>Status</small><strong>{payslip.paymentStatus}</strong></span>
               </div>
-              <div className="report-actions"><button onClick={() => exportPayslipPdf(payslip)}><FileText size={16} />Export PDF</button></div>
+              <div className="report-actions"><button onClick={() => openPdf(payslipPdfModel(payslip))}><FileText size={16} />Export PDF</button></div>
             </article>
           ) : (
             <article className="report-card"><h2>No payslip selected</h2><p>Select an employee with payroll data to preview a payslip.</p></article>

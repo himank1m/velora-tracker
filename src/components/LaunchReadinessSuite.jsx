@@ -916,6 +916,19 @@ export function SettingsCenter({
           </label>
         </div>
       </Panel>
+      {company?.setup && <Panel eyebrow="Company" title="Accounting reference" description="Saved during setup. These values do not change the INR ledger or determine tax.">
+        <dl className="setup-reference-list">
+          {Object.entries({
+            'Print name': company.setup.printName || company.name,
+            'State or province': company.setup.region,
+            'Business address': company.setup.address,
+            'Reference currency': company.setup.currency,
+            'Financial year begins': company.setup.financialYearStart,
+            'Books commence': company.setup.booksStart,
+            'Tax registration': { registered: 'Registered', not_registered: 'Not registered' }[company.setup.registration],
+          }).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value || 'Not set'}</dd></div>)}
+        </dl>
+      </Panel>}
       <div className="launch-grid two">
         <Panel eyebrow="Company" title="Company profile" description="Visible in the workspace shell and ecosystem context.">
           <form className="launch-form" onSubmit={saveProfile}>

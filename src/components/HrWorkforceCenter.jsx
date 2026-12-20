@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { usePdfExport } from './PdfExportContext';
+import { reportPdfModel } from '../services/pdfStudio.mjs';
 import {
   Briefcase,
   CalendarDays,
@@ -113,27 +115,6 @@ function exportCsv(filename, columns, rows) {
   URL.revokeObjectURL(url);
 }
 
-async function exportPdf(filename, title, columns, rows) {
-  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
-    import('jspdf'),
-    import('jspdf-autotable'),
-  ]);
-  const doc = new jsPDF();
-  doc.setFontSize(16);
-  doc.text('Velora Motors', 14, 16);
-  doc.setFontSize(11);
-  doc.text(title, 14, 24);
-  doc.setFontSize(8);
-  doc.text(`Generated ${new Date().toLocaleString()}`, 14, 30);
-  autoTable(doc, {
-    startY: 38,
-    head: [columns.map((column) => column.label)],
-    body: rows.map((row) => columns.map((column) => row[column.key] ?? '')),
-    styles: { fontSize: 8 },
-    headStyles: { fillColor: [30, 64, 175] },
-  });
-  doc.save(filename);
-}
 
 function Field({ label, children }) {
   return (
@@ -205,6 +186,7 @@ export default function HrWorkforceCenter({
   canViewFinancials,
 }) {
   const [activeTab, setActiveTab] = useState('Employees');
+  const openPdf = usePdfExport();
   const [query, setQuery] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -586,7 +568,7 @@ export default function HrWorkforceCenter({
               <div><p className="eyebrow">HR reports</p><h2>{title}</h2><p>{reportRows[key].length} records ready for export.</p></div>
               <div className="report-actions">
                 <button onClick={() => exportCsv(`velora-${slug}.csv`, reportColumns[key], reportRows[key])}><Download size={16} />CSV</button>
-                <button onClick={() => exportPdf(`velora-${slug}.pdf`, title, reportColumns[key], reportRows[key])}><FileText size={16} />PDF</button>
+                <button onClick={() => openPdf(reportPdfModel(title, `velora-${slug}`, reportColumns[key], reportRows[key]))}><FileText size={16} />PDF</button>
               </div>
             </article>
           ))}

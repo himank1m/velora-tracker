@@ -1411,3 +1411,7 @@
     flex: 1 1 auto;
   }
 }
+.setup-reference-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,175px),1fr)); gap: 12px; margin: 0; }
+.setup-reference-list > div { min-width: 0; padding: 8px 0; border-top: 1px solid var(--halo-rule); }
+.setup-reference-list dt { color: var(--muted); font-size: 12px; }
+.setup-reference-list dd { margin: 4px 0 0; overflow-wrap: anywhere; }
