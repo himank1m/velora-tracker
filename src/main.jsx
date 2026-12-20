@@ -136,6 +136,9 @@ import './workspace.css';
 
 const FirstSignInWizard = React.lazy(() => import('./components/FirstSignInWizard'));
 const TaxWorkbench = React.lazy(() => import('./components/TaxWorkbench'));
+const CustomsWorkbench = React.lazy(() => import('./components/CustomsWorkbench'));
+const VehicleImportDesk = React.lazy(() => import('./components/VehicleImportDesk'));
+const FreightPlanner = React.lazy(() => import('./components/FreightPlanner'));
 const CustomerMasterForm = React.lazy(() => import('./components/CustomerMasterForm'));
 
 installGlobalHealthListeners();
@@ -373,7 +376,7 @@ const customerTypes = ['Individual', 'Company', 'Government', 'Dealer', 'Logisti
 const customerRatings = ['A+', 'A', 'B', 'C', 'Risk'];
 const shippingModes = ['Road', 'Sea', 'Air', 'Rail', 'Internal Velora Logistics'];
 const customsStatuses = ['Not Started', 'Documents Pending', 'Submitted', 'Under Review', 'Cleared', 'Held'];
-const documentCategories = ['Invoice', 'Supplier Bill', 'Shipping Document', 'Customs Document', 'Insurance', 'Contract', 'ID Document', 'Certification', 'Offer Letter', 'Payroll Document', 'Delivery Proof', 'Vehicle Certificate', 'Payment Receipt', 'Other'];
+const documentCategories = ['Invoice', 'Supplier Bill', 'Shipping Document', 'Customs Document', 'Insurance', 'Contract', 'ID Document', 'Certification', 'Offer Letter', 'Payroll Document', 'Delivery Proof', 'Vehicle Certificate', 'Payment Receipt', 'Commercial Invoice', 'Packing List', 'Export / Deregistration Certificate', 'Certificate of Origin', 'Bill of Lading', 'Customs Release / OOC', 'Type Approval / Conformity', 'Other'];
 const locationOptions = ['Seoul HQ', 'New City Showroom', 'Port Operations Office', 'Warehouse'];
 const departments = ['Management', 'Sales', 'Logistics', 'Procurement', 'Finance', 'HR', 'Operations', 'IT', 'Inventory'];
 const roleOptions = ['CEO', 'Company Manager', 'Logistics Manager', 'Inventory Manager', 'Finance Manager'];
@@ -382,11 +385,11 @@ const pendingOAuthRoleKey = 'velora-pending-oauth-role';
 const pendingAuthErrorKey = 'velora-pending-auth-error';
 const guestSessionKey = 'velora-guest-session';
 const guestRecordsKey = 'velora-guest-records';
-const pages = ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Procurement', 'Inventory', 'Orders', 'Quotes', 'Customers', 'Portals', 'Employees', 'Payroll', 'Communication', 'Shipments', 'Finance', 'Tax Workbench', 'Documents', 'Knowledge Hub', 'Timeline', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'User Management', 'Release Notes', 'Launch Readiness', 'Audit Logs'];
+const pages = ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Procurement', 'Inventory', 'Orders', 'Quotes', 'Customers', 'Portals', 'Employees', 'Payroll', 'Communication', 'Shipments', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Finance', 'Tax Workbench', 'Documents', 'Knowledge Hub', 'Timeline', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'User Management', 'Release Notes', 'Launch Readiness', 'Audit Logs'];
 const navGroups = [
   { label: 'Workspace', pages: ['Command Center', 'Alerts Center', 'Notifications', 'Projects'] },
   { label: 'Commercial', pages: ['Orders', 'Quotes', 'Customers', 'Portals', 'Ecosystem', 'Marketplace'] },
-  { label: 'Supply chain', pages: ['Procurement', 'Inventory', 'Shipments', 'Timeline'] },
+  { label: 'Supply chain', pages: ['Procurement', 'Inventory', 'Shipments', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Timeline'] },
   { label: 'People', pages: ['Employees', 'Payroll', 'Communication'] },
   { label: 'Intelligence', pages: ['Finance', 'Tax Workbench', 'Reports', 'AI COO', 'AIOS', 'Digital Twin', 'Time Machine', 'Strategic War Room'] },
   { label: 'Resources', pages: ['Documents', 'Knowledge Hub', 'Onboarding', 'Product Tour', 'Showcase', 'Release Notes'] },
@@ -417,6 +420,9 @@ const navIcons = {
   Shipments: Truck,
   Finance: CircleDollarSign,
   'Tax Workbench': FileText,
+  'Customs Workbench': Globe2,
+  'Vehicle Import Desk': ClipboardList,
+  'Freight Planner': Truck,
   Documents: FolderLock,
   'Knowledge Hub': BookOpen,
   Timeline: TimelineIcon,
@@ -1959,9 +1965,9 @@ function createPermissions(role) {
   const allowedPagesByRole = {
     CEO: pages,
     'Company Manager': pages.filter((page) => page !== 'User Management'),
-    'Logistics Manager': ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Shipments', 'Documents', 'Knowledge Hub', 'Timeline', 'Alerts Center', 'Notifications', 'Settings', 'Release Notes'],
+    'Logistics Manager': ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Shipments', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Documents', 'Knowledge Hub', 'Timeline', 'Alerts Center', 'Notifications', 'Settings', 'Release Notes'],
     'Inventory Manager': ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Procurement', 'Inventory', 'Documents', 'Knowledge Hub', 'Alerts Center', 'Notifications', 'Settings', 'Release Notes'],
-    'Finance Manager': ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Procurement', 'Quotes', 'Payroll', 'Finance', 'Tax Workbench', 'Documents', 'Knowledge Hub', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'Release Notes'],
+    'Finance Manager': ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Procurement', 'Quotes', 'Payroll', 'Finance', 'Tax Workbench', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Documents', 'Knowledge Hub', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'Release Notes'],
   };
   const allowedPages = allowedPagesByRole[normalizedRole] || [];
 
@@ -6838,7 +6844,7 @@ function Customers({
   );
 }
 
-function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipment, orders, logisticsPartners = [], saveLogisticsPartner, deleteLogisticsPartner, canEdit, canDelete }) {
+function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipment, orders, logisticsPartners = [], saveLogisticsPartner, deleteLogisticsPartner, canEdit, canDelete, onOpenCustoms, onOpenFreight }) {
   const confirm = useConfirm();
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -6979,6 +6985,8 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
     <section className="page-stack">
       <PageHeader eyebrow="Shipments" title="Shipment tracking" description="Monitor freight movement, ports, carriers, ETA, and delivery progress.">
         <div className="toolbar">
+          <button type="button" onClick={onOpenCustoms}><Globe2 size={16} /> Customs Workbench</button>
+          <button type="button" onClick={onOpenFreight}><Truck size={16} /> Freight Planner</button>
           <input className="search" placeholder="Search shipments" value={query} onChange={(e) => setQuery(e.target.value)} />
           <select className="status-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option>All</option>
@@ -7480,7 +7488,7 @@ function DocumentVault({ documents, uploadDocument, openDocument, deleteDocument
         <div className="toolbar">
           <input className="search" placeholder="Search documents" value={query} onChange={(event) => setQuery(event.target.value)} />
           <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option>All</option>{documentCategories.map((category) => <option key={category}>{category}</option>)}</select>
-          <select value={moduleFilter} onChange={(event) => setModuleFilter(event.target.value)}><option>All</option>{['Orders', 'Customers', 'Shipments', 'Procurement', 'Finance', 'Inventory'].map((module) => <option key={module}>{module}</option>)}</select>
+          <select aria-label="Filter document module" value={moduleFilter} onChange={(event) => setModuleFilter(event.target.value)}><option>All</option>{['Orders', 'Customers', 'Shipments', 'Procurement', 'Finance', 'Inventory', 'Vehicle Imports'].map((module) => <option key={module}>{module}</option>)}</select>
           <input type="date" aria-label="Document upload start" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
           <input type="date" aria-label="Document upload end" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
           <TableSortControl table={table} options={[{ value: 'uploadedAt', label: 'Upload date' }, { value: 'fileName', label: 'File name' }, { value: 'category', label: 'Category' }, { value: 'linkedModule', label: 'Linked module' }]} />
@@ -7492,7 +7500,7 @@ function DocumentVault({ documents, uploadDocument, openDocument, deleteDocument
             <input type="file" accept=".pdf,.png,.jpg,.jpeg,.csv,.docx" onChange={(event) => setForm({ ...form, file: event.target.files?.[0] || null })} required />
           </Field>
           <Field label="Category"><select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}>{documentCategories.map((category) => <option key={category}>{category}</option>)}</select></Field>
-          <Field label="Linked Module"><select value={form.linkedModule} onChange={(event) => setForm({ ...form, linkedModule: event.target.value })}><option value="">General document</option>{['Orders', 'Customers', 'Shipments', 'Procurement', 'Finance', 'Inventory'].map((module) => <option key={module}>{module}</option>)}</select></Field>
+          <Field label="Linked Module"><select value={form.linkedModule} onChange={(event) => setForm({ ...form, linkedModule: event.target.value })}><option value="">General document</option>{['Orders', 'Customers', 'Shipments', 'Procurement', 'Finance', 'Inventory', 'Vehicle Imports'].map((module) => <option key={module}>{module}</option>)}</select></Field>
           <Field label="Linked Record ID"><input value={form.linkedRecordId} onChange={(event) => setForm({ ...form, linkedRecordId: event.target.value })} placeholder="Order UUID, customer ID, shipment ID..." /></Field>
           <Field label="Notes"><textarea value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></Field>
           <div className="form-actions"><button type="submit" disabled={busy}>{busy ? 'Uploading securely...' : 'Upload document'}</button></div>
@@ -8609,7 +8617,13 @@ function App() {
             {activePage === 'Employees' && <HrWorkforceCenter employees={employees} hrDepartments={hrDepartments} payrollRecords={payrollRecords} attendanceRecords={attendanceRecords} leaveRequests={leaveRequests} performanceNotes={performanceNotes} documents={documents} saveEmployee={saveEmployee} deleteEmployee={deleteEmployee} saveHrDepartment={saveHrDepartment} deleteHrDepartment={deleteHrDepartment} savePayrollRecord={savePayrollRecord} deletePayrollRecord={deletePayrollRecord} saveAttendanceRecord={saveAttendanceRecord} deleteAttendanceRecord={deleteAttendanceRecord} saveLeaveRequest={saveLeaveRequest} updateLeaveStatus={updateLeaveStatus} deleteLeaveRequest={deleteLeaveRequest} savePerformanceNote={savePerformanceNote} deletePerformanceNote={deletePerformanceNote} uploadDocument={uploadDocument} canEdit={permissions.canManageHR()} canDelete={permissions.canDeleteRecords('Employees')} canViewFinancials={permissions.canViewFinancials()} />}
             {activePage === 'Payroll' && <PayrollCompensationCenter employees={employees} hrDepartments={hrDepartments} payrollRecords={payrollRecords} payrollCycles={payrollCycles} salaryHistory={salaryHistory} bonuses={bonuses} deductions={deductions} performanceNotes={performanceNotes} savePayrollCycle={savePayrollCycle} updatePayrollCycleStatus={updatePayrollCycleStatus} saveSalaryHistory={saveSalaryHistory} saveBonus={saveBonus} saveDeduction={saveDeduction} canEdit={permissions.canManagePayroll()} canApprove={permissions.canManagePayroll()} canViewFinancials={permissions.canViewFinancials()} />}
             {activePage === 'Communication' && <CommunicationCenter user={user} profile={profile} role={permissions.role} companyId={ecosystem.ready ? ecosystem.currentCompanyId : null} alerts={alerts} financeRecords={permissions.canViewFinancials() ? financeRecords : []} procurementRequests={procurementRequests} payrollRecords={permissions.canViewFinancials() ? payrollRecords : []} documents={documents} employees={employees} canManage={permissions.canManageCommunication()} />}
-            {activePage === 'Shipments' && <Shipments shipments={shipments} shipmentEvents={shipmentEvents} saveShipment={saveShipment} deleteShipment={deleteShipment} orders={orders} logisticsPartners={logisticsPartners} saveLogisticsPartner={saveLogisticsPartner} deleteLogisticsPartner={deleteLogisticsPartner} canEdit={permissions.canManageShipments()} canDelete={permissions.canDeleteRecords('Shipments')} />}
+            {activePage === 'Shipments' && <Shipments shipments={shipments} shipmentEvents={shipmentEvents} saveShipment={saveShipment} deleteShipment={deleteShipment} orders={orders} logisticsPartners={logisticsPartners} saveLogisticsPartner={saveLogisticsPartner} deleteLogisticsPartner={deleteLogisticsPartner} canEdit={permissions.canManageShipments()} onOpenFreight={() => goToPage('Freight Planner')} onOpenCustoms={() => goToPage('Customs Workbench')} canDelete={permissions.canDeleteRecords('Shipments')} />}
+            {activePage === 'Customs Workbench' && <CustomsWorkbench onOpenVehicles={() => goToPage('Vehicle Import Desk')} country={ecosystem.currentCompany.country} />}
+            {activePage === 'Freight Planner' && <FreightPlanner country={ecosystem.currentCompany.country} />}
+            {activePage === 'Vehicle Import Desk' && <VehicleImportDesk key={`${user.id}:${ecosystem.currentCompanyId}`}
+              owner={`${user.id}:${ecosystem.currentCompanyId}`} country={ecosystem.currentCompany.country} shipments={shipments}
+              documents={permissions.canViewPage('Documents') ? documents : []} uploadDocument={uploadDocument} openDocument={openDocument}
+              canUpload={phase2Ready && permissions.canManageDocuments()} canReadDocuments={phase2Ready && permissions.canViewPage('Documents')} guest={isGuestUser(user)} />}
             {activePage === 'Finance' && (phase2Ready ? <Finance financeRecords={financeRecords} orders={orders} customers={customers} shipments={shipments} procurementRequests={procurementRequests} saveFinanceRecord={saveFinanceRecord} deleteFinanceRecord={deleteFinanceRecord} canEdit={permissions.canManageFinance()} onOpenTax={() => goToPage('Tax Workbench')} /> : <Phase2SetupState moduleName="Finance & Profit Center" />)}
             {activePage === 'Tax Workbench' && <TaxWorkbench country={ecosystem.currentCompany.country} owner={`${user.id}:${ecosystem.currentCompanyId}`} />}
             {activePage === 'Documents' && (phase2Ready ? <DocumentVault documents={documents} uploadDocument={uploadDocument} openDocument={openDocument} deleteDocument={deleteDocument} canEdit={permissions.canManageDocuments()} /> : <Phase2SetupState moduleName="Document Vault" />)}

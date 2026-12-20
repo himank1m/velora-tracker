@@ -1,0 +1,70 @@
+const assert = require('node:assert/strict');
+const { chromium } = require('@playwright/test');
+const base = new URL(process.env.IMPORT_TEST_URL || 'http://127.0.0.1:4184');
+assert.ok(['localhost', '127.0.0.1'].includes(base.hostname));
+
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1366, height: 900 }, locale: 'en-US' });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('**/*', (r) => new URL(r.request().url()).origin === base.origin ? r.continue() : r.abort());
+    await page.goto(new URL('/app', base).href, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Continue as Guest' }).click();
+    const nav = page.getByRole('navigation', { name: 'Workspace modules' });
+    const open = () => nav.getByRole('button', { name: 'Vehicle Import Desk', exact: true }).click();
+    await open();
+    const desk = page.locator('.vehicle-import');
+    const tab = (name) => desk.getByRole('navigation', { name: 'Vehicle import sections' }).getByRole('button', { name, exact: true }).click();
+    const field = (name) => desk.getByLabel(name, { exact: true });
+    const save = () => desk.getByRole('button', { name: 'Save case', exact: true }).click();
+    await field('VIN or chassis').fill('TEST-CHASSIS-010');
+    await field('Make').fill('Northline');
+    await field('Model / variant').fill('Review Sedan');
+    await field('Engine displacement (cc)').fill('3200');
+    await desk.getByText('HS suggestion: 870324').waitFor();
+    await field('Confirmed national tariff code').fill('87032491');
+    await field('Tariff or broker evidence').fill('Fixture only');
+    await desk.getByRole('button', { name: 'Save tariff mapping' }).click();
+    await tab('Landed cost');
+    for (const [name, value] of Object.entries({ 'Goods cost': '10000', Insurance: '100', Freight: '900',
+      'BCD rate (%)': '20', 'SWS rate on BCD (%)': '10', 'IGST rate (%)': '18', 'Compensation cess rate (%)': '1',
+      'Other cash charges, not counted above': '200' })) await field(name).fill(value);
+    await desk.getByRole('checkbox', { name: /confirmed the rates/ }).check();
+    assert.match(await desk.getByRole('region', { name: 'Landed cost', exact: true }).innerText(), /16,169\.80/);
+    await tab('Compliance');
+    await desk.getByText(/RHD, instruments/).waitFor();
+    await desk.getByRole('combobox', { name: 'Review status', exact: true }).first().selectOption('Evidence recorded');
+    await field('Evidence or reason').first().fill('Fixture review');
+    await tab('Port tracker');
+    await field('Bill of Lading').fill('BOL-TEST');
+    await field('Carrier-confirmed last free day').fill('2099-01-01');
+    await desk.getByText(/calendar day\(s\) to last free day/).waitFor();
+    await save();
+    await tab('VIN documents');
+    await field('Vehicle document').setInputFiles({ name: 'test-invoice.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+    await desk.getByRole('button', { name: 'Attach to VIN' }).click();
+    await desk.getByRole('button', { name: /test-invoice\.pdf/ }).waitFor();
+    await page.reload();
+    await open();
+    await desk.getByRole('button', { name: /Northline Review Sedan.*TEST-CHASSIS-010/ }).click();
+    await tab('Port tracker');
+    assert.equal(await field('Bill of Lading').inputValue(), 'BOL-TEST');
+    await tab('VIN documents');
+    await desk.getByRole('button', { name: /test-invoice\.pdf/ }).waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth + 1);
+    await desk.getByRole('button', { name: 'PDF brief' }).click();
+    const studio = page.getByRole('dialog', { name: 'PDF Studio' });
+    const [file] = await Promise.all([page.waitForEvent('download'), studio.getByRole('button', { name: 'Download PDF' }).click()]);
+    assert.match(file.suggestedFilename(), /velora-import-TEST-CHASSIS-010\.pdf/);
+    await studio.getByRole('button', { name: 'Close PDF Studio' }).click();
+    await page.getByRole('button', { name: 'Open navigation', exact: true }).click();
+    await nav.getByRole('button', { name: 'Documents', exact: true }).click();
+    await page.getByPlaceholder('Search documents').fill('TEST-CHASSIS-010');
+    await page.getByText('test-invoice.pdf', { exact: true }).waitFor();
+    assert.deepEqual(errors, []);
+    console.log('Vehicle Import Desk: classifier, duties, compliance, port tracking, local persistence, VIN attachments, PDF, mobile passed.');
+  } finally { await browser.close(); }
+})().catch((e) => { console.error(e); process.exitCode = 1; });

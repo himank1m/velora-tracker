@@ -1,0 +1,10 @@
+.freight-picks { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,158px),1fr)); gap: 12px; }
+.freight-picks dl { border-top: 2px solid var(--accent); padding: 9px 0; overflow-wrap: anywhere; }
+.freight-picks dt { color: var(--muted); font-size: 12px; }
+.freight-picks dd { margin-block: 5px; }
+.freight-fields { grid-template-columns: repeat(auto-fit,minmax(min(100%,185px),1fr)); }
+.freight-reasons { margin: 0; padding-inline-start: 18px; color: var(--muted); }
+.freight-planner :is(summary,a) svg { vertical-align: middle; }
+.freight-planner td:last-child { min-width: 180px; }
+.freight-planner th small { display: block; font-family: var(--ws-body); }
+.freight-planner :is(button,td,th) { overflow-wrap: anywhere; }

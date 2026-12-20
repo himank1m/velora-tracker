@@ -1,0 +1,9 @@
+.customs-fields { grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr)); }
+.customs-charge { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 8px; padding-block: 8px; border-top: 1px solid var(--halo-rule); }
+.customs-errors,.customs-checklist { margin: 0; padding-inline-start: 20px; color: var(--muted); overflow-wrap: anywhere; }
+.customs-errors { max-height: 200px; overflow-y: auto; }
+.customs-workbench table td { text-align: end; }
+@media(max-width:460px) {
+  .customs-charge { grid-template-columns: minmax(0,1fr); justify-items: stretch; }
+  .customs-charge > button { justify-self: end; }
+}
