@@ -130,10 +130,13 @@ import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { OrderFlow, RecordEntry, VeloraMark } from './components/WorkspacePrimitives';
 import { PdfExportProvider, usePdfExport } from './components/PdfExportContext';
 import { reportPdfModel } from './services/pdfStudio.mjs';
+import { customerAccountColumns, customerStages, findCustomerMatches, followUpState, normalizeCustomerDraft, normalizeCustomerMaster, suggestedDueDate, uniqueCustomerByName, validateCustomerDraft } from './services/customerMaster.mjs';
+import './components/customer-master.css';
 import './workspace.css';
 
 const FirstSignInWizard = React.lazy(() => import('./components/FirstSignInWizard'));
 const TaxWorkbench = React.lazy(() => import('./components/TaxWorkbench'));
+const CustomerMasterForm = React.lazy(() => import('./components/CustomerMasterForm'));
 
 installGlobalHealthListeners();
 applyAppearanceTheme(loadAppearance());
@@ -1014,14 +1017,6 @@ function nextProcurementId(requests) {
   return nextDisplayId(requests, 'procurementId') || 'PR-0001';
 }
 
-function nextCustomerId(customers) {
-  const highest = customers.reduce((current, customer) => {
-    const match = String(customer.id || '').match(/^CUS-(\d+)$/i);
-    return match ? Math.max(current, Number.parseInt(match[1], 10) || 0) : current;
-  }, 0);
-  return `CUS-${String(highest + 1).padStart(4, '0')}`;
-}
-
 function inDateRange(value, startDate, endDate) {
   if (!value) return true;
   const date = new Date(value);
@@ -1143,10 +1138,12 @@ function quoteProfit(quote) {
 
 function commercialPdf(kind, reference, record, customer, total, dates, notes = []) {
   const quantity = numberValue(record.quantity);
+  const account = customer?.account;
+  const billingName = account?.billingName || record.customerName || 'Customer';
   return {
     title: kind, reference, filename: cleanFilePart(reference) + '-' + cleanFilePart(record.customerName),
-    intro: [kind === 'Invoice' ? 'Bill to: ' + (record.customerName || 'Customer') : 'Prepared for: ' + (record.customerName || 'Customer'),
-      ...[customer?.email, customer?.phone, customer?.location].filter(Boolean)],
+    intro: [kind === 'Invoice' ? 'Bill to: ' + billingName : 'Prepared for: ' + billingName,
+      ...[account?.billingAddress || customer?.address, customer?.email, customer?.phone, customer?.location].filter(Boolean)],
     sections: [
       { columns: ['Reference', 'Value'], rows: dates, emphasizeFirst: true },
       { title: 'Line items', columns: ['Vehicle', 'Quantity', 'Unit price', 'Line total'], rows: [
@@ -1326,6 +1323,7 @@ function fromCustomerRow(row) {
     active: row.active !== false,
     notes: row.notes || '',
     department: row.department || 'Sales',
+    account: normalizeCustomerMaster(row.account_details),
     createdAt: row.created_at,
   };
 }
@@ -2497,6 +2495,7 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
   const [performanceNotes, setPerformanceNotes] = useState([]);
   const [phase2Ready, setPhase2Ready] = useState(false);
   const [customerEnterpriseReady, setCustomerEnterpriseReady] = useState(true);
+  const [customerAccountReady, setCustomerAccountReady] = useState(false);
   const [shipmentEnterpriseReady, setShipmentEnterpriseReady] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -2753,7 +2752,7 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
       const performanceQuery = !needsHr ? emptyQuery
         : scopeQuery(supabase.from('performance_notes').select('*')).order('created_at', { ascending: false });
 
-      const [vehicleRows, orderRows, quoteRows, customerRows, shipmentRows, logisticsPartnerRows, timelineRows, procurementRows, supplierRows, procurementTimelineRows, financeResult, documentResult, vehicleEventResult, shipmentEventResult, customerContactResult, customerNoteResult, employeeRows, hrDepartmentRows, payrollRows, payrollCycleRows, salaryHistoryRows, bonusRows, deductionRows, attendanceRows, leaveRows, performanceRows] = await Promise.all([
+      const [vehicleRows, orderRows, quoteRows, customerRows, shipmentRows, logisticsPartnerRows, timelineRows, procurementRows, supplierRows, procurementTimelineRows, financeResult, documentResult, vehicleEventResult, shipmentEventResult, customerContactResult, customerNoteResult, employeeRows, hrDepartmentRows, payrollRows, payrollCycleRows, salaryHistoryRows, bonusRows, deductionRows, attendanceRows, leaveRows, performanceRows, accountCheck] = await Promise.all([
         runRequest(vehicleQuery, 'load vehicles'),
         runRequest(orderQuery, 'load orders'),
         runOptionalRequest(quoteQuery, 'load quotes'),
@@ -2780,12 +2779,14 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
         runOptionalRequest(attendanceQuery, 'load attendance records'),
         runOptionalRequest(leaveQuery, 'load leave requests'),
         runOptionalRequest(performanceQuery, 'load performance notes'),
+        needsCustomers ? scopeQuery(supabase.from('customers').select('account_details')).limit(0) : emptyQuery,
       ]);
 
       setVehicles(vehicleRows.map(fromVehicleRow));
       setOrders(orderRows.map(fromOrderRow));
       setQuotes(quoteRows.map(fromQuoteRow));
       setCustomers(customerRows.map(fromCustomerRow));
+      setCustomerAccountReady(needsCustomers && !accountCheck.error);
       setShipments(shipmentRows.map(fromShipmentRow));
       setLogisticsPartners(logisticsPartnerRows.map(fromLogisticsPartnerRow));
       setOrderTimelines(groupTimelineRows(timelineRows.map(fromTimelineRow)));
@@ -3013,13 +3014,20 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
   async function saveCustomer(customer, editingId) {
     if (!permissions?.canManageCustomers()) throw new Error('Your role cannot manage customers.');
     if (guestMode) {
-      const { saved, next } = localSave(customers, setCustomers, (item) => item.id, { ...customer, id: editingId || customer.id || guestId('customer') }, editingId, 'customer');
+      const { saved, next } = localSave(loadGuestRecords().customers || customers, setCustomers, (item) => item.id, { ...customer, id: editingId || customer.id || guestId('customer') }, editingId, 'customer');
       persistGuestPatch({ customers: next });
       return saved;
     }
-    const customerSaveQuery = (includeEnterprise) => editingId
-      ? scopeQuery(supabase.from('customers').update(toCustomerRow(customer, null, includeEnterprise)).eq('id', editingId)).select().single()
-      : supabase.from('customers').insert(scopeRow(toCustomerRow(customer, user.id, includeEnterprise))).select().single();
+    if (!customerAccountReady && Object.values(normalizeCustomerMaster(customer.account)).some(Boolean)) {
+      throw new Error('Customer account details cannot be saved until the customer master migration is available.');
+    }
+    const customerSaveQuery = (includeEnterprise) => {
+      const row = toCustomerRow(customer, editingId ? null : user.id, includeEnterprise);
+      if (customerAccountReady && customer.account) row.account_details = normalizeCustomerMaster(customer.account);
+      return editingId
+        ? scopeQuery(supabase.from('customers').update(row).eq('id', editingId)).select().single()
+        : supabase.from('customers').insert(scopeRow(row)).select().single();
+    };
     const includeCustomerEnterprise = phase2Ready && customerEnterpriseReady;
     let saved;
     try {
@@ -3897,6 +3905,7 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
     error,
     lastUpdated,
     refreshRecords: loadRecords,
+    customerAccountReady: guestMode || customerAccountReady,
     saveVehicle,
     deleteVehicle,
     saveOrder,
@@ -4641,79 +4650,6 @@ function QuoteForm({ value, onChange, onSubmit, editingId, onCancel, vehicleOpti
   );
 }
 
-function CustomerForm({ value, onChange, onSubmit, editingId, onCancel }) {
-  return (
-    <form className="entry-form customer-form" onSubmit={onSubmit}>
-      <Field label="Customer Name">
-        <input value={value.name} onChange={(e) => onChange({ ...value, name: e.target.value })} required />
-      </Field>
-      <Field label="Phone">
-        <input value={value.phone} onChange={(e) => onChange({ ...value, phone: e.target.value })} />
-      </Field>
-      <Field label="Customer Type">
-        <select value={value.customerType} onChange={(e) => onChange({ ...value, customerType: e.target.value })}>
-          {customerTypes.map((type) => <option key={type}>{type}</option>)}
-        </select>
-      </Field>
-      <Field label="Contact Person">
-        <input value={value.contactPerson} onChange={(e) => onChange({ ...value, contactPerson: e.target.value })} />
-      </Field>
-      <Field label="Email">
-        <input type="email" value={value.email} onChange={(e) => onChange({ ...value, email: e.target.value })} />
-      </Field>
-      <Field label="Supplier Rating (0-5)">
-        <input type="number" min="0" max="5" step="0.1" value={value.rating} onChange={(e) => onChange({ ...value, rating: e.target.value })} />
-      </Field>
-      <Field label="On-time Delivery %">
-        <input type="number" min="0" max="100" value={value.onTimeDeliveryRate} onChange={(e) => onChange({ ...value, onTimeDeliveryRate: e.target.value })} />
-      </Field>
-      <Field label="Country / City">
-        <input value={value.location} onChange={(e) => onChange({ ...value, location: e.target.value })} />
-      </Field>
-      <Field label="Country">
-        <input value={value.country} onChange={(e) => onChange({ ...value, country: e.target.value })} />
-      </Field>
-      <Field label="City">
-        <input value={value.city} onChange={(e) => onChange({ ...value, city: e.target.value })} />
-      </Field>
-      <Field label="Address">
-        <input value={value.address} onChange={(e) => onChange({ ...value, address: e.target.value })} />
-      </Field>
-      <Field label="Preferred Vehicles">
-        <input value={value.preferredVehicleTypes} onChange={(e) => onChange({ ...value, preferredVehicleTypes: e.target.value })} />
-      </Field>
-      <Field label="Preferred Shipping">
-        <input value={value.preferredShippingMethod} onChange={(e) => onChange({ ...value, preferredShippingMethod: e.target.value })} />
-      </Field>
-      <Field label="Customer Rating">
-        <select value={value.customerRating} onChange={(e) => onChange({ ...value, customerRating: e.target.value })}>
-          {customerRatings.map((rating) => <option key={rating}>{rating}</option>)}
-        </select>
-      </Field>
-      <Field label="Payment Reliability">
-        <input type="number" min="0" max="100" value={value.paymentReliabilityScore} onChange={(e) => onChange({ ...value, paymentReliabilityScore: e.target.value })} />
-      </Field>
-      <Field label="Account Status">
-        <select value={value.active ? 'Active' : 'Inactive'} onChange={(e) => onChange({ ...value, active: e.target.value === 'Active' })}>
-          <option>Active</option>
-          <option>Inactive</option>
-        </select>
-      </Field>
-      <Field label="Notes">
-        <textarea value={value.notes} onChange={(e) => onChange({ ...value, notes: e.target.value })} />
-      </Field>
-      <Field label="Department">
-        <select value={value.department} onChange={(e) => onChange({ ...value, department: e.target.value })}>
-          {departments.map((department) => <option key={department}>{department}</option>)}
-        </select>
-      </Field>
-      <div className="form-actions">
-        <button type="submit">{editingId ? 'Save customer' : 'Add customer'}</button>
-        {editingId && <button type="button" className="secondary" onClick={onCancel}>Cancel</button>}
-      </div>
-    </form>
-  );
-}
 
 function ShipmentForm({ value, onChange, onSubmit, editingId, onCancel, orderOptions, logisticsPartners = [] }) {
   function applyLinkedOrder(orderId) {
@@ -6225,7 +6161,7 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
   }
 
   function generateInvoice(order) {
-    const customer = customers.find((item) => sameText(item.name, order.customerName));
+    const customer = uniqueCustomerByName(customers, order.customerName);
     openPdf(commercialPdf('Invoice', invoiceNumber(order), order, customer, orderRevenue(order), [
       ['Order number', order.orderNumber || order.id], ['Order date', order.orderDate || '-'], ['Order status', order.status || '-'],
     ]));
@@ -6400,7 +6336,7 @@ function Quotes({ quotes, saveQuote, deleteQuote, vehicles, customers, canEdit, 
   }
 
   function quoteCustomer(quote) {
-    return customers.find((item) => sameText(item.name, quote.customerName));
+    return uniqueCustomerByName(customers, quote.customerName);
   }
 
   async function confirmDeleteQuote(quote) {
@@ -6534,6 +6470,7 @@ function Quotes({ quotes, saveQuote, deleteQuote, vehicles, customers, canEdit, 
 function Customers({
   customers,
   orders = [],
+  quotes = [],
   shipments = [],
   financeRecords = [],
   documents = [],
@@ -6547,16 +6484,27 @@ function Customers({
   deleteCustomerNote,
   canEdit,
   canDelete,
+  canUseAccount,
 }) {
   const confirm = useConfirm();
+  const openPdf = usePdfExport();
   const [query, setQuery] = useState('');
-  const [form, setForm] = useState(blankCustomer);
-  const [editingId, setEditingId] = useState('');
+  const [accountStatus, setAccountStatus] = useState('All');
+  const [stage, setStage] = useState('All');
+  const [followUp, setFollowUp] = useState('All');
+  const [editor, setEditor] = useState(null);
+  const [importPreview, setImportPreview] = useState(null);
+  const [importBusy, setImportBusy] = useState(false);
+  const [notice, setNotice] = useState('');
   const [expandedId, setExpandedId] = useState('');
   const [contactForm, setContactForm] = useState({ fullName: '', jobTitle: '', email: '', phone: '', isPrimary: false });
   const [noteText, setNoteText] = useState('');
-  const filtered = customers.filter((customer) => matchesSearch(customer, query));
+  const filtered = customers.filter((customer) => matchesSearch({ ...customer, ...customer.account }, query.trim()) &&
+    (accountStatus === 'All' || customer.active === (accountStatus === 'Active')) &&
+    (stage === 'All' || customer.account?.stage === stage) &&
+    (followUp === 'All' || followUpState(customer.account) === followUp));
   const table = useTableView(filtered, { initialSortKey: 'name' });
+  useEffect(() => { table.setPage(1); }, [query, accountStatus, stage, followUp]);
   const customerMetrics = {
     total: customers.length,
     active: customers.filter((customer) => customer.active).length,
@@ -6567,53 +6515,91 @@ function Customers({
     risk: customers.filter((customer) => customer.customerRating === 'Risk').length,
   };
 
-  async function submitCustomer(event) {
-    event.preventDefault();
-    const saved = { ...form, id: editingId || `CUS-${Date.now().toString().slice(-5)}` };
-    await saveCustomer(saved, editingId);
-    setForm(blankCustomer);
-    setEditingId('');
+  async function submitCustomer(draft) {
+    const editingId = draft.id;
+    const existing = customers.find((item) => item.id === editingId);
+    if (existing && !sameText(existing.name, draft.name) && [
+      ...orders, ...quotes, ...shipments,
+    ].some((item) => sameText(item.customerName, existing.name))) {
+      throw new Error('This name is linked to an order, quote, or shipment. Use Billing name to change the name shown on PDFs.');
+    }
+    const id = editingId || 'CUS-' + crypto.randomUUID();
+    const { account, ...base } = draft;
+    await saveCustomer({ ...base, id, ...(canUseAccount ? { account } : {}) }, editingId);
+    setEditor(null);
+    setNotice(editingId ? 'Customer updated.' : 'Customer added.');
   }
 
-  async function importCustomers(rows) {
-    let imported = 0;
+  function reviewImport(rows) {
     const workingCustomers = [...customers];
-
-    for (const row of rows) {
-      const requestedId = csvValue(row, ['customer_id', 'id']);
-      const generatedId = nextCustomerId(workingCustomers);
-      const customerId = requestedId
-        && !workingCustomers.some((customer) => customer.id === requestedId)
-        ? requestedId
-        : generatedId;
+    const reviewed = rows.map((row, i) => {
+      const requestedId = csvValue(row, ['customer_id', 'id']).trim();
+      const account = Object.fromEntries(Object.entries(customerAccountColumns).map(([column, key]) => [key, csvValue(row, column)]));
+      const hasAccount = Object.values(account).some(Boolean);
       const customer = {
         ...blankCustomer,
-        id: customerId,
+        id: '',
         name: csvValue(row, ['customer_name', 'name', 'customer']),
         phone: csvValue(row, ['phone', 'phone_number', 'mobile']),
         email: csvValue(row, ['email', 'email_address']),
         location: csvValue(row, ['country_city', 'location'], [csvValue(row, 'country'), csvValue(row, 'city')].filter(Boolean).join(' / ')),
-        customerType: csvValue(row, ['customer_type', 'type'], 'Company'),
+        customerType: normalizeCsvStatus(csvValue(row, ['customer_type', 'type']), customerTypes, 'Company'),
         country: csvValue(row, 'country'),
         city: csvValue(row, 'city'),
         contactPerson: csvValue(row, ['contact_person', 'primary_contact', 'contact']),
         address: csvValue(row, 'address'),
         preferredVehicleTypes: csvValue(row, ['preferred_vehicle_types', 'preferred_vehicles', 'vehicle_preferences']),
         preferredShippingMethod: csvValue(row, ['preferred_shipping_method', 'shipping_method']),
-        customerRating: csvValue(row, ['customer_rating', 'rating'], 'B'),
+        customerRating: normalizeCsvStatus(csvValue(row, ['customer_rating', 'rating']), customerRatings, 'B'),
         paymentReliabilityScore: numberValue(csvValue(row, ['payment_reliability_score', 'reliability_score'], 75)),
         active: csvBoolean(csvValue(row, 'active'), true),
         notes: csvValue(row, ['notes', 'note', 'remarks']),
         department: csvValue(row, 'department', 'Sales'),
+        account,
       };
+      const draft = normalizeCustomerDraft(customer);
+      const invalid = validateCustomerDraft(draft);
+      const matches = findCustomerMatches(draft, workingCustomers);
+      const problem = invalid || (requestedId && workingCustomers.some((item) => item.id.toLowerCase() === requestedId.toLowerCase()) && 'Customer ID already exists') ||
+        (matches.length && 'Possible duplicate: ' + matches[0].customer.name) ||
+        (hasAccount && !canUseAccount && 'Account columns are unavailable in this workspace') || '';
+      const next = { ...draft, id: requestedId || 'CUS-' + crypto.randomUUID() };
+      if (!problem) workingCustomers.push(next);
+      return { row: i + 2, customer: next, problem };
+    });
+    return reviewed;
+  }
 
-      if (!customer.name) continue;
-      const saved = await saveCustomer(customer, '');
-      workingCustomers.push(saved || customer);
-      imported += 1;
+  async function applyImport() {
+    if (importBusy || !importPreview) return;
+    setImportBusy(true);
+    let imported = 0;
+    let failed = 0;
+    for (const { customer, problem } of importPreview) {
+      if (problem) continue;
+      try {
+        const { account, ...base } = customer;
+        await saveCustomer({ ...base, ...(canUseAccount ? { account } : {}) }, '');
+        imported += 1;
+      } catch { failed += 1; break; }
     }
+    setNotice('Imported ' + imported + ' customer(s). ' + importPreview.filter((row) => row.problem).length + ' skipped during review.' +
+      (failed ? ' Import stopped on a save error. Review the file again before retrying.' : ''));
+    setImportPreview(null);
+    setImportBusy(false);
+  }
 
-    return imported;
+  function openEditor(customer = blankCustomer) {
+    setEditor({ ...blankCustomer, ...customer, account: normalizeCustomerMaster(customer.account) });
+  }
+
+  function exportCustomers() {
+    const columns = [
+      ['id', 'ID'], ['name', 'Customer'], ['customerType', 'Type'], ['email', 'Email'], ['phone', 'Phone'], ['location', 'Location'],
+      ['status', 'Status'], ['stage', 'Stage'], ['followUp', 'Follow-up'], ['creditDays', 'Credit days'], ['creditLimit', 'Credit limit (INR)'],
+    ].map(([key, label]) => ({ key, label }));
+    const rows = filtered.map((item) => ({ ...item, ...item.account, status: item.active ? 'Active' : 'Inactive' }));
+    openPdf(reportPdfModel('Customer directory', 'velora-customer-directory', columns, rows));
   }
 
   async function confirmDeleteCustomer(customer) {
@@ -6662,12 +6648,25 @@ function Customers({
       <PageHeader eyebrow="Customers" title="Customer records" description="Maintain clean buyer contact details, notes, and commercial context.">
         <div className="toolbar">
           <input className="search" placeholder="Search customers" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <select aria-label="Filter customer status" value={accountStatus} onChange={(e) => setAccountStatus(e.target.value)}>
+            {['All', 'Active', 'Inactive'].map((item) => <option value={item} key={item}>{item === 'All' ? 'All statuses' : item}</option>)}
+          </select>
+          {canUseAccount && <>
+            <select aria-label="Filter relationship stage" value={stage} onChange={(e) => setStage(e.target.value)}>
+              {['All', ...customerStages].map((item) => <option value={item} key={item}>{item === 'All' ? 'All stages' : item}</option>)}
+            </select>
+            <select aria-label="Filter customer follow-ups" value={followUp} onChange={(e) => setFollowUp(e.target.value)}>
+              {['All', 'Overdue', 'Today', 'Upcoming', 'None'].map((item) => <option value={item} key={item}>{item === 'All' ? 'All follow-ups' : item}</option>)}
+            </select>
+          </>}
           <TableSortControl table={table} options={[
             { value: 'name', label: 'Customer name' },
             { value: 'location', label: 'Country / City' },
             { value: 'email', label: 'Email' },
             { value: 'createdAt', label: 'Created date' },
           ]} />
+          <button type="button" className="mini" disabled={!filtered.length} onClick={exportCustomers}><FileText size={16} /> Export customers</button>
+          {canEdit && <button type="button" className="report-center-action" onClick={() => openEditor()}><Contact size={16} /> Add customer</button>}
         </div>
       </PageHeader>
       <div className="metrics-grid reports-summary">
@@ -6676,15 +6675,35 @@ function Customers({
         <Metric label="High-value customers" value={customerMetrics.highValue} tone="accent" icon={CircleDollarSign} />
         <Metric label="Risk customers" value={customerMetrics.risk} tone="danger" icon={AlertTriangle} />
       </div>
-      {canEdit && <RecordEntry label="customer" editingId={editingId}><CustomerForm value={form} onChange={setForm} onSubmit={submitCustomer} editingId={editingId} onCancel={() => { setForm(blankCustomer); setEditingId(''); }} /></RecordEntry>}
-      {canEdit && (
-        <CsvImportPanel
-          title="Import customers"
-          description="Bulk-create customer records from a CSV file. Customer IDs are generated automatically when omitted or already in use."
-          sampleHeaders="customer_id,customer_name,phone,email,country,city,location,customer_type,contact_person,address,preferred_vehicle_types,preferred_shipping_method,customer_rating,payment_reliability_score,active,notes,department"
-          onImport={importCustomers}
-        />
-      )}
+      {notice && <p className="app-message" role="status">{notice}</p>}
+      {canEdit && editor && <React.Suspense fallback={<p role="status">Opening customer master...</p>}>
+        <CustomerMasterForm customer={editor} customers={customers} types={customerTypes} ratings={customerRatings} departments={departments}
+          canUseAccount={canUseAccount} onSave={submitCustomer} onClose={() => setEditor(null)} />
+      </React.Suspense>}
+      {canEdit && <details className="import-disclosure"><summary><Upload size={16} />Import customers<ChevronRight size={16} /></summary>
+        <div className="customer-import-preview">
+          <label>Customer CSV <input type="file" accept=".csv,text/csv" disabled={importBusy} onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            setImportPreview(null);
+            setNotice('');
+            try {
+              if (file.size > 2_000_000) throw new Error('Choose a CSV smaller than 2 MB.');
+              const rows = parseCsv(await file.text());
+              if (!rows.length || rows.length > 500) throw new Error('Choose a CSV with 1 to 500 data rows.');
+              setImportPreview(reviewImport(rows));
+            } catch (error) { setNotice(error.message || 'Could not read this CSV.'); }
+          }} /></label>
+          <code>customer_id, customer_name, phone, email, country, city, customer_type, address{canUseAccount ? ', ' + Object.keys(customerAccountColumns).join(', ') : ''}</code>
+          {importPreview && <div role="region" aria-label="Customer import review">
+            <strong>{importPreview.filter((row) => !row.problem).length} ready / {importPreview.filter((row) => row.problem).length} skipped</strong>
+            <ul>{importPreview.map((row) => <li key={row.row}>Row {row.row}: {row.customer.name || '(unnamed)'} / {row.problem || 'Ready'}</li>)}</ul>
+            <button type="button" disabled={importBusy || !importPreview.some((row) => !row.problem)} onClick={applyImport}>{importBusy ? 'Importing...' : 'Import ready rows'}</button>
+            <button type="button" disabled={importBusy} onClick={() => setImportPreview(null)}>Cancel review</button>
+          </div>}
+        </div>
+      </details>}
       <div className="table-shell">
         <table>
           <thead>
@@ -6701,8 +6720,9 @@ function Customers({
           </thead>
           <tbody>
             {table.rows.map((customer) => {
-              const customerOrders = orders.filter((order) => sameText(order.customerName, customer.name));
-              const customerShipments = shipments.filter((shipment) => shipment.customerId === customer.id || sameText(shipment.customerName, customer.name));
+              const uniqueName = uniqueCustomerByName(customers, customer.name)?.id === customer.id;
+              const customerOrders = uniqueName ? orders.filter((order) => sameText(order.customerName, customer.name)) : [];
+              const customerShipments = shipments.filter((shipment) => shipment.customerId ? shipment.customerId === customer.id : uniqueName && sameText(shipment.customerName, customer.name));
               const customerFinance = financeRecords.filter((record) => record.customerId === customer.id);
               const customerDocuments = documents.filter((item) => item.linkedModule === 'Customers' && item.linkedRecordId === customer.id);
               const contacts = customerContacts.filter((item) => item.customerId === customer.id);
@@ -6713,7 +6733,7 @@ function Customers({
               return (
                 <React.Fragment key={customer.id}>
                   <tr>
-                    <td>{customer.name}</td>
+                    <td>{customer.name}{customer.account?.followUp && <small className="customer-follow-up">{followUpState(customer.account)} / {customer.account.followUp}</small>}</td>
                     <td>{customer.customerType}</td>
                     <td>{customer.phone}</td>
                     <td>{customer.email}</td>
@@ -6722,7 +6742,7 @@ function Customers({
                     <td>{customer.notes}</td>
                     <td className="row-actions">
                       <button className="mini" onClick={() => setExpandedId(expandedId === customer.id ? '' : customer.id)}>{expandedId === customer.id ? 'Close' : 'Profile'}</button>
-                      {canEdit && <button className="mini" onClick={() => { setForm(customer); setEditingId(customer.id); }}>Edit</button>}
+                      {canEdit && <button className="mini" onClick={() => openEditor(customer)}>Edit</button>}
                       {canDelete && <button className="mini danger" onClick={() => confirmDeleteCustomer(customer)}>Delete</button>}
                       {!canEdit && !canDelete && <span className="locked-label">Locked</span>}
                     </td>
@@ -6735,6 +6755,7 @@ function Customers({
                             <span className="avatar large">{customer.name.slice(0, 1).toUpperCase()}</span>
                             <div><h3>{customer.name}</h3><p>{customer.contactPerson || 'Primary contact not recorded'} · Reliability {customer.paymentReliabilityScore}/100</p></div>
                           </div>
+                          {!uniqueName && <p className="muted-copy">Orders and shipments linked by name only are hidden because several customers share this name.</p>}
                           <div className="detail-facts">
                             <span><small>Total orders</small><strong>{customerOrders.length}</strong></span>
                             <span><small>Total revenue</small><strong>{money.format(revenue)}</strong></span>
@@ -6743,6 +6764,18 @@ function Customers({
                             <span><small>Shipments</small><strong>{customerShipments.length}</strong></span>
                             <span><small>Documents</small><strong>{customerDocuments.length}</strong></span>
                           </div>
+                          {canUseAccount && <dl className="customer-account-facts">
+                            {Object.entries({
+                              'Customer ID': customer.id, 'Billing name': customer.account?.billingName || customer.name,
+                              'Billing address': customer.account?.billingAddress || customer.address,
+                              'Shipping address': customer.account?.shippingAddress,
+                              'Tax reference': customer.account?.taxId, 'Relationship stage': customer.account?.stage,
+                              'Credit days': customer.account?.creditDays,
+                              'Credit limit': customer.account?.creditLimit ? money.format(customer.account.creditLimit) : '',
+                              'Next follow-up': customer.account?.followUp,
+                              'Follow-up note': customer.account?.followUpNote,
+                            }).map(([label, value]) => value ? <div key={label}><dt>{label}</dt><dd>{value}</dd></div> : null)}
+                          </dl>}
                           <div className="linked-records">
                             <div><small>Recent orders</small>{customerOrders.slice(0, 3).map((order) => <p key={order.id}>{order.orderNumber} · {order.vehicle} · {order.status}</p>)}</div>
                             <div><small>Recent shipments</small>{customerShipments.slice(0, 3).map((shipment) => <p key={shipment.shipmentId}>{shipment.shipmentId} · {shipment.status}</p>)}</div>
@@ -7197,7 +7230,7 @@ function Finance({ financeRecords, orders, customers, shipments, procurementRequ
       setForm({ ...form, orderId });
       return;
     }
-    const customer = customers.find((item) => sameText(item.name, order.customerName));
+    const customer = uniqueCustomerByName(customers, order.customerName);
     const projection = projectOrderFinance(order, shipments, procurementRequests);
     setForm({
       ...form,
@@ -7214,6 +7247,10 @@ function Finance({ financeRecords, orders, customers, shipments, procurementRequ
     setForm(blankFinanceRecord);
     setEditingId('');
   }
+
+  const selectedTermsCustomer = customers.find((customer) => customer.id === form.customerId);
+  const selectedTermsOrder = orders.find((order) => order.id === form.orderId);
+  const termsDueDate = suggestedDueDate(selectedTermsOrder?.orderDate, selectedTermsCustomer?.account?.creditDays);
 
   async function confirmDelete(record) {
     const approved = await confirm({
@@ -7327,6 +7364,7 @@ function Finance({ financeRecords, orders, customers, shipments, procurementRequ
             </select>
           </Field>
           <Field label="Due Date"><input type="date" value={form.dueDate} onChange={(event) => setForm({ ...form, dueDate: event.target.value })} /></Field>
+          {termsDueDate && <button type="button" className="secondary" onClick={() => setForm((current) => ({ ...current, dueDate: termsDueDate }))}>Use credit terms: {termsDueDate}</button>}
           <Field label="Notes"><textarea value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></Field>
           <div className="form-actions">
             <button type="submit">{editingId ? 'Save finance record' : 'Create finance record'}</button>
@@ -8290,6 +8328,7 @@ function App() {
     error,
     lastUpdated,
     refreshRecords,
+    customerAccountReady,
     saveVehicle,
     deleteVehicle,
     saveOrder,
@@ -8565,7 +8604,7 @@ function App() {
             {activePage === 'Inventory' && <Inventory vehicles={vehicles} vehicleEvents={vehicleEvents} saveVehicle={saveVehicle} deleteVehicle={deleteVehicle} canEdit={permissions.canManageInventory()} canDelete={permissions.canDeleteRecords('Inventory')} />}
             {activePage === 'Orders' && <Orders orders={orders} saveOrder={saveOrder} deleteOrder={deleteOrder} updateOrderStatus={updateOrderStatus} vehicles={vehicles} customers={customers} orderTimelines={orderTimelines} addOrderTimelineNote={addOrderTimelineNote} canEdit={permissions.canManageOrders()} canDelete={permissions.canDeleteRecords('Orders')} />}
             {activePage === 'Quotes' && <Quotes quotes={quotes} saveQuote={saveQuote} deleteQuote={deleteQuote} vehicles={vehicles} customers={customers} canEdit={permissions.canManageQuotes()} canDelete={permissions.canDeleteRecords('Quotes')} />}
-            {activePage === 'Customers' && <Customers customers={customers} orders={orders} shipments={shipments} financeRecords={financeRecords} documents={documents} customerContacts={customerContacts} customerNotes={customerNotes} saveCustomer={saveCustomer} deleteCustomer={deleteCustomer} saveCustomerContact={saveCustomerContact} deleteCustomerContact={deleteCustomerContact} addCustomerNote={addCustomerNote} deleteCustomerNote={deleteCustomerNote} canEdit={permissions.canManageCustomers()} canDelete={permissions.canDeleteRecords('Customers')} />}
+            {activePage === 'Customers' && <Customers customers={customers} orders={orders} quotes={quotes} canUseAccount={customerAccountReady} shipments={shipments} financeRecords={financeRecords} documents={documents} customerContacts={customerContacts} customerNotes={customerNotes} saveCustomer={saveCustomer} deleteCustomer={deleteCustomer} saveCustomerContact={saveCustomerContact} deleteCustomerContact={deleteCustomerContact} addCustomerNote={addCustomerNote} deleteCustomerNote={deleteCustomerNote} canEdit={permissions.canManageCustomers()} canDelete={permissions.canDeleteRecords('Customers')} />}
             {activePage === 'Portals' && <PortalCenter user={user} companyId={ecosystem.ready ? ecosystem.currentCompanyId : null} customers={customers} suppliers={suppliers} orders={orders} shipments={shipments} procurementRequests={procurementRequests} documents={documents} canManage={permissions.canManagePortals()} />}
             {activePage === 'Employees' && <HrWorkforceCenter employees={employees} hrDepartments={hrDepartments} payrollRecords={payrollRecords} attendanceRecords={attendanceRecords} leaveRequests={leaveRequests} performanceNotes={performanceNotes} documents={documents} saveEmployee={saveEmployee} deleteEmployee={deleteEmployee} saveHrDepartment={saveHrDepartment} deleteHrDepartment={deleteHrDepartment} savePayrollRecord={savePayrollRecord} deletePayrollRecord={deletePayrollRecord} saveAttendanceRecord={saveAttendanceRecord} deleteAttendanceRecord={deleteAttendanceRecord} saveLeaveRequest={saveLeaveRequest} updateLeaveStatus={updateLeaveStatus} deleteLeaveRequest={deleteLeaveRequest} savePerformanceNote={savePerformanceNote} deletePerformanceNote={deletePerformanceNote} uploadDocument={uploadDocument} canEdit={permissions.canManageHR()} canDelete={permissions.canDeleteRecords('Employees')} canViewFinancials={permissions.canViewFinancials()} />}
             {activePage === 'Payroll' && <PayrollCompensationCenter employees={employees} hrDepartments={hrDepartments} payrollRecords={payrollRecords} payrollCycles={payrollCycles} salaryHistory={salaryHistory} bonuses={bonuses} deductions={deductions} performanceNotes={performanceNotes} savePayrollCycle={savePayrollCycle} updatePayrollCycleStatus={updatePayrollCycleStatus} saveSalaryHistory={saveSalaryHistory} saveBonus={saveBonus} saveDeduction={saveDeduction} canEdit={permissions.canManagePayroll()} canApprove={permissions.canManagePayroll()} canViewFinancials={permissions.canViewFinancials()} />}
