@@ -1,3 +1,4 @@
+import { readJourney, journeyUrl } from './services/atlasLinks.mjs';
 import Button from './components/Button';
 import React, {
   createContext,
@@ -5080,6 +5081,7 @@ function AuthView({ authError, onGuestSignIn }) {
       return;
     }
 
+    const target = readJourney(new URL(window.location.href));
     setSubmittingProvider(provider);
     window.localStorage.setItem(pendingOAuthRoleKey, form.role);
 
@@ -5087,7 +5089,7 @@ function AuthView({ authError, onGuestSignIn }) {
       const { error: providerError } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: `${window.location.origin}/app`,
+          redirectTo: target ? journeyUrl(window.location.origin,target.company,target.id) : `${window.location.origin}/app`,
           ...(provider === 'google'
             ? { queryParams: { prompt: 'select_account' } }
             : {}),
@@ -8300,6 +8302,15 @@ function ScreenLoader({ label }) {
 
 function App() {
   const confirmAtlas = useConfirm();
+  const [journey,setJourney] = useState(()=>readJourney(new URL(window.location.href)));
+  function clearJourney() {
+    if (!journey) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('atlas');
+    url.searchParams.delete('company');
+    window.history.replaceState(window.history.state,'',url);
+    setJourney(null);
+  }
   const [atlasSearch,setAtlasSearch] = useState(null);
   const [activePage, setActivePage] = useState('Command Center');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -8317,9 +8328,12 @@ function App() {
   const needsSetup = !isGuestUser(user) && profile?.id === user?.id && profile?.onboarding_pending === true;
   const permissions = useMemo(() => createPermissions(profile?.role), [profile?.role]);
   const ecosystem = useEcosystemWorkspace(user, profile?.role);
+  const labelScope = isGuestUser(user) ? 'guest-'+ecosystem.currentCompanyId : ecosystem.currentCompanyId;
+  const linkedCompany = journey && !isGuestUser(user) && ecosystem.companies.find(c=>c.id===journey.company);
   const [startPage, saveStartPage] = useHaloPreference(user?.id, 'start-page', 'Command Center');
   useEffect(() => {
     if (!user || profileLoading || needsSetup) return;
+    if (journey && permissions.canViewPage('ATLAS')) { setActivePage('ATLAS'); return; }
     setActivePage(permissions.canViewPage(startPage) ? startPage : permissions.allowedPages[0]);
   }, [user?.id, profileLoading, needsSetup, permissions, startPage]);
   const {
@@ -8519,6 +8533,7 @@ function App() {
   }
 
   function goToPage(page) {
+    clearJourney();
     setAtlasSearch(null);
     const next = permissions.canViewPage(page) ? page : permissions.allowedPages[0];
     setActivePage(next);
@@ -8593,6 +8608,13 @@ function App() {
             <AccountMenu name={profile?.full_name || userName(user)} email={user.email} role={permissions.role} appearance={appearance} setTheme={setTheme} updateAppearance={updateAppearance} signOut={signOut} version={<VersionBadge />} />
           </div>
         </header>
+        {journey && (!permissions.canViewPage('ATLAS') || journey.company!==labelScope) &&
+          <div role="alert" className="app-message">
+            {linkedCompany && permissions.canViewPage('ATLAS')
+              ? <Button onClick={()=>ecosystem.setCurrentCompanyId(linkedCompany.id)}>Open asset history in {linkedCompany.name}</Button>
+              : 'Asset history unavailable. Sign in with an authorized account for the company on the label. Guest labels require the original browser.'}
+            <Button onClick={clearJourney}>Dismiss</Button>
+          </div>}
         {loading && <PageSkeleton />}
         {error && (
           <div className="app-message error retry-message" role="alert">
@@ -8625,7 +8647,7 @@ function App() {
             {activePage === 'Strategic War Room' && <StrategicWarRoom userId={user.id} role={permissions.role} companyId={ecosystem.ready ? ecosystem.currentCompanyId : null} vehicles={vehicles} orders={orders} customers={customers} shipments={shipments} logisticsPartners={logisticsPartners} procurementRequests={procurementRequests} suppliers={suppliers} financeRecords={financeRecords} onNavigate={goToPage} canViewFinancials={permissions.canViewFinancials()} onScenariosChange={setStrategicScenarios} />}
             {activePage === 'Projects' && <ProjectManagementCenter user={user} profile={profile} companyId={ecosystem.ready ? ecosystem.currentCompanyId : null} employees={employees} documents={documents} canEdit={permissions.canManageProjects()} />}
             {activePage === 'Procurement' && <Procurement procurementRequests={procurementRequests} suppliers={suppliers} orders={orders} procurementTimelines={procurementTimelines} saveProcurementRequest={saveProcurementRequest} deleteProcurementRequest={deleteProcurementRequest} addProcurementTimelineNote={addProcurementTimelineNote} saveSupplier={saveSupplier} deleteSupplier={deleteSupplier} canEdit={permissions.canManageProcurement()} canDelete={permissions.canDeleteRecords('Procurement')} />}
-            {activePage === 'ATLAS' && <AtlasCenter key={JSON.stringify([user.id,ecosystem.currentCompanyId])}
+            {activePage === 'ATLAS' && <AtlasCenter journeyId={journey?.company===labelScope ? journey.id : null} clearJourney={clearJourney} labelScope={labelScope} key={JSON.stringify([user.id,ecosystem.currentCompanyId])}
               company={ecosystem.currentCompanyId} ready={ecosystem.ready} guest={isGuestUser(user)} role={permissions.role}
               vehicles={vehicles} shipments={shipments} exportCsv={exportCsv} confirm={confirmAtlas}
               vault={phase2Ready && permissions.canViewPage('Documents') ? {documents,openDocument,upload:permissions.canManageDocuments()?uploadDocument:null}:null} searchRequest={atlasSearch?.company===ecosystem.currentCompanyId && atlasSearch?.user===user.id ? atlasSearch:null} />}

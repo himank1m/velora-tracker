@@ -1,3 +1,4 @@
+import { journeyUrl, scannedAsset } from '../services/atlasLinks.mjs';
 import AtlasMap from './AtlasMap';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ArrowRightLeft, Check, Download, MapPin, Network, Plus, RefreshCw, ScanLine } from 'lucide-react';
@@ -60,19 +61,24 @@ function Evidence({vault,guest,record,kind}) {
   </details>;
 }
 
-function CodeLabel({id}) {
+function CodeLabel({id,labelScope,guest}) {
+  const href=journeyUrl(window.location.origin,labelScope,id);
   const qr=useRef(),bar=useRef();
   const [error,setError]=useState(false);
   useEffect(()=>{
     let active=true;
     import('@bwip-js/browser').then(({qrcode,code128})=>{
       if(!active)return;
-      qrcode(qr.current,{bcid:'qrcode',text:id,scale:4,padding:4});
-      code128(bar.current,{bcid:'code128',text:id,scale:2,height:12,padding:4});
+      qrcode(qr.current,{bcid:'qrcode',text:href,scale:4,padding:8,backgroundcolor:'FFFFFF'});
+      code128(bar.current,{bcid:'code128',text:id,scale:2,height:12,padding:4,backgroundcolor:'FFFFFF'});
     }).catch(()=>setError(true));
     return ()=>{active=false};
-  },[id]);
-  return <div className="atlas-code">{error?'Label unavailable':<><canvas ref={qr} aria-label="QR code"/><canvas ref={bar} aria-label="Code 128"/></>}<strong>{id}</strong></div>;
+  },[id,href]);
+  return <div className="atlas-code">{error?'Label unavailable':<><canvas ref={qr} aria-label="QR code"/><canvas ref={bar} aria-label="Code 128"/></>}<strong>{id}</strong>
+    <a href={href} style={{color:'#174785'}}>Open full history</a>
+    {guest && <small>Guest history is only available in this browser.</small>}
+    {['localhost','127.0.0.1'].includes(window.location.hostname) && <small>Local preview · Generate labels on the hosted site for phone access.</small>}
+    </div>;
 }
 function Scan({onCode}) {
   const video=useRef(null);
@@ -116,7 +122,7 @@ function Bars({title,items,group,onPick}) {
     </button>)}</article>;
 }
 
-export default function AtlasCenter({company,ready,guest,role,vehicles,shipments,exportCsv,confirm,searchRequest,vault}) {
+export default function AtlasCenter({journeyId,clearJourney,labelScope,company,ready,guest,role,vehicles,shipments,exportCsv,confirm,searchRequest,vault}) {
   const [events,setEvents]=useState([]);
   const [loaded,setLoaded]=useState(false);
   const [error,setError]=useState('');
@@ -137,7 +143,7 @@ export default function AtlasCenter({company,ready,guest,role,vehicles,shipments
   const alerts=exceptions(model,now);
   const pending=alerts.filter(x=>x.status!=='Resolved');
   const site=places[id],asset=assets[id],movement=moves[id],audit=audits[id];
-  const go=(tab,id='',options={})=>{setError('');setScreen({tab,id,...options});setFilters(options.filters||{});window.scrollTo(0,0)};
+  const go=(tab,id='',options={})=>{if(journeyId)clearJourney();setError('');setScreen({tab,id,...options});setFilters(options.filters||{});window.scrollTo(0,0)};
   const edit=(kind,initial={})=>{setScreen({...screen,form:{kind,initial}});setError('');window.scrollTo(0,0)};
   const fromGuest=()=>JSON.parse(localStorage.getItem(key)||'[]');
   async function sync(command=null,after) {
@@ -181,6 +187,12 @@ export default function AtlasCenter({company,ready,guest,role,vehicles,shipments
     });
   }
 
+  useEffect(()=>{
+    if(!loaded || !journeyId)return;
+    if(!assets[journeyId]){setError('Asset not found in this workspace. Check the QR label.');return}
+    setScreen({tab:'Assets',id:journeyId,historyFirst:true});
+    window.scrollTo(0,0);
+  },[loaded,journeyId]);
   useEffect(()=>{
     if (!searchRequest) return;
     go('Assets','',{filters:{q:searchRequest.query}});
@@ -267,7 +279,9 @@ export default function AtlasCenter({company,ready,guest,role,vehicles,shipments
     ['Verification due',alerts.filter(x=>x.title==='Verification due').length,()=>find('due',true)],
   ];
   function moveFilter(stage){go('Movements','',{filters:{stage}})}
-  const scan=code=>{const key=code.trim().toUpperCase();if(assets[key])go('Assets',key);else setError('Unknown asset ID')};
+  const historyPanel=asset && <article className="atlas-box"><h2>Asset journey</h2><p>Newest event first · Expand a stop for evidence and personnel.</p>{timeline(asset.events)}</article>;
+  const decode=raw=>scannedAsset(raw,window.location.origin,labelScope);
+  const scan=code=>{const key=decode(code);if(key && assets[key])go('Assets',key,{historyFirst:true});else setError('Unknown asset ID')};
   return <section className="atlas page-stack">
     <header className="section-heading"><div><p className="eyebrow">Inventory / ATLAS</p>
       <h1>Asset command centre</h1><p>{guest?'Guest records · This browser only':'Company records · Revision '+(events.at(-1)?.seq||0)} · Recorded locations, no live GPS</p></div>
@@ -282,7 +296,7 @@ export default function AtlasCenter({company,ready,guest,role,vehicles,shipments
     {error && <p className="app-message error" role="alert">{error}</p>}
     {loaded && <>
       <nav className="atlas-tabs" aria-label="ATLAS views">{tabs.map(t=><button key={t} aria-current={t===tab?'page':undefined} onClick={()=>go(t)}>{t}{t==='Exceptions'?' · '+pending.length:''}</button>)}</nav>
-      {form ? <Editor key={JSON.stringify([form.kind,form.initial.id])} {...form} model={model} submit={submit} busy={busy} vehicles={vehicles} shipments={shipments} cancel={()=>go(tab,id)}/> : <>
+      {form ? <Editor decode={decode} key={JSON.stringify([form.kind,form.initial.id])} {...form} model={model} submit={submit} busy={busy} vehicles={vehicles} shipments={shipments} cancel={()=>go(tab,id)}/> : <>
       {tab==='Overview' && <>
         {!sites.length && <article className="atlas-box"><Network/><h2>Start your location network</h2><p>{manage?'Create a site, register each physical item, then dispatch your first movement.':'Ask an inventory manager to create the first location.'}</p></article>}
         <div className="atlas-metrics">{metrics.map(([text,count,click])=><button key={text} onClick={click}><small>{text}</small><strong>{count}</strong></button>)}</div>
@@ -296,6 +310,8 @@ export default function AtlasCenter({company,ready,guest,role,vehicles,shipments
           {manager && <Button onClick={()=>edit('policy',policy)}>Configure workflow</Button>}</article>
       </>}
       {tab==='Assets' && (asset ? <>
+        {screen.historyFirst && <><h2>{asset.profile.name} · {asset.id}</h2>
+          <p>Recorded location · {pathFor(places,asset.location).map(x=>x.name).join(' / ')}</p>{historyPanel}</>}
         <article className="atlas-box">
           <div className="atlas-actions"><Button onClick={()=>go('Assets')}>All assets</Button>
             {manage && <Button onClick={()=>edit('edit',asset.profile)}>Edit asset</Button>}
@@ -312,12 +328,12 @@ export default function AtlasCenter({company,ready,guest,role,vehicles,shipments
             {positions[id] && <div><h3>Last known GPS observation</h3>
               <Details data={{source:positions[id].source, coordinates:positions[id].lat+', '+positions[id].lng,observed:time(positions[id].observed),accuracy:positions[id].accuracy_m==null?'Not supplied':positions[id].accuracy_m+' m'}}/></div>}
             {asset.active && <p>Expected destination {link('Locations',asset.active.destination)} · {link('Movements',asset.active.id,asset.active.status)} · ETA {time(asset.active.eta)}</p>}</div>
-            <CodeLabel id={id}/></div>
+            <CodeLabel id={id} labelScope={labelScope} guest={guest}/></div>
           {asset.profile.image && /^https:\/\//i.test(asset.profile.image) && <a href={asset.profile.image} target="_blank" rel="noreferrer">View asset image</a>}
           <Evidence key={id} vault={vault} guest={guest} kind="asset" record={id}/>
           <details><summary>Identity and business details</summary><Details data={{...asset.profile,custodian:asset.custodian,location:asset.location}}/></details>
         </article>
-        <article className="atlas-box"><h2>Asset journey</h2><p>Newest event first · Expand a stop for evidence and personnel.</p>{timeline(asset.events)}</article>
+        {!screen.historyFirst && historyPanel}
       </> : <>
         <div className="atlas-actions"><input type="search" aria-label="Search ATLAS" placeholder="ID, VIN, supplier, location or movement" value={filters.q||''} onChange={e=>setFilter('q',e.target.value)}/>
           <Scan onCode={scan}/>{manage && <Button onClick={()=>edit('category')}>New category</Button>}
@@ -367,7 +383,7 @@ export default function AtlasCenter({company,ready,guest,role,vehicles,shipments
           <h3>{audit.id} · {link('Locations',audit.location)}</h3>
           <p>Expected {audit.expected.length} · Verified {audit.expected.filter(k=>audit.checks[k]).length} · Unexpected {Object.keys(audit.checks).filter(k=>!audit.expected.includes(k)).length}</p>
           {!audit.closed && <div className="atlas-actions"><Button onClick={()=>edit('check',{id})}>Verify assets</Button>
-            <Scan onCode={code=>submit({kind:'check',id,ids:[code.trim().toUpperCase()],method:'Scan'})}/>
+            <Scan onCode={code=>{const key=decode(code);if(key)submit({kind:'check',id,ids:[key],method:'Scan'});else setError('Invalid label for this workspace.')}}/>
             <Button onClick={()=>edit('close',{id})}>Close audit</Button></div>}
           {[...new Set([...audit.expected,...Object.keys(audit.checks)])].map(k=><p key={k}>{link('Assets',k)} · {!audit.expected.includes(k)?'Unexpected':audit.checks[k]?'Verified':'Missing verification'} · {time(audit.checks[k]?.at)} {audit.checks[k]?.actor}</p>)}
         </>}
@@ -383,7 +399,7 @@ export default function AtlasCenter({company,ready,guest,role,vehicles,shipments
     </>}
   </section>;
 }
-function Editor({kind,initial,model,submit,busy,vehicles,shipments,cancel}) {
+function Editor({decode,kind,initial,model,submit,busy,vehicles,shipments,cancel}) {
   const {assets,places,categories,moves,policy}=model;
   const [origin,setOrigin]=useState(initial.origin||values(places)[0]?.id||'');
   const [chosen,setChosen]=useState(initial.ids||[]);
@@ -460,7 +476,7 @@ function Editor({kind,initial,model,submit,busy,vehicles,shipments,cancel}) {
       <div className="atlas-actions"><h3>{chosen.length} selected</h3>
         <Button type="button" onClick={()=>setChosen(eligible.map(a=>a.id))}>Select all</Button><Button type="button" onClick={()=>setChosen([])}>Clear</Button>
         <Scan onCode={raw=>{
-          const k=raw.trim().toUpperCase();
+          const k=decode(raw);
           if(!eligible.some(a=>a.id===k)){setScanError('Not eligible here');return}
           setChosen(old=>[...new Set([...old,k])]);setScanError('');
         }}/></div>

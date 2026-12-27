@@ -55,3 +55,17 @@ test('audit and unexpected observations never relocate assets',()=>{
   assert.equal(model.assets.CAR.location,'PORT');
   assert.equal(model.assets.CAR.verified,undefined);
 });
+
+import { journeyUrl, readJourney, scannedAsset } from '../src/services/atlasLinks.mjs';
+
+test('QR links carry only the company and asset ID and support legacy labels',()=>{
+  const origin='https://workspace.example';
+  const url=journeyUrl(origin,'company-a','CAR-01');
+  assert.deepEqual(readJourney(new URL(url)),{company:'company-a',id:'CAR-01'});
+  assert.equal(scannedAsset(url,origin,'company-a'),'CAR-01');
+  assert.equal(scannedAsset(' car-01 ',origin,'company-a'),'CAR-01');
+  assert.equal(scannedAsset(url,origin,'company-b'),null);
+  assert.equal(scannedAsset(url,'https://other.example','company-a'),null);
+  assert.equal(scannedAsset('javascript:alert(1)',origin,'company-a'),null);
+  assert.equal(readJourney(new URL(origin+'/app?company=company-a&atlas=../CAR')),null);
+});

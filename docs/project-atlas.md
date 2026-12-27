@@ -81,3 +81,11 @@ node tests/atlas-db.cjs
 2. Agree on stock reconciliation and approval rules before importing physical units. Add site-specific access and independent approvals where required.
 3. Benchmark realistic journal sizes. Initial sync reads full history and writes serialize per company. Introduce paged history and server snapshots before large deployments.
 4. Connect a chosen tracking provider through a trusted ingestion service, validate device assignment and timestamps, and test stale readings before enabling tracking alerts.
+
+## QR journey links
+
+Generate and print the QR from the stable hosted Velora address. The QR encodes a link to /app with company and asset identifiers. The browser requests current history under the viewer's permissions. The link grants no access by itself. Codes printed from localhost point back to the scanning device. Guest labels are limited to the same browser and origin. Already printed ID-only codes still work inside ATLAS. Reprint them to enable direct phone links.
+
+A phone camera can open the link. Sign in if prompted and select the indicated company if necessary. The journey appears newest first. Expand an event for details. Opening a link never records receipt or verification. In contrast, scanning inside an open audit submits a check. Code 128 still encodes the plain ID. Internal scanners accept legacy IDs and matching same-origin, same-company QR links.
+
+The browser test decoded QR pixels, checked sign-in through guest mode, verified 16 events after subsequent updates and reload, and rejected a mismatched workspace. To repeat the decoding step, install jsqr@1.4.0 under the PGlite test prefix, set NODE_PATH as above and set $env:ATLAS_DECODE='1' before running tests/atlas-browser.cjs. Check the production Supabase OAuth redirect allowlist and test a physical phone with an authorized account on the deployed domain before printing batches.

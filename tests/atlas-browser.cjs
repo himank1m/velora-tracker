@@ -45,6 +45,16 @@ const origin='http://127.0.0.1:4184';
   await click('Demo sedan');await box.getByText('Asset journey').waitFor();
   assert.equal(await box.locator('.atlas-timeline li').count(),14);
   await snapshot('journey');
+  const href=await box.getByText('Open full history').getAttribute('href');
+  assert.equal(new URL(href).searchParams.get('atlas'),'CAR');
+  if(process.env.ATLAS_DECODE){
+    await page.waitForFunction(()=>document.querySelector('.atlas-code canvas')?.width!==300 && document.querySelector('.atlas-code canvas')?.width>0);
+    const qr=await box.locator('.atlas-code canvas').first().evaluate(c=>({
+      pixels:Array.from(c.getContext('2d').getImageData(0,0,c.width,c.height).data),width:c.width,height:c.height
+    }));
+    assert.equal(require('jsqr')(new Uint8ClampedArray(qr.pixels),qr.width,qr.height)?.data,href);
+    console.log('QR pixels decoded successfully');
+  }
   await box.getByText('Document Vault · 0 attachments').click();
   await box.getByLabel('Supporting file').setInputFiles({name:'bill.csv',mimeType:'text/csv',buffer:Buffer.from('ID,record\nCAR,delivery')});
   await click('Attach file');
@@ -59,7 +69,7 @@ const origin='http://127.0.0.1:4184';
   await click('Start audit');await save();await click('Verify assets');await click('Select all');await save();
   await box.getByText('Expected 1 · Verified 1 · Unexpected 1').waitFor();
   await click('Close audit');await save();
-  await click('Assets');await box.getByPlaceholder('Scan ID + Enter').fill('CAR');await page.keyboard.press('Enter');
+  await click('Assets');await box.getByPlaceholder('Scan ID + Enter').fill(href);await page.keyboard.press('Enter');
   await box.getByText('Yard A / Showroom A',{exact:true}).waitFor();
   await click('Transfer custody');await fill('name','Display team');await fill('reason','Handover');await save();
   await box.getByText('Display team').first().waitFor();
@@ -71,6 +81,20 @@ const origin='http://127.0.0.1:4184';
     await click(name);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' overflow');
   }
+  await page.evaluate(()=>localStorage.removeItem('velora-guest-session'));
+  await page.goto(href);
+  await page.getByRole('button',{name:'Continue as Guest'}).click();
+  await box.getByText('Asset journey').waitFor();
+  assert.equal(await box.locator('.atlas-timeline li').count(),16);
+  await page.reload();
+  await box.getByText('Asset journey').waitFor();
+  await box.getByText('Demo sedan · CAR',{exact:true}).waitFor();
+  const wrong=new URL(href);
+  wrong.searchParams.set('company','other');
+  await page.goto(wrong.href);
+  await page.getByText(/Asset history unavailable/).waitFor();
+  assert.equal(await box.locator('.atlas-timeline li').count(),0);
+  console.log('QR sign-in, updated history, reload and company mismatch passed');
   assert.deepEqual(errors,[]);
   if(process.env.ATLAS_REPLAY){
     const events=await page.evaluate(()=>localStorage.getItem(Object.keys(localStorage).find(k=>k.startsWith('velora.atlas.guest.'))));
