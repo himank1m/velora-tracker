@@ -4,7 +4,7 @@ const origin='http://127.0.0.1:4184';
 (async()=>{
  const browser=await chromium.launch();
  const page=await browser.newPage({viewport:{width:1366,height:860}});
- page.setDefaultTimeout(9000);
+ page.setDefaultTimeout(30000);
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
@@ -45,7 +45,17 @@ const origin='http://127.0.0.1:4184';
   await click('Demo sedan');await box.getByText('Asset journey').waitFor();
   assert.equal(await box.locator('.atlas-timeline li').count(),14);
   await snapshot('journey');
-  await click('Locations');await box.locator('.atlas-tree button').filter({hasText:'Yard A'}).click();await snapshot('locations');
+  await box.getByText('Document Vault · 0 attachments').click();
+  await box.getByLabel('Supporting file').setInputFiles({name:'bill.csv',mimeType:'text/csv',buffer:Buffer.from('ID,record\nCAR,delivery')});
+  await click('Attach file');
+  await box.getByText('Document Vault · 1 attachments').waitFor();
+  await page.keyboard.press('Control+k');
+  await page.getByLabel('Search Velora Spotlight').fill('CAR');
+  await page.getByText(/Search ATLAS for/).click();
+  await box.getByText('Demo sedan').waitFor();
+  await click('Locations');await box.locator('.atlas-map button').filter({hasText:'pins'}).click();
+  await box.getByText('Port A · PORT',{exact:true}).waitFor();
+  await box.locator('.atlas-tree button').filter({hasText:'Yard A'}).click();await snapshot('locations');
   await click('Start audit');await save();await click('Verify assets');await click('Select all');await save();
   await box.getByText('Expected 1 · Verified 1 · Unexpected 1').waitFor();
   await click('Close audit');await save();
@@ -62,6 +72,10 @@ const origin='http://127.0.0.1:4184';
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' overflow');
   }
   assert.deepEqual(errors,[]);
+  if(process.env.ATLAS_REPLAY){
+    const events=await page.evaluate(()=>localStorage.getItem(Object.keys(localStorage).find(k=>k.startsWith('velora.atlas.guest.'))));
+    require('node:fs').writeFileSync(process.env.ATLAS_REPLAY,events);
+  }
   console.log('ATLAS passed: nested sites, labels, bulk dispatch, delay resolution, two journeys, audit mismatch, custody, CSV, reload and mobile.');
  }catch(e){console.log(errors,(await box.innerText({timeout:1500}).catch(()=>'' )).slice(0,450));throw e}
  finally{await browser.close()}

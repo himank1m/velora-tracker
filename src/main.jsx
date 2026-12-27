@@ -4251,7 +4251,7 @@ function DepartmentShortcuts({ setActivePage, alerts, totals }) {
   );
 }
 
-function CommandPalette({ open, onClose, setActivePage, allowedPages, index }) {
+function CommandPalette({ open, onAtlasSearch, onClose, setActivePage, allowedPages, index }) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const dialogRef = useRef(null);
@@ -4316,7 +4316,14 @@ function CommandPalette({ open, onClose, setActivePage, allowedPages, index }) {
       : [],
     [allowedPages, index, normalizedQuery, query],
   );
-  const results = useMemo(() => [...actionResults, ...recordResults].slice(0, 12), [actionResults, recordResults]);
+  const results = useMemo(() => {
+    const matches = [...actionResults, ...recordResults].slice(0, 12);
+    if (normalizedQuery && allowedPages.includes('ATLAS')) matches.push({
+      type:'atlas',key:'atlas-search',title:'Search ATLAS for “' + query.trim() + '”',
+      subtitle:'Asset IDs, VINs, sites and movements',module:'ATLAS',icon:Network,page:'ATLAS'
+    });
+    return matches;
+  }, [actionResults,recordResults,allowedPages,normalizedQuery,query]);
 
   useEffect(() => {
     if (!open) return;
@@ -4336,6 +4343,7 @@ function CommandPalette({ open, onClose, setActivePage, allowedPages, index }) {
   function runResult(result) {
     if (!result) return;
     setActivePage(result.page);
+    if (result.type === 'atlas') onAtlasSearch(query.trim());
     onClose();
   }
 
@@ -8292,6 +8300,7 @@ function ScreenLoader({ label }) {
 
 function App() {
   const confirmAtlas = useConfirm();
+  const [atlasSearch,setAtlasSearch] = useState(null);
   const [activePage, setActivePage] = useState('Command Center');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -8510,6 +8519,7 @@ function App() {
   }
 
   function goToPage(page) {
+    setAtlasSearch(null);
     const next = permissions.canViewPage(page) ? page : permissions.allowedPages[0];
     setActivePage(next);
     setClosedGroups((groups) => groups.filter((label) => !visibleNavGroups.find((group) => group.label === label)?.pages.includes(next)));
@@ -8617,7 +8627,8 @@ function App() {
             {activePage === 'Procurement' && <Procurement procurementRequests={procurementRequests} suppliers={suppliers} orders={orders} procurementTimelines={procurementTimelines} saveProcurementRequest={saveProcurementRequest} deleteProcurementRequest={deleteProcurementRequest} addProcurementTimelineNote={addProcurementTimelineNote} saveSupplier={saveSupplier} deleteSupplier={deleteSupplier} canEdit={permissions.canManageProcurement()} canDelete={permissions.canDeleteRecords('Procurement')} />}
             {activePage === 'ATLAS' && <AtlasCenter key={JSON.stringify([user.id,ecosystem.currentCompanyId])}
               company={ecosystem.currentCompanyId} ready={ecosystem.ready} guest={isGuestUser(user)} role={permissions.role}
-              vehicles={vehicles} shipments={shipments} exportCsv={exportCsv} confirm={confirmAtlas} />}
+              vehicles={vehicles} shipments={shipments} exportCsv={exportCsv} confirm={confirmAtlas}
+              vault={phase2Ready && permissions.canViewPage('Documents') ? {documents,openDocument,upload:permissions.canManageDocuments()?uploadDocument:null}:null} searchRequest={atlasSearch?.company===ecosystem.currentCompanyId && atlasSearch?.user===user.id ? atlasSearch:null} />}
             {activePage === 'Inventory' && <Inventory onAtlas={() => goToPage('ATLAS')} vehicles={vehicles} vehicleEvents={vehicleEvents} saveVehicle={saveVehicle} deleteVehicle={deleteVehicle} canEdit={permissions.canManageInventory()} canDelete={permissions.canDeleteRecords('Inventory')} />}
             {activePage === 'Orders' && <Orders orders={orders} saveOrder={saveOrder} deleteOrder={deleteOrder} updateOrderStatus={updateOrderStatus} vehicles={vehicles} customers={customers} orderTimelines={orderTimelines} addOrderTimelineNote={addOrderTimelineNote} canEdit={permissions.canManageOrders()} canDelete={permissions.canDeleteRecords('Orders')} />}
             {activePage === 'Quotes' && <Quotes quotes={quotes} saveQuote={saveQuote} deleteQuote={deleteQuote} vehicles={vehicles} customers={customers} canEdit={permissions.canManageQuotes()} canDelete={permissions.canDeleteRecords('Quotes')} />}
@@ -8652,7 +8663,7 @@ function App() {
           <div className="app-message error">This area is locked for {permissions.role}.</div>
         )}
         </React.Suspense>
-        <CommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} setActivePage={goToPage} allowedPages={permissions.allowedPages} index={searchIndexData} />
+        <CommandPalette onAtlasSearch={query=>setAtlasSearch({query,company:ecosystem.currentCompanyId,user:user.id})} open={commandOpen} onClose={() => setCommandOpen(false)} setActivePage={goToPage} allowedPages={permissions.allowedPages} index={searchIndexData} />
       </main>
       <AiAssistant
         open={aiOpen}

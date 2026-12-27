@@ -1,3 +1,4 @@
+import AtlasMap from './AtlasMap';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ArrowRightLeft, Check, Download, MapPin, Network, Plus, RefreshCw, ScanLine } from 'lucide-react';
 import Button from './Button';
@@ -23,7 +24,7 @@ function Fields({list,initial={}}) {
   return list.map(field=>{
     const [key,text,type='text']=field.split(':');
     return <label key={key}>{text}<input name={key} type={type} step={['lat','lng','price'].includes(key)?'any':undefined}
-      min={['capacity','maxDays'].includes(key)?1:key==='price'?0:undefined} defaultValue={initial[key]??''} /></label>;
+      min={['capacity','maxDays'].includes(key)?1:key==='price'?0:undefined} max={key==='maxDays'?36500:undefined} defaultValue={initial[key]??''} /></label>;
   });
 }
 function Select({name,label:caption,options,optional=false,...props}) {
@@ -32,6 +33,33 @@ function Select({name,label:caption,options,optional=false,...props}) {
     {options.map(opt=>typeof opt==='string'?<option key={opt}>{opt}</option>:<option key={opt.id} value={opt.id}>{label(opt)}</option>)}
   </select></label>;
 }
+function Evidence({vault,guest,record,kind}) {
+  const [message,setMessage]=useState('');
+  const [saving,setSaving]=useState(false);
+  if(!vault)return <small>Document Vault unavailable.</small>;
+  const moduleName='ATLAS '+kind;
+  const linked=vault.documents.filter(d=>d.linkedModule===moduleName && d.linkedRecordId===record);
+  async function attach(event) {
+    event.preventDefault();
+    const form=event.currentTarget;
+    setSaving(true);setMessage('');
+    try {
+      await vault.upload({file:form.elements.file.files[0],category:'Other',linkedModule:moduleName,linkedRecordId:record,notes:''});
+      form.reset();setMessage(guest?'Guest metadata saved. No file uploaded.':'Saved in Document Vault.');
+    } catch(e){setMessage(e.message)}
+    finally{setSaving(false)}
+  }
+  return <details className="atlas-evidence"><summary>Document Vault · {linked.length} attachments</summary>
+    <small>{guest?'Guest mode records file names only.':'Shared under existing company Document Vault permissions. PDF, PNG, JPG, CSV or DOCX, up to 10 MB.'}</small>
+    {linked.map(d=><div key={d.id}>{guest?d.fileName:<Button onClick={()=>vault.openDocument(d).catch(e=>setMessage(e.message))}>{d.fileName}</Button>}</div>)}
+    {vault.upload && <form className="atlas-actions" onSubmit={attach}>
+      <label>Supporting file<input type="file" name="file" required accept=".pdf,.png,.jpg,.jpeg,.csv,.docx"/></label>
+      <Button type="submit" loading={saving}>Attach file</Button>
+    </form>}
+    <small role="status">{message}</small>
+  </details>;
+}
+
 function CodeLabel({id}) {
   const qr=useRef(),bar=useRef();
   const [error,setError]=useState(false);
@@ -78,19 +106,6 @@ function Scan({onCode}) {
   </div>;
 }
 
-function MapGrid({places,assets,select,selected}) {
-  const points=places.filter(p=>p.lat && p.lng);
-  if(!points.length)return <p className="atlas-note">No coordinates recorded. Browse the location tree or add latitude and longitude to a site.</p>;
-  const xs=points.map(p=>+p.lng), ys=points.map(p=>+p.lat);
-  const position=(n,list)=>Math.max(...list)===Math.min(...list)?50:10+80*(n-Math.min(...list))/(Math.max(...list)-Math.min(...list));
-  return <div className="atlas-map">
-    <small>North ↑ · Site coordinates · Relative extent</small>
-    {points.map((p,i)=><button key={p.id} title={label(p)+' · '+p.lat+', '+p.lng} aria-pressed={selected===p.id}
-      style={{left:position(+p.lng,xs)+'%',bottom:position(+p.lat,ys)+'%'}} onClick={()=>select(p.id)}>
-      <MapPin size={16}/>{p.id}<b>{assets.filter(a=>a.location===p.id).length}</b>
-    </button>)}
-  </div>;
-}
 function Bars({title,items,group,onPick}) {
   const counts=new Map();
   for(const item of items) {const k=group(item);counts.set(k,(counts.get(k)||0)+1)}
@@ -101,13 +116,15 @@ function Bars({title,items,group,onPick}) {
     </button>)}</article>;
 }
 
-export default function AtlasCenter({company,ready,guest,role,vehicles,shipments,exportCsv,confirm}) {
+export default function AtlasCenter({company,ready,guest,role,vehicles,shipments,exportCsv,confirm,searchRequest,vault}) {
   const [events,setEvents]=useState([]);
   const [loaded,setLoaded]=useState(false);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [screen,setScreen]=useState({tab:'Overview'});
   const [filters,setFilters]=useState({});
+  const [positions,setPositions]=useState({});
+  const [gpsError,setGpsError]=useState(false);
   const [now,setNow]=useState(Date.now);
   const lock=useRef(false);
   const key='velora.atlas.guest.'+company;
@@ -164,6 +181,23 @@ export default function AtlasCenter({company,ready,guest,role,vehicles,shipments
     });
   }
 
+  useEffect(()=>{
+    if (!searchRequest) return;
+    go('Assets','',{filters:{q:searchRequest.query}});
+  },[searchRequest]);
+  useEffect(()=>{
+    if (guest || !ready || !loaded || !['Locations','Assets'].includes(tab)) return;
+    let stopped=false;
+    async function refresh(){
+      if (document.hidden) return;
+      const {data,error}=await supabase.rpc('atlas_positions',{company});
+      if(stopped)return;
+      setGpsError(Boolean(error));setPositions(data||{});
+    }
+    refresh();
+    const timer=setInterval(refresh,60000);
+    return ()=>{stopped=true;clearInterval(timer)};
+  },[guest,ready,company,loaded,tab]);
   const setFilter=(key,value)=>setFilters(old=>({...old,[key]:value}));
   const find=(key,value)=>go('Assets','',{filters:{[key]:value}});
   const atSite=location=>list.filter(a=>a.location===location);
@@ -243,6 +277,7 @@ export default function AtlasCenter({company,ready,guest,role,vehicles,shipments
         {loaded && <Button disabled={!list.length} onClick={()=>edit('move')}><ArrowRightLeft/>New movement</Button>}</div>
     </header>
     {!guest&&!ready && <p role="status">Waiting for an active company workspace.</p>}
+    {gpsError && <p role="status">Tracker observations unavailable. Showing recorded sites only.</p>}
     {busy && <p role="status">Syncing ATLAS…</p>}
     {error && <p className="app-message error" role="alert">{error}</p>}
     {loaded && <>
@@ -274,8 +309,12 @@ export default function AtlasCenter({company,ready,guest,role,vehicles,shipments
           <div className="atlas-columns"><div><p className="eyebrow">{asset.id} / {asset.profile.category}</p><h2>{asset.profile.name}</h2>
             <h3><MapPin/>{link('Locations',asset.location,pathFor(places,asset.location).map(x=>x.name).join(' / '))}</h3>
             <Details data={{status:asset.profile.status,custodian:asset.custodian||'Unassigned',since:time(asset.since),timeHere:duration(asset.since,new Date(now).toISOString()),verifiedHere:time(asset.verified?.at),lastObservation:asset.observed?asset.observed.location+' · '+asset.observed.method+' · '+time(asset.observed.at):'None'}}/>
+            {positions[id] && <div><h3>Last known GPS observation</h3>
+              <Details data={{source:positions[id].source, coordinates:positions[id].lat+', '+positions[id].lng,observed:time(positions[id].observed),accuracy:positions[id].accuracy_m==null?'Not supplied':positions[id].accuracy_m+' m'}}/></div>}
             {asset.active && <p>Expected destination {link('Locations',asset.active.destination)} · {link('Movements',asset.active.id,asset.active.status)} · ETA {time(asset.active.eta)}</p>}</div>
             <CodeLabel id={id}/></div>
+          {asset.profile.image && /^https:\/\//i.test(asset.profile.image) && <a href={asset.profile.image} target="_blank" rel="noreferrer">View asset image</a>}
+          <Evidence key={id} vault={vault} guest={guest} kind="asset" record={id}/>
           <details><summary>Identity and business details</summary><Details data={{...asset.profile,custodian:asset.custodian,location:asset.location}}/></details>
         </article>
         <article className="atlas-box"><h2>Asset journey</h2><p>Newest event first · Expand a stop for evidence and personnel.</p>{timeline(asset.events)}</article>
@@ -290,13 +329,14 @@ export default function AtlasCenter({company,ready,guest,role,vehicles,shipments
       </>)}
       {tab==='Locations' && <>
         <article className="atlas-box"><h2>Spatial command centre</h2>
-          <MapGrid places={sites} assets={list} select={k=>go('Locations',k)} selected={id}/></article>
+          <AtlasMap places={sites} assets={list} positions={positions} moves={active} now={now} select={k=>go('Locations',k)} openAsset={k=>go('Assets',k)} openMovement={k=>go('Movements',k)} selected={id}/></article>
         <div className="atlas-split"><article className="atlas-box atlas-tree"><h3>Network · {sites.length} locations</h3>{tree()}</article>
           <article className="atlas-box">{site ? <>
             <p className="eyebrow">{pathFor(places,id).map(p=>p.name).join(' / ')}</p><h2>{site.name}</h2>
             <div className="atlas-actions">{manage && <Button onClick={()=>edit('place',site)}>Edit location</Button>}
               {manage && <Button onClick={()=>edit('place',{parent:id})}>Add sub-location</Button>}
               <Button disabled={site.status!=='Active'} onClick={()=>edit('audit',{location:id})}>Start audit</Button></div>
+            {site.image && /^https:\/\//i.test(site.image) && <a href={site.image} target="_blank" rel="noreferrer">View site image</a>}
             <Details data={site}/>
             <h3>On site · {atSite(id).length}{site.capacity?' / '+site.capacity+' ('+Math.round(100*atSite(id).length/site.capacity)+'%)':''}</h3>
             <p>{[...new Set(atSite(id).map(a=>a.profile.category))].join(' · ')}</p>
@@ -314,6 +354,7 @@ export default function AtlasCenter({company,ready,guest,role,vehicles,shipments
         {movement.shipment && <p>{shipments.find(x=>x.shipmentId===movement.shipment)?.status || 'Shipment status unavailable'}</p>}
         {assetTable(movement.ids.map(k=>assets[k]))}
         <div className="atlas-actions">{nextStages(movement,manager).map(s=><Button key={s} disabled={busy} variant={s==='Completed'?'primary':'secondary'} onClick={()=>edit('stage',{id,status:s})}>{s}</Button>)}</div>
+        <Evidence key={id} vault={vault} guest={guest} kind="movement" record={id}/>
         {timeline(movement.events)}
       </>:<>
         <h2>Movement register · {filters.stage||filters.month||'All'}</h2>
@@ -435,7 +476,7 @@ function Editor({kind,initial,model,submit,busy,vehicles,shipments,cancel}) {
 }
 
 function Reports({events,model,alerts,dates,filters,setFilter,inRange,exportCsv,now}) {
-  const modes=['Asset register','Location inventory','Movement history','Movement duration','Delayed transfers','Verification','Discrepancies','Custody history','Asset journey','Asset activity'];
+  const modes=['Asset register','Location inventory','Movement history','Movement duration','Delayed transfers','Verification','Discrepancies','Custody history','Asset journey','Asset activity','Audit results'];
   const mode=filters.mode||modes[0];
   let rows;
   const assets=values(model.assets), moves=values(model.moves);
@@ -444,6 +485,9 @@ function Reports({events,model,alerts,dates,filters,setFilter,inRange,exportCsv,
     const n=assets.filter(a=>a.location===p.id).length;
     return {site:p.name,id:p.id,assets:n,capacity:p.capacity,utilization:p.capacity?Math.round(n*100/p.capacity)+'%':'—',incoming:moves.filter(m=>openMove(m)&&m.destination===p.id).length,outgoing:moves.filter(m=>openMove(m)&&m.origin===p.id).length,issues:alerts.filter(x=>x.location===p.id&&x.status!=='Resolved').length};
   });
+  else if(mode==='Audit results')rows=values(model.audits).filter(x=>inRange(x.at)).flatMap(x=>
+    [...new Set([...x.expected,...Object.keys(x.checks)])].map(id=>({audit:x.id,location:x.location,asset:id,started:x.at,closed:x.closed,
+      result:!x.expected.includes(id)?'Unexpected':x.checks[id]?'Verified':'Missing verification',actor:x.checks[id]?.actor,method:x.checks[id]?.method,verified:x.checks[id]?.at})));
   else if(mode==='Discrepancies')rows=alerts.filter(x=>inRange(x.at)).map(({resolution,...x})=>({...x,reason:resolution?.reason}));
   else if(mode==='Asset activity')rows=assets.map(a=>({asset:a.id,movements:a.events.filter(e=>e.data.status==='Completed'&&e.data.kind==='stage'&&inRange(e.at)).length,since:a.since,location:a.location}));
   else if(['Movement duration','Delayed transfers'].includes(mode))rows=moves.filter(m=>inRange(m.created)&&(mode!=='Delayed transfers'||overdue(m,now)||Date.parse(m.arrived)>Date.parse(m.eta))).map(m=>({id:m.id,origin:m.origin,destination:m.destination,status:m.status,dispatch:m.dispatched,eta:m.eta,arrival:m.arrived,duration:duration(m.dispatched,m.arrived)}));
