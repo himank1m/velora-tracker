@@ -29,6 +29,7 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(base).hostname));
     await page.getByRole('button', { name: 'Back to sign in' }).click();
     await page.getByRole('button', { name: 'Continue as Guest' }).click();
     const nav = page.getByRole('navigation', { name: 'Workspace modules' });
+    await nav.locator('button[title]').first().waitFor();
     const pages = await nav.locator('button[title]').evaluateAll((els) => els.map((el) => el.title));
     assert.ok(pages.length > 10);
     assert.ok(!pages.includes('User Management'), 'Guest must not see role administration');

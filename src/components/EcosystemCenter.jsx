@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -59,6 +60,27 @@ function Metric({ icon: Icon, label, value, detail, tone = '' }) {
 }
 
 function Modal({ title, children, onClose }) {
+  const dialog = React.useRef(null);
+  useEffect(() => {
+    const opener = document.activeElement;
+    const panel = dialog.current;
+    panel.querySelector('button')?.focus();
+    const cycle = event => {
+      if (event.key !== 'Tab') return;
+      const controls = panel.querySelectorAll('button:enabled,input:enabled,select:enabled,textarea:enabled,a[href]');
+      const first = controls[0], last = controls[controls.length - 1];
+      if (document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    };
+    panel.addEventListener('keydown', cycle);
+    return () => {
+      panel.removeEventListener('keydown', cycle);
+      if (opener?.isConnected) opener.focus();
+    };
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.key === 'Escape') onClose();
@@ -71,13 +93,13 @@ function Modal({ title, children, onClose }) {
 
   return createPortal(
     <div className="modal-backdrop eco-modal-backdrop" onMouseDown={onClose}>
-      <section className="modal-card eco-modal" role="dialog" aria-modal="true" aria-labelledby="eco-modal-title" onMouseDown={(event) => event.stopPropagation()}>
+      <section ref={dialog} className="modal-card eco-modal" role="dialog" aria-modal="true" aria-labelledby="eco-modal-title" onMouseDown={(event) => event.stopPropagation()}>
         <div className="modal-heading">
           <div>
             <p className="eyebrow">Ecosystem administration</p>
             <h2 id="eco-modal-title">{title}</h2>
           </div>
-          <button className="modal-close-button" onClick={onClose}>Close</button>
+          <Button variant="secondary" className="modal-close-button" onClick={onClose}>Close</Button>
         </div>
         {children}
       </section>
@@ -187,9 +209,9 @@ export default function EcosystemCenter({
 
       <div className="eco-action-bar">
         <div><p className="eyebrow">Network administration</p><strong>Build the connected business graph</strong></div>
-        {canManage && <button onClick={() => setModal('company')}><Plus size={16} /> Company</button>}
-        {canManage && <button onClick={() => setModal('relationship')}><GitBranch size={16} /> Relationship</button>}
-        {canManage && <button onClick={() => setModal('transaction')}><ArrowRight size={16} /> Inter-company activity</button>}
+        {canManage && <Button variant="secondary" onClick={() => setModal('company')}><Plus size={16} /> Company</Button>}
+        {canManage && <Button variant="secondary" onClick={() => setModal('relationship')}><GitBranch size={16} /> Relationship</Button>}
+        {canManage && <Button variant="secondary" onClick={() => setModal('transaction')}><ArrowRight size={16} /> Inter-company activity</Button>}
       </div>
 
       <div className="eco-analysis-grid eco-performance-grid">
@@ -254,7 +276,7 @@ export default function EcosystemCenter({
             <label className="field"><span>Status</span><select value={company.status} onChange={(event) => setCompany({ ...company, status: event.target.value })}><option>Active</option><option>Inactive</option><option>Partner</option></select></label>
           </div>
           {error && <p className="form-error">{error}</p>}
-          <div className="form-actions"><button onClick={() => setModal('')}>Cancel</button><button disabled={saving || !company.name} onClick={() => submit('company')}>Create company</button></div>
+          <div className="form-actions"><Button variant="secondary" onClick={() => setModal('')}>Cancel</Button><Button variant="primary" loading={saving} disabled={saving || !company.name} onClick={() => submit('company')}>Create company</Button></div>
         </Modal>
       )}
 
@@ -268,7 +290,7 @@ export default function EcosystemCenter({
             <label className="field full"><span>Notes</span><textarea value={relationship.notes} onChange={(event) => setRelationship({ ...relationship, notes: event.target.value })} /></label>
           </div>
           {error && <p className="form-error">{error}</p>}
-          <div className="form-actions"><button onClick={() => setModal('')}>Cancel</button><button disabled={saving || (!relationship.targetCompanyId && !relationship.externalName)} onClick={() => submit('relationship')}>Create relationship</button></div>
+          <div className="form-actions"><Button variant="secondary" onClick={() => setModal('')}>Cancel</Button><Button variant="primary" loading={saving} disabled={saving || (!relationship.targetCompanyId && !relationship.externalName)} onClick={() => submit('relationship')}>Create relationship</Button></div>
         </Modal>
       )}
 
@@ -285,7 +307,7 @@ export default function EcosystemCenter({
             <label className="field full"><span>Notes</span><textarea value={transaction.notes} onChange={(event) => setTransaction({ ...transaction, notes: event.target.value })} /></label>
           </div>
           {error && <p className="form-error">{error}</p>}
-          <div className="form-actions"><button onClick={() => setModal('')}>Cancel</button><button disabled={saving || !transaction.targetCompanyId} onClick={() => submit('transaction')}>Record activity</button></div>
+          <div className="form-actions"><Button variant="secondary" onClick={() => setModal('')}>Cancel</Button><Button variant="primary" loading={saving} disabled={saving || !transaction.targetCompanyId} onClick={() => submit('transaction')}>Record activity</Button></div>
         </Modal>
       )}
     </section>

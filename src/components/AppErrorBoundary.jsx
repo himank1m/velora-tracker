@@ -1,3 +1,4 @@
+import Button from './Button';
 import React from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { recordHealthEvent } from '../lib/appHealth';
@@ -49,10 +50,10 @@ export default class AppErrorBoundary extends React.Component {
             <code>{this.state.error?.message || 'Unknown rendering error'}</code>
             {this.state.reference && <small>Reference: {this.state.reference}</small>}
           </details>
-          <button onClick={() => window.location.reload()}>
+          <Button variant="secondary" onClick={() => window.location.reload()}>
             <RefreshCw size={17} />
             Reload application
-          </button>
+          </Button>
         </section>
       </main>
     );

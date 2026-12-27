@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useMemo, useState } from 'react';
 import {
   Activity,
@@ -107,10 +108,10 @@ function DetailPanel({ item, onNavigate }) {
         ))}
       </dl>
       {item.page && (
-        <button onClick={() => onNavigate(item.page)}>
+        <Button variant="secondary" onClick={() => onNavigate(item.page)}>
           Open {item.page}
           <ChevronRight size={16} />
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -161,7 +162,7 @@ function TwinFilters({ filters, options, onChange, onReset }) {
       </select>
       <input aria-label="Start date" type="date" value={filters.startDate} onChange={(event) => set('startDate', event.target.value)} />
       <input aria-label="End date" type="date" value={filters.endDate} onChange={(event) => set('endDate', event.target.value)} />
-      <button className="twin-reset-button" type="button" onClick={onReset}>Reset</button>
+      <Button variant="secondary" className="twin-reset-button" type="button" onClick={onReset}>Reset</Button>
     </section>
   );
 }
@@ -218,9 +219,9 @@ function CompanyMap({ map, selected, onSelect }) {
           <h2>Global operating footprint</h2>
         </div>
         <div className="map-controls">
-          <button aria-label="Zoom out" onClick={() => setZoom((value) => Math.max(1, value - 0.25))}><ZoomOut size={17} /></button>
+          <Button variant="icon" aria-label="Zoom out" onClick={() => setZoom((value) => Math.max(1, value - 0.25))}><ZoomOut size={17} /></Button>
           <span>{Math.round(zoom * 100)}%</span>
-          <button aria-label="Zoom in" onClick={() => setZoom((value) => Math.min(2.25, value + 0.25))}><ZoomIn size={17} /></button>
+          <Button variant="icon" aria-label="Zoom in" onClick={() => setZoom((value) => Math.min(2.25, value + 0.25))}><ZoomIn size={17} /></Button>
         </div>
       </div>
       <div className="twin-map-shell">

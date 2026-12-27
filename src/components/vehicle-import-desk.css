@@ -1,9 +1,11 @@
+@layer layout {
 .import-grid { display: grid; grid-template-columns: minmax(210px, 1fr) minmax(0, 3fr); gap: var(--halo-space); align-items: start; }
-.import-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 5px; max-height: 250px; overflow-y: auto; }
+.import-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-4); max-height: 250px; overflow-y: auto; }
 .app.halo .import-list button { width: 100%; justify-content: flex-start; display: grid; overflow-wrap: anywhere; }
 .import-list small { display: block; color: var(--muted); }
-.import-reference,.import-check { min-width: 0; padding: 12px; margin: 0; border: 1px solid var(--halo-rule); border-radius: 5px; }
-.import-check legend { padding-inline: 5px; font-size: 13px; }
-.import-reference p { margin-block-start: 5px; }
-.vehicle-import .tax-actions a { display: inline-flex; gap: 5px; align-items: center; color: var(--ink); font-size: 13px; }
+.import-reference,.import-check { min-width: 0; padding: var(--space-12); margin: 0; border: var(--stroke) solid var(--halo-rule); border-radius: var(--radius-control); }
+.import-check legend { padding-inline: var(--space-4); font-size: var(--type-label); }
+.import-reference p { margin-block-start: var(--space-4); }
+.vehicle-import .tax-actions a { display: inline-flex; gap: var(--space-4); align-items: center; color: var(--ink); font-size: var(--type-label); }
 @media (max-width: 840px) { .import-grid { grid-template-columns: minmax(0,1fr); } }
+}

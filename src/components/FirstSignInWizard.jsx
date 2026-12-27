@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Building2, Check, ChevronRight, LoaderCircle, LogOut, UserRound } from 'lucide-react';
 import { supabase } from '../supabaseClient';
@@ -74,7 +75,7 @@ export default function FirstSignInWizard({ user, profile, companies, startPages
     <main className="first-setup">
       <header className="setup-top">
         <div className="setup-brand"><span><VeloraMark /></span><strong>Velora OS</strong></div>
-        <button type="button" onClick={onSignOut} disabled={busy}><LogOut size={16} /> Sign out</button>
+        <Button variant="secondary" loading={busy} type="button" onClick={onSignOut} disabled={busy}><LogOut size={16} /> Sign out</Button>
       </header>
       <div className="setup-layout">
         <aside aria-label="Setup progress">
@@ -88,7 +89,7 @@ export default function FirstSignInWizard({ user, profile, companies, startPages
           <h1 id="setup-heading" ref={heading} tabIndex={-1}>{headings[stage]}</h1>
           {!workspaceReady ? <div className="setup-retry">
             <p role="alert">Velora couldn’t verify your company access. Retry before continuing.</p>
-            <button type="button" onClick={onRetry}>Retry</button>
+            <Button variant="secondary" type="button" onClick={onRetry}>Retry</Button>
           </div> : <form onSubmit={next} className="setup-form">
             {stage === 'Profile' && <>
               <label>Full name<input required minLength={2} maxLength={80} autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} /></label>
@@ -135,11 +136,11 @@ export default function FirstSignInWizard({ user, profile, companies, startPages
             </dl>}
             {error && <p className="setup-error" role="alert">{error}</p>}
             <footer>
-              {step > 0 && <button disabled={busy} type="button" onClick={() => { setError(''); setStep(step - 1); }}><ArrowLeft size={16} /> Back</button>}
-              <button className="setup-primary" disabled={busy} type="submit">
+              {step > 0 && <Button variant="secondary" loading={busy} disabled={busy} type="button" onClick={() => { setError(''); setStep(step - 1); }}><ArrowLeft size={16} /> Back</Button>}
+              <Button variant="primary" loading={busy} className="setup-primary" disabled={busy} type="submit">
                 {busy ? 'Saving setup...' : stage === 'Review' ? 'Open workspace' : 'Continue'}
                 {busy ? <LoaderCircle size={16} className="setup-spin" /> : stage === 'Review' ? <ArrowRight size={16} /> : <ChevronRight size={16} />}
-              </button>
+              </Button>
             </footer>
           </form>}
         </section>

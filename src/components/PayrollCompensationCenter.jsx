@@ -1,3 +1,5 @@
+import { MetricCard, StatusPill } from './WorkspacePrimitives';
+import Button from './Button';
 import React, { useMemo, useState } from 'react';
 import { usePdfExport } from './PdfExportContext';
 import {
@@ -113,25 +115,6 @@ function payslipPdfModel(payslip) {
 
 function Field({ label, children }) {
   return <label><span>{label}</span>{children}</label>;
-}
-
-function StatusPill({ value }) {
-  return <span className={`status-pill status-${String(value || 'default').toLowerCase().replace(/\s+/g, '-')}`}>{value}</span>;
-}
-
-function MetricCard({ icon: Icon, label, value, detail, tone = '' }) {
-  return (
-    <article className={`metric-card ${tone}`}>
-      <span><Icon size={19} /></span>
-      <div>
-        <p>{label}</p>
-        <div className="metric-card-value">
-          <strong>{value}</strong>
-          {detail && <small>{detail}</small>}
-        </div>
-      </div>
-    </article>
-  );
 }
 
 function BarList({ rows, valueKey, labelKey }) {
@@ -376,10 +359,10 @@ export default function PayrollCompensationCenter({
               <Field label="Run Status"><select value={cycleForm.runStatus} onChange={(event) => setCycleForm({ ...cycleForm, runStatus: event.target.value })}>{cycleStatuses.map((status) => <option key={status}>{status}</option>)}</select></Field>
               <Field label="Approval Status"><select value={cycleForm.approvalStatus} onChange={(event) => setCycleForm({ ...cycleForm, approvalStatus: event.target.value })}>{cycleStatuses.map((status) => <option key={status}>{status}</option>)}</select></Field>
               <Field label="Notes"><input value={cycleForm.notes} onChange={(event) => setCycleForm({ ...cycleForm, notes: event.target.value })} /></Field>
-              <div className="form-actions"><button type="submit">{editingCycleId ? 'Update cycle' : 'Create cycle'}</button></div>
+              <div className="form-actions"><Button variant="primary" type="submit">{editingCycleId ? 'Update cycle' : 'Create cycle'}</Button></div>
             </form>
           )}
-          <div className="table-card"><table><thead><tr><th>Cycle</th><th>Period</th><th>Run</th><th>Approval</th><th>Actions</th></tr></thead><tbody>{payrollCycles.map((cycle) => <tr key={cycle.id}><td><strong>{cycle.cycleName}</strong><br /><small>{cycle.notes}</small></td><td>{cycle.periodStart} - {cycle.periodEnd}</td><td><StatusPill value={cycle.runStatus} /></td><td><StatusPill value={cycle.approvalStatus} /></td><td className="row-actions">{canEdit && cycle.runStatus !== 'Locked' && <button className="mini" onClick={() => { setCycleForm(cycle); setEditingCycleId(cycle.id); }}>Edit</button>}{canApprove && cycle.runStatus === 'Pending Approval' && <button className="mini" onClick={() => updatePayrollCycleStatus(cycle.id, 'Approved')}>Approve</button>}{canApprove && cycle.runStatus === 'Approved' && <button className="mini" onClick={() => updatePayrollCycleStatus(cycle.id, 'Paid')}>Mark paid</button>}{canApprove && cycle.runStatus === 'Paid' && <button className="mini" onClick={() => updatePayrollCycleStatus(cycle.id, 'Locked')}><Lock size={14} />Lock</button>}</td></tr>)}</tbody></table></div>
+          <div className="table-card"><table><thead><tr><th>Cycle</th><th>Period</th><th>Run</th><th>Approval</th><th>Actions</th></tr></thead><tbody>{payrollCycles.map((cycle) => <tr key={cycle.id}><td><strong>{cycle.cycleName}</strong><br /><small>{cycle.notes}</small></td><td>{cycle.periodStart} - {cycle.periodEnd}</td><td><StatusPill value={cycle.runStatus} /></td><td><StatusPill value={cycle.approvalStatus} /></td><td className="row-actions">{canEdit && cycle.runStatus !== 'Locked' && <Button variant="secondary" size="sm" className="mini" onClick={() => { setCycleForm(cycle); setEditingCycleId(cycle.id); }}>Edit</Button>}{canApprove && cycle.runStatus === 'Pending Approval' && <Button variant="secondary" size="sm" className="mini" onClick={() => updatePayrollCycleStatus(cycle.id, 'Approved')}>Approve</Button>}{canApprove && cycle.runStatus === 'Approved' && <Button variant="secondary" size="sm" className="mini" onClick={() => updatePayrollCycleStatus(cycle.id, 'Paid')}>Mark paid</Button>}{canApprove && cycle.runStatus === 'Paid' && <Button variant="secondary" size="sm" className="mini" onClick={() => updatePayrollCycleStatus(cycle.id, 'Locked')}><Lock size={14} />Lock</Button>}</td></tr>)}</tbody></table></div>
         </>
       )}
 
@@ -394,10 +377,10 @@ export default function PayrollCompensationCenter({
               <Field label="Reason"><input value={salaryForm.reason} onChange={(event) => setSalaryForm({ ...salaryForm, reason: event.target.value })} /></Field>
               <Field label="Approved By"><input value={salaryForm.approvedBy} onChange={(event) => setSalaryForm({ ...salaryForm, approvedBy: event.target.value })} /></Field>
               <Field label="Notes"><input value={salaryForm.notes} onChange={(event) => setSalaryForm({ ...salaryForm, notes: event.target.value })} /></Field>
-              <div className="form-actions"><button type="submit">Add salary change</button></div>
+              <div className="form-actions"><Button variant="primary" type="submit">Add salary change</Button></div>
             </form>
           )}
-          <div className="table-card"><table><thead><tr><th>Employee</th><th>Previous</th><th>New</th><th>Effective</th><th>Reason</th><th>Approved By</th></tr></thead><tbody>{salaryHistory.map((row) => <tr key={row.id}><td>{employeeName(employees, row.employeeId)}</td><td>{money(row.previousSalary)}</td><td>{money(row.newSalary)}</td><td>{row.effectiveDate}</td><td>{row.reason}</td><td>{row.approvedBy}</td></tr>)}</tbody></table></div>
+          <div className="table-card"><table><thead><tr><th>Employee</th><th className="numeric">Previous</th><th className="numeric">New</th><th>Effective</th><th>Reason</th><th>Approved By</th></tr></thead><tbody>{salaryHistory.map((row) => <tr key={row.id}><td>{employeeName(employees, row.employeeId)}</td><td className="numeric">{money(row.previousSalary)}</td><td className="numeric">{money(row.newSalary)}</td><td>{row.effectiveDate}</td><td>{row.reason}</td><td>{row.approvedBy}</td></tr>)}</tbody></table></div>
         </>
       )}
 
@@ -413,10 +396,10 @@ export default function PayrollCompensationCenter({
               <Field label="Amount"><input value={bonusForm.amount} onChange={(event) => setBonusForm({ ...bonusForm, amount: event.target.value })} /></Field>
               <Field label="Payment Date"><input type="date" value={bonusForm.paymentDate} onChange={(event) => setBonusForm({ ...bonusForm, paymentDate: event.target.value })} /></Field>
               <Field label="Notes"><input value={bonusForm.notes} onChange={(event) => setBonusForm({ ...bonusForm, notes: event.target.value })} /></Field>
-              <div className="form-actions"><button type="submit">Add bonus</button></div>
+              <div className="form-actions"><Button variant="primary" type="submit">Add bonus</Button></div>
             </form>
           )}
-          <div className="table-card"><table><thead><tr><th>Employee</th><th>Type</th><th>Amount</th><th>Date</th><th>Status</th><th>Notes</th></tr></thead><tbody>{bonuses.map((bonus) => <tr key={bonus.id}><td>{employeeName(employees, bonus.employeeId)}</td><td>{bonus.bonusType}</td><td>{money(bonus.amount)}</td><td>{bonus.paymentDate}</td><td><StatusPill value={bonus.status} /></td><td>{bonus.notes}</td></tr>)}</tbody></table></div>
+          <div className="table-card"><table><thead><tr><th>Employee</th><th>Type</th><th className="numeric">Amount</th><th>Date</th><th>Status</th><th>Notes</th></tr></thead><tbody>{bonuses.map((bonus) => <tr key={bonus.id}><td>{employeeName(employees, bonus.employeeId)}</td><td>{bonus.bonusType}</td><td className="numeric">{money(bonus.amount)}</td><td>{bonus.paymentDate}</td><td><StatusPill value={bonus.status} /></td><td>{bonus.notes}</td></tr>)}</tbody></table></div>
         </>
       )}
 
@@ -431,10 +414,10 @@ export default function PayrollCompensationCenter({
               <Field label="Amount"><input value={deductionForm.amount} onChange={(event) => setDeductionForm({ ...deductionForm, amount: event.target.value })} /></Field>
               <Field label="Deduction Date"><input type="date" value={deductionForm.deductionDate} onChange={(event) => setDeductionForm({ ...deductionForm, deductionDate: event.target.value })} /></Field>
               <Field label="Notes"><input value={deductionForm.notes} onChange={(event) => setDeductionForm({ ...deductionForm, notes: event.target.value })} /></Field>
-              <div className="form-actions"><button type="submit">Add deduction</button></div>
+              <div className="form-actions"><Button variant="primary" type="submit">Add deduction</Button></div>
             </form>
           )}
-          <div className="table-card"><table><thead><tr><th>Employee</th><th>Type</th><th>Amount</th><th>Date</th><th>Status</th><th>Notes</th></tr></thead><tbody>{deductions.map((deduction) => <tr key={deduction.id}><td>{employeeName(employees, deduction.employeeId)}</td><td>{deduction.deductionType}</td><td>{money(deduction.amount)}</td><td>{deduction.deductionDate}</td><td><StatusPill value={deduction.status} /></td><td>{deduction.notes}</td></tr>)}</tbody></table></div>
+          <div className="table-card"><table><thead><tr><th>Employee</th><th>Type</th><th className="numeric">Amount</th><th>Date</th><th>Status</th><th>Notes</th></tr></thead><tbody>{deductions.map((deduction) => <tr key={deduction.id}><td>{employeeName(employees, deduction.employeeId)}</td><td>{deduction.deductionType}</td><td className="numeric">{money(deduction.amount)}</td><td>{deduction.deductionDate}</td><td><StatusPill value={deduction.status} /></td><td>{deduction.notes}</td></tr>)}</tbody></table></div>
         </>
       )}
 
@@ -451,7 +434,7 @@ export default function PayrollCompensationCenter({
                 <span><small>Net salary</small><strong>{money(payslip.netSalary)}</strong></span>
                 <span><small>Status</small><strong>{payslip.paymentStatus}</strong></span>
               </div>
-              <div className="report-actions"><button onClick={() => openPdf(payslipPdfModel(payslip))}><FileText size={16} />Export PDF</button></div>
+              <div className="report-actions"><Button variant="secondary" onClick={() => openPdf(payslipPdfModel(payslip))}><FileText size={16} />Export PDF</Button></div>
             </article>
           ) : (
             <article className="report-card"><h2>No payslip selected</h2><p>Select an employee with payroll data to preview a payslip.</p></article>
@@ -464,7 +447,7 @@ export default function PayrollCompensationCenter({
           {reports.map((report) => (
             <article className="report-card" key={report.slug}>
               <div><p className="eyebrow">Payroll reports</p><h2>{report.title}</h2><p>{report.rows.length} records ready for export.</p></div>
-              <div className="report-actions"><button onClick={() => exportCsv(`velora-${report.slug}.csv`, report.columns, report.rows)}><Download size={16} />CSV</button><button disabled><FileText size={16} />PDF ready</button></div>
+              <div className="report-actions"><Button variant="secondary" onClick={() => exportCsv(`velora-${report.slug}.csv`, report.columns, report.rows)}><Download size={16} />CSV</Button><Button variant="secondary" disabled><FileText size={16} />PDF ready</Button></div>
             </article>
           ))}
         </div>

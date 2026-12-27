@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useState } from 'react';
 import { ArrowUpRight, FileText, FolderLock, Plus, Save, Upload } from 'lucide-react';
 import { useHaloPreference } from './HaloWorkspace';
@@ -134,9 +135,9 @@ export default function VehicleImportDesk({ country, owner, shipments = [], docu
   return <section className="tax-workbench vehicle-import">
     <header className="tax-header"><div><p className="eyebrow">Customs / Vehicle operations</p><h2>Vehicle Import Desk</h2></div>
       <div className="tax-actions">
-        <button type="button" onClick={() => { setDraft({ ...newVehicleCase(defaultMarket), importDate: todayCustoms(), duty: blankDuty }); setAttachment(null); setTab(tabs[0]); setMessage(''); }}><Plus size={16} /> New case</button>
-        <button type="button" onClick={saveCase}><Save size={16} /> Save case</button>
-        <button type="button" onClick={exportCase} disabled={!validVin}><FileText size={16} /> PDF brief</button>
+        <Button variant="secondary" type="button" onClick={() => { setDraft({ ...newVehicleCase(defaultMarket), importDate: todayCustoms(), duty: blankDuty }); setAttachment(null); setTab(tabs[0]); setMessage(''); }}><Plus size={16} /> New case</Button>
+        <Button variant="primary" type="button" onClick={saveCase}><Save size={16} /> Save case</Button>
+        <Button variant="secondary" type="button" onClick={exportCase} disabled={!validVin}><FileText size={16} /> PDF brief</Button>
       </div></header>
     <nav className="tax-actions import-tabs" aria-label="Vehicle import sections">{tabs.map((name) => <button type="button" key={name} aria-pressed={tab === name} onClick={() => { setTab(name); setMessage(''); }}>{name}</button>)}</nav>
     {message && <p className="app-message" role="status">{message}</p>}
@@ -174,7 +175,7 @@ export default function VehicleImportDesk({ country, owner, shipments = [], docu
             <p className="tax-reference">{age === null ? 'Age not available.' : 'Age at import: ' + age + ' completed year(s).'} Suggestions are for complete passenger vehicles only and are not verified tariff codes.</p>
           </div>
           <div className="tax-fields">{field('Confirmed national tariff code', 'code', { maxLength: 16 })}{field('Tariff or broker evidence', 'reference', { maxLength: 160 })}</div>
-          <div className="tax-actions"><button type="button" onClick={saveCode}><Save size={16} /> Save tariff mapping</button>
+          <div className="tax-actions"><Button variant="primary" type="button" onClick={saveCode}><Save size={16} /> Save tariff mapping</Button>
             <a href={market.url} target="_blank" rel="noreferrer">{market.authority} <ArrowUpRight size={14} /></a></div>
         </>}
         {tab === 'Landed cost' && <>
@@ -230,7 +231,7 @@ export default function VehicleImportDesk({ country, owner, shipments = [], docu
                 <Input label="Document category" value={fileType} options={options(vehicleFiles)} change={setFileType} />
                 <label className="tax-field"><span>Vehicle document</span><input key={vin} type="file" accept=".pdf,.png,.jpg,.jpeg,.csv,.docx" disabled={!persisted || uploading}
                   onChange={(e) => setAttachment(e.target.files?.[0] ? { file: e.target.files[0], vin } : null)} /></label>
-                <button type="submit" disabled={attachment?.vin !== vin || !persisted || uploading}><Upload size={16} /> {uploading ? 'Attaching...' : 'Attach to VIN'}</button>
+                <Button variant="primary" type="submit" loading={uploading} disabled={attachment?.vin !== vin || !persisted || uploading}><Upload size={16} /> {uploading ? 'Attaching...' : 'Attach to VIN'}</Button>
               </form>}
               {!persisted && <p className="tax-reference">Save the case before attaching documents.</p>}</>}
         </>}

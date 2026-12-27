@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -365,8 +366,8 @@ function CommunicationCenter({
                     </footer>
                   </div>
                   <div className="comm-feed-actions">
-                    <button type="button" onClick={() => updateReceipt(item.id, { viewed: true })}>{receipt.viewed ? 'Viewed' : 'Mark read'}</button>
-                    <button type="button" onClick={() => updateReceipt(item.id, { viewed: true, acknowledged: true })}>{receipt.acknowledged ? 'Acknowledged' : 'Acknowledge'}</button>
+                    <Button variant="secondary" type="button" onClick={() => updateReceipt(item.id, { viewed: true })}>{receipt.viewed ? 'Viewed' : 'Mark read'}</Button>
+                    <Button variant="secondary" type="button" onClick={() => updateReceipt(item.id, { viewed: true, acknowledged: true })}>{receipt.acknowledged ? 'Acknowledged' : 'Acknowledge'}</Button>
                   </div>
                 </article>
               );
@@ -427,7 +428,7 @@ function CommunicationCenter({
             <label><span>Expiry date</span><input type="date" value={announcementForm.expiryDate} onChange={(event) => setAnnouncementForm((value) => ({ ...value, expiryDate: event.target.value }))} /></label>
           </div>
           <label><span>Linked document</span><select value={announcementForm.linkedDocumentId} onChange={(event) => setAnnouncementForm((value) => ({ ...value, linkedDocumentId: event.target.value }))}><option value="">No document</option>{documents.map((document) => <option key={document.id} value={document.id}>{document.fileName}</option>)}</select></label>
-          <button type="submit" disabled={!canManage}><Send size={17} />Publish announcement</button>
+          <Button variant="primary" type="submit" disabled={!canManage}><Send size={17} />Publish announcement</Button>
         </form>
 
         <form className="comm-panel comm-form" onSubmit={saveMessage}>
@@ -443,7 +444,7 @@ function CommunicationCenter({
           <datalist id="employee-message-recipients">
             {employees.map((employee) => <option key={employee.id} value={employee.fullName || employee.email} />)}
           </datalist>
-          <button type="submit"><MessageSquare size={17} />Record message</button>
+          <Button variant="primary" type="submit"><MessageSquare size={17} />Record message</Button>
         </form>
 
         <form className="comm-panel comm-form" onSubmit={saveEvent}>
@@ -459,7 +460,7 @@ function CommunicationCenter({
             <label><span>Time</span><input type="time" value={eventForm.eventTime} onChange={(event) => setEventForm((value) => ({ ...value, eventTime: event.target.value }))} /></label>
           </div>
           <label><span>Notes</span><textarea value={eventForm.notes} onChange={(event) => setEventForm((value) => ({ ...value, notes: event.target.value }))} /></label>
-          <button type="submit" disabled={!canManage}><CalendarDays size={17} />Add event</button>
+          <Button variant="primary" type="submit" disabled={!canManage}><CalendarDays size={17} />Add event</Button>
         </form>
       </section>
 

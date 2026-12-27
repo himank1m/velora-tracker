@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -176,7 +177,7 @@ function ScenarioChart({ projections }) {
               contentStyle={{
                 background: 'var(--panel-solid)',
                 border: '1px solid var(--line)',
-                borderRadius: 10,
+                borderRadius: 'var(--radius-card)',
               }}
             />
             <Legend />
@@ -221,7 +222,7 @@ function OperationsChart({ projections }) {
               contentStyle={{
                 background: 'var(--panel-solid)',
                 border: '1px solid var(--line)',
-                borderRadius: 10,
+                borderRadius: 'var(--radius-card)',
               }}
             />
             <Legend />
@@ -518,9 +519,9 @@ export default function StrategicWarRoom({
               <p className="eyebrow">Scenario controls</p>
               <h2>Build a strategy</h2>
             </div>
-            <button className="war-new-button" onClick={() => setDraft(blankScenario())} title="New scenario">
+            <Button variant="icon" className="war-new-button" onClick={() => setDraft(blankScenario())} title="New scenario">
               <Plus size={17} />
-            </button>
+            </Button>
           </div>
           <label className="war-field">
             <span>Scenario name</span>
@@ -534,24 +535,24 @@ export default function StrategicWarRoom({
             <span>Projection horizon</span>
             <div>
               {Object.keys(SIMULATION_HORIZONS).map((horizon) => (
-                <button
+                <Button variant="secondary"
                   key={horizon}
                   className={draft.horizon === horizon ? 'active' : ''}
                   onClick={() => setDraft((current) => ({ ...current, horizon }))}
                 >
                   {horizon}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
           <div className="war-presets">
             <span>Stress-test presets</span>
             <div>
-              <button onClick={() => usePreset('growth')}><Rocket size={14} /> Growth</button>
-              <button onClick={() => usePreset('market')}><Globe2 size={14} /> New market</button>
-              <button onClick={() => usePreset('freight')}><Truck size={14} /> Freight shock</button>
-              <button onClick={() => usePreset('supplier')}><ShieldAlert size={14} /> Supplier failure</button>
-              <button onClick={() => usePreset('payment')}><CircleDollarSign size={14} /> Payment stress</button>
+              <Button variant="secondary" onClick={() => usePreset('growth')}><Rocket size={14} /> Growth</Button>
+              <Button variant="secondary" onClick={() => usePreset('market')}><Globe2 size={14} /> New market</Button>
+              <Button variant="secondary" onClick={() => usePreset('freight')}><Truck size={14} /> Freight shock</Button>
+              <Button variant="secondary" onClick={() => usePreset('supplier')}><ShieldAlert size={14} /> Supplier failure</Button>
+              <Button variant="secondary" onClick={() => usePreset('payment')}><CircleDollarSign size={14} /> Payment stress</Button>
             </div>
           </div>
           {assumptionGroups.map((group) => {
@@ -574,10 +575,10 @@ export default function StrategicWarRoom({
               </div>
             );
           })}
-          <button className="war-save-button" onClick={saveScenario} disabled={saving || !draft.name.trim()}>
+          <Button variant="primary" loading={saving} className="war-save-button" onClick={saveScenario} disabled={saving || !draft.name.trim()}>
             {saving ? <RefreshCw className="spin" size={17} /> : <Save size={17} />}
             {draft.id ? 'Update scenario' : 'Save scenario'}
-          </button>
+          </Button>
         </aside>
 
         <div className="war-outcomes">
@@ -667,8 +668,8 @@ export default function StrategicWarRoom({
                 <div><dt>Risk</dt><dd>{scenario.summary.risk.score}/100</dd></div>
               </dl>
               <footer>
-                <button onClick={() => setDraft(savedScenarios.find((item) => item.id === scenario.id))}><RefreshCw size={15} /> Load</button>
-                <button onClick={() => archiveScenario(scenario)}><Archive size={15} /> Archive</button>
+                <Button variant="secondary" onClick={() => setDraft(savedScenarios.find((item) => item.id === scenario.id))}><RefreshCw size={15} /> Load</Button>
+                <Button variant="secondary" onClick={() => archiveScenario(scenario)}><Archive size={15} /> Archive</Button>
               </footer>
             </article>
           ))}

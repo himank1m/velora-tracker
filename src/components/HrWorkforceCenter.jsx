@@ -1,3 +1,5 @@
+import { MetricCard, StatusPill } from './WorkspacePrimitives';
+import Button from './Button';
 import React, { useMemo, useState } from 'react';
 import { usePdfExport } from './PdfExportContext';
 import { reportPdfModel } from '../services/pdfStudio.mjs';
@@ -122,25 +124,6 @@ function Field({ label, children }) {
       <span>{label}</span>
       {children}
     </label>
-  );
-}
-
-function StatusPill({ value }) {
-  return <span className={`status-pill status-${String(value || 'default').toLowerCase().replace(/\s+/g, '-')}`}>{value || 'Unknown'}</span>;
-}
-
-function MetricCard({ icon: Icon, label, value, detail, tone = '' }) {
-  return (
-    <article className={`metric-card ${tone}`}>
-      <span><Icon size={19} /></span>
-      <div>
-        <p>{label}</p>
-        <div className="metric-card-value">
-          <strong>{value}</strong>
-          {detail && <small>{detail}</small>}
-        </div>
-      </div>
-    </article>
   );
 }
 
@@ -398,7 +381,7 @@ export default function HrWorkforceCenter({
               <Field label="Employment Type"><select value={employeeForm.employmentType} onChange={(event) => setEmployeeForm({ ...employeeForm, employmentType: event.target.value })}>{employmentTypes.map((type) => <option key={type}>{type}</option>)}</select></Field>
               <Field label="Reporting Manager"><select value={employeeForm.reportingManagerId} onChange={(event) => setEmployeeForm({ ...employeeForm, reportingManagerId: event.target.value })}><option value="">None</option>{employeeOptions}</select></Field>
               <Field label="Status"><select value={employeeForm.status} onChange={(event) => setEmployeeForm({ ...employeeForm, status: event.target.value })}>{statusOptions.map((status) => <option key={status}>{status}</option>)}</select></Field>
-              <div className="form-actions"><button type="submit">{editingEmployeeId ? 'Update employee' : 'Add employee'}</button></div>
+              <div className="form-actions"><Button variant="primary" type="submit">{editingEmployeeId ? 'Update employee' : 'Add employee'}</Button></div>
             </form>
           )}
           <div className="table-card">
@@ -414,8 +397,8 @@ export default function HrWorkforceCenter({
                     <td><EmployeeName employees={employees} id={employee.reportingManagerId} /></td>
                     <td><StatusPill value={employee.status} /></td>
                     <td className="row-actions">
-                      {canEdit && <button className="mini" onClick={() => { setEmployeeForm(employee); setEditingEmployeeId(employee.id); }}>Edit</button>}
-                      {canDelete && <button className="mini danger" onClick={() => deleteEmployee(employee.id)}>Delete</button>}
+                      {canEdit && <Button variant="secondary" size="sm" className="mini" onClick={() => { setEmployeeForm(employee); setEditingEmployeeId(employee.id); }}>Edit</Button>}
+                      {canDelete && <Button variant="destructive" size="sm" className="mini danger" onClick={() => deleteEmployee(employee.id)}>Delete</Button>}
                     </td>
                   </tr>
                 ))}
@@ -434,7 +417,7 @@ export default function HrWorkforceCenter({
               <Field label="Description"><input value={departmentForm.description} onChange={(event) => setDepartmentForm({ ...departmentForm, description: event.target.value })} /></Field>
               <Field label="Manager"><select value={departmentForm.managerEmployeeId} onChange={(event) => setDepartmentForm({ ...departmentForm, managerEmployeeId: event.target.value })}><option value="">Unassigned</option>{employeeOptions}</select></Field>
               <Field label="Status"><select value={departmentForm.status} onChange={(event) => setDepartmentForm({ ...departmentForm, status: event.target.value })}><option>Active</option><option>Inactive</option></select></Field>
-              <div className="form-actions"><button type="submit">{editingDepartmentId ? 'Update department' : 'Create department'}</button></div>
+              <div className="form-actions"><Button variant="primary" type="submit">{editingDepartmentId ? 'Update department' : 'Create department'}</Button></div>
             </form>
           )}
           <div className="report-grid">
@@ -444,8 +427,8 @@ export default function HrWorkforceCenter({
                 <p>{employees.filter((employee) => employee.department === department.name).length} employees</p>
                 <small>Manager: <EmployeeName employees={employees} id={department.managerEmployeeId} /></small>
                 <div className="report-actions">
-                  {canEdit && <button onClick={() => { setDepartmentForm(department); setEditingDepartmentId(department.id); }}>Edit</button>}
-                  {canDelete && <button className="danger" onClick={() => deleteHrDepartment(department.id)}>Delete</button>}
+                  {canEdit && <Button variant="secondary" onClick={() => { setDepartmentForm(department); setEditingDepartmentId(department.id); }}>Edit</Button>}
+                  {canDelete && <Button variant="destructive" className="danger" onClick={() => deleteHrDepartment(department.id)}>Delete</Button>}
                 </div>
               </article>
             ))}
@@ -464,21 +447,21 @@ export default function HrWorkforceCenter({
               <Field label="Payment Date"><input type="date" value={payrollForm.paymentDate} onChange={(event) => setPayrollForm({ ...payrollForm, paymentDate: event.target.value })} /></Field>
               <Field label="Payment Status"><select value={payrollForm.paymentStatus} onChange={(event) => setPayrollForm({ ...payrollForm, paymentStatus: event.target.value })}>{payrollStatuses.map((status) => <option key={status}>{status}</option>)}</select></Field>
               <Field label="Notes"><input value={payrollForm.notes} onChange={(event) => setPayrollForm({ ...payrollForm, notes: event.target.value })} /></Field>
-              <div className="form-actions"><button type="submit">{editingPayrollId ? 'Update payroll' : 'Add payroll'}</button></div>
+              <div className="form-actions"><Button variant="primary" type="submit">{editingPayrollId ? 'Update payroll' : 'Add payroll'}</Button></div>
             </form>
           )}
           <div className="table-card">
             <table>
-              <thead><tr><th>Employee</th><th>Base</th><th>Bonus</th><th>Deductions</th><th>Net Salary</th><th>Payment</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Employee</th><th className="numeric">Base</th><th className="numeric">Bonus</th><th className="numeric">Deductions</th><th className="numeric">Net Salary</th><th>Payment</th><th>Actions</th></tr></thead>
               <tbody>{payrollRecords.map((record) => (
                 <tr key={record.id}>
                   <td><EmployeeName employees={employees} id={record.employeeId} /></td>
-                  <td>{canViewFinancials ? money(record.baseSalary) : 'Restricted'}</td>
-                  <td>{canViewFinancials ? money(record.bonus) : 'Restricted'}</td>
-                  <td>{canViewFinancials ? money(record.deductions) : 'Restricted'}</td>
-                  <td>{canViewFinancials ? money(record.netSalary) : 'Restricted'}</td>
+                  <td className="numeric">{canViewFinancials ? money(record.baseSalary) : 'Restricted'}</td>
+                  <td className="numeric">{canViewFinancials ? money(record.bonus) : 'Restricted'}</td>
+                  <td className="numeric">{canViewFinancials ? money(record.deductions) : 'Restricted'}</td>
+                  <td className="numeric">{canViewFinancials ? money(record.netSalary) : 'Restricted'}</td>
                   <td>{record.paymentDate}<br /><StatusPill value={record.paymentStatus} /></td>
-                  <td className="row-actions">{canEdit && canViewFinancials && <button className="mini" onClick={() => { setPayrollForm(record); setEditingPayrollId(record.id); }}>Edit</button>}{canDelete && <button className="mini danger" onClick={() => deletePayrollRecord(record.id)}>Delete</button>}</td>
+                  <td className="row-actions">{canEdit && canViewFinancials && <Button variant="secondary" size="sm" className="mini" onClick={() => { setPayrollForm(record); setEditingPayrollId(record.id); }}>Edit</Button>}{canDelete && <Button variant="destructive" size="sm" className="mini danger" onClick={() => deletePayrollRecord(record.id)}>Delete</Button>}</td>
                 </tr>
               ))}</tbody>
             </table>
@@ -494,10 +477,10 @@ export default function HrWorkforceCenter({
               <Field label="Date"><input type="date" value={attendanceForm.attendanceDate} onChange={(event) => setAttendanceForm({ ...attendanceForm, attendanceDate: event.target.value })} /></Field>
               <Field label="Status"><select value={attendanceForm.status} onChange={(event) => setAttendanceForm({ ...attendanceForm, status: event.target.value })}>{attendanceStatuses.map((status) => <option key={status}>{status}</option>)}</select></Field>
               <Field label="Notes"><input value={attendanceForm.notes} onChange={(event) => setAttendanceForm({ ...attendanceForm, notes: event.target.value })} /></Field>
-              <div className="form-actions"><button type="submit">{editingAttendanceId ? 'Update attendance' : 'Add attendance'}</button></div>
+              <div className="form-actions"><Button variant="primary" type="submit">{editingAttendanceId ? 'Update attendance' : 'Add attendance'}</Button></div>
             </form>
           )}
-          <div className="table-card"><table><thead><tr><th>Employee</th><th>Date</th><th>Status</th><th>Notes</th><th>Actions</th></tr></thead><tbody>{attendanceRecords.map((record) => <tr key={record.id}><td><EmployeeName employees={employees} id={record.employeeId} /></td><td>{record.attendanceDate}</td><td><StatusPill value={record.status} /></td><td>{record.notes}</td><td className="row-actions">{canEdit && <button className="mini" onClick={() => { setAttendanceForm(record); setEditingAttendanceId(record.id); }}>Edit</button>}{canDelete && <button className="mini danger" onClick={() => deleteAttendanceRecord(record.id)}>Delete</button>}</td></tr>)}</tbody></table></div>
+          <div className="table-card"><table><thead><tr><th>Employee</th><th>Date</th><th>Status</th><th>Notes</th><th>Actions</th></tr></thead><tbody>{attendanceRecords.map((record) => <tr key={record.id}><td><EmployeeName employees={employees} id={record.employeeId} /></td><td>{record.attendanceDate}</td><td><StatusPill value={record.status} /></td><td>{record.notes}</td><td className="row-actions">{canEdit && <Button variant="secondary" size="sm" className="mini" onClick={() => { setAttendanceForm(record); setEditingAttendanceId(record.id); }}>Edit</Button>}{canDelete && <Button variant="destructive" size="sm" className="mini danger" onClick={() => deleteAttendanceRecord(record.id)}>Delete</Button>}</td></tr>)}</tbody></table></div>
         </>
       )}
 
@@ -511,10 +494,10 @@ export default function HrWorkforceCenter({
               <Field label="End Date"><input type="date" value={leaveForm.endDate} onChange={(event) => setLeaveForm({ ...leaveForm, endDate: event.target.value })} /></Field>
               <Field label="Status"><select value={leaveForm.status} onChange={(event) => setLeaveForm({ ...leaveForm, status: event.target.value })}>{leaveStatuses.map((status) => <option key={status}>{status}</option>)}</select></Field>
               <Field label="Reason"><input value={leaveForm.reason} onChange={(event) => setLeaveForm({ ...leaveForm, reason: event.target.value })} /></Field>
-              <div className="form-actions"><button type="submit">{editingLeaveId ? 'Update leave' : 'Request leave'}</button></div>
+              <div className="form-actions"><Button variant="primary" type="submit">{editingLeaveId ? 'Update leave' : 'Request leave'}</Button></div>
             </form>
           )}
-          <div className="table-card"><table><thead><tr><th>Employee</th><th>Leave</th><th>Dates</th><th>Days</th><th>Status</th><th>Actions</th></tr></thead><tbody>{leaveRequests.map((request) => <tr key={request.id}><td><EmployeeName employees={employees} id={request.employeeId} /></td><td>{request.leaveType}<br /><small>{request.reason}</small></td><td>{request.startDate} - {request.endDate}</td><td>{request.days}</td><td><StatusPill value={request.status} /></td><td className="row-actions">{canEdit && <button className="mini" onClick={() => { setLeaveForm(request); setEditingLeaveId(request.id); }}>Edit</button>}{canEdit && request.status === 'Requested' && <button className="mini" onClick={() => updateLeaveStatus(request.id, 'Approved')}>Approve</button>}{canDelete && <button className="mini danger" onClick={() => deleteLeaveRequest(request.id)}>Delete</button>}</td></tr>)}</tbody></table></div>
+          <div className="table-card"><table><thead><tr><th>Employee</th><th>Leave</th><th>Dates</th><th>Days</th><th>Status</th><th>Actions</th></tr></thead><tbody>{leaveRequests.map((request) => <tr key={request.id}><td><EmployeeName employees={employees} id={request.employeeId} /></td><td>{request.leaveType}<br /><small>{request.reason}</small></td><td>{request.startDate} - {request.endDate}</td><td>{request.days}</td><td><StatusPill value={request.status} /></td><td className="row-actions">{canEdit && <Button variant="secondary" size="sm" className="mini" onClick={() => { setLeaveForm(request); setEditingLeaveId(request.id); }}>Edit</Button>}{canEdit && request.status === 'Requested' && <Button variant="secondary" size="sm" className="mini" onClick={() => updateLeaveStatus(request.id, 'Approved')}>Approve</Button>}{canDelete && <Button variant="destructive" size="sm" className="mini danger" onClick={() => deleteLeaveRequest(request.id)}>Delete</Button>}</td></tr>)}</tbody></table></div>
         </>
       )}
 
@@ -527,10 +510,10 @@ export default function HrWorkforceCenter({
               <Field label="Title"><input required value={performanceForm.title} onChange={(event) => setPerformanceForm({ ...performanceForm, title: event.target.value })} /></Field>
               <Field label="Rating"><input value={performanceForm.rating} onChange={(event) => setPerformanceForm({ ...performanceForm, rating: event.target.value })} /></Field>
               <Field label="Note"><textarea value={performanceForm.note} onChange={(event) => setPerformanceForm({ ...performanceForm, note: event.target.value })} /></Field>
-              <div className="form-actions"><button type="submit">{editingPerformanceId ? 'Update note' : 'Add note'}</button></div>
+              <div className="form-actions"><Button variant="primary" type="submit">{editingPerformanceId ? 'Update note' : 'Add note'}</Button></div>
             </form>
           )}
-          <div className="activity-list">{performanceNotes.map((note) => <article className="activity-item" key={note.id}><span><ClipboardList size={16} /></span><div><strong>{note.title}</strong><p>{note.note}</p><small><EmployeeName employees={employees} id={note.employeeId} /> - {note.noteType} {note.rating ? `/ ${note.rating}` : ''}</small></div><div className="row-actions">{canEdit && <button className="mini" onClick={() => { setPerformanceForm(note); setEditingPerformanceId(note.id); }}>Edit</button>}{canDelete && <button className="mini danger" onClick={() => deletePerformanceNote(note.id)}>Delete</button>}</div></article>)}</div>
+          <div className="activity-list">{performanceNotes.map((note) => <article className="activity-item" key={note.id}><span><ClipboardList size={16} /></span><div><strong>{note.title}</strong><p>{note.note}</p><small><EmployeeName employees={employees} id={note.employeeId} /> - {note.noteType} {note.rating ? `/ ${note.rating}` : ''}</small></div><div className="row-actions">{canEdit && <Button variant="secondary" size="sm" className="mini" onClick={() => { setPerformanceForm(note); setEditingPerformanceId(note.id); }}>Edit</Button>}{canDelete && <Button variant="destructive" size="sm" className="mini danger" onClick={() => deletePerformanceNote(note.id)}>Delete</Button>}</div></article>)}</div>
         </>
       )}
 
@@ -542,7 +525,7 @@ export default function HrWorkforceCenter({
               <Field label="Document Type"><select value={documentForm.documentType} onChange={(event) => setDocumentForm({ ...documentForm, documentType: event.target.value })}>{hrDocumentTypes.map((type) => <option key={type}>{type}</option>)}</select></Field>
               <Field label="File"><input type="file" accept=".pdf,.png,.jpg,.jpeg,.csv,.docx" onChange={(event) => setDocumentForm({ ...documentForm, file: event.target.files?.[0] || null })} /></Field>
               <Field label="Notes"><input value={documentForm.notes} onChange={(event) => setDocumentForm({ ...documentForm, notes: event.target.value })} /></Field>
-              <div className="form-actions"><button type="submit"><Upload size={16} /> Upload HR document</button></div>
+              <div className="form-actions"><Button variant="primary" type="submit"><Upload size={16} /> Upload HR document</Button></div>
             </form>
           )}
           <div className="document-grid">
@@ -567,8 +550,8 @@ export default function HrWorkforceCenter({
             <article className="report-card" key={slug}>
               <div><p className="eyebrow">HR reports</p><h2>{title}</h2><p>{reportRows[key].length} records ready for export.</p></div>
               <div className="report-actions">
-                <button onClick={() => exportCsv(`velora-${slug}.csv`, reportColumns[key], reportRows[key])}><Download size={16} />CSV</button>
-                <button onClick={() => openPdf(reportPdfModel(title, `velora-${slug}`, reportColumns[key], reportRows[key]))}><FileText size={16} />PDF</button>
+                <Button variant="secondary" onClick={() => exportCsv(`velora-${slug}.csv`, reportColumns[key], reportRows[key])}><Download size={16} />CSV</Button>
+                <Button variant="secondary" onClick={() => openPdf(reportPdfModel(title, `velora-${slug}`, reportColumns[key], reportRows[key]))}><FileText size={16} />PDF</Button>
               </div>
             </article>
           ))}

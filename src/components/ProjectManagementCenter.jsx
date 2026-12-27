@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -360,7 +361,7 @@ function ProjectManagementCenter({
                     <span>{project.department}</span>
                     <span>{project.status}</span>
                     <span>{project.dueDate || 'No deadline'}</span>
-                    <button type="button" onClick={() => editProject(project)}>Edit</button>
+                    <Button variant="secondary" type="button" onClick={() => editProject(project)}>Edit</Button>
                   </footer>
                   <meter min="0" max="100" value={progress}>{progress}%</meter>
                 </article>
@@ -413,7 +414,7 @@ function ProjectManagementCenter({
                   <meter min="0" max="100" value={task.progress}>{task.progress}%</meter>
                   <div className="kanban-actions">
                     {kanbanStatuses.filter((nextStatus) => nextStatus !== status).slice(0, 3).map((nextStatus) => (
-                      <button type="button" key={nextStatus} onClick={(event) => { event.stopPropagation(); updateTaskStatus(task, nextStatus); }}>{nextStatus}</button>
+                      <Button variant="secondary" type="button" key={nextStatus} onClick={(event) => { event.stopPropagation(); updateTaskStatus(task, nextStatus); }}>{nextStatus}</Button>
                     ))}
                   </div>
                 </article>
@@ -449,8 +450,8 @@ function ProjectManagementCenter({
             <div>{employeeOptions.map((employee) => <button type="button" className={(projectForm.teamMembers || []).includes(employee) ? 'active' : ''} key={employee} onClick={() => toggleTeamMember(employee)}>{employee}</button>)}</div>
           </div>
           <label><span>Linked document</span><select value={projectForm.linkedDocumentId} onChange={(event) => setProjectForm((value) => ({ ...value, linkedDocumentId: event.target.value }))}><option value="">No document</option>{documents.map((document) => <option key={document.id} value={document.id}>{document.fileName}</option>)}</select></label>
-          <button type="submit" disabled={!canEdit}>{editingProjectId ? 'Save project' : 'Create project'}</button>
-          {editingProjectId && <button type="button" className="secondary-action" onClick={() => { setEditingProjectId(''); setProjectForm({ ...blankProject, projectId: formatProjectId(projects.length) }); }}>Cancel edit</button>}
+          <Button variant="primary" type="submit" disabled={!canEdit}>{editingProjectId ? 'Save project' : 'Create project'}</Button>
+          {editingProjectId && <Button variant="secondary" type="button" className="secondary-action" onClick={() => { setEditingProjectId(''); setProjectForm({ ...blankProject, projectId: formatProjectId(projects.length) }); }}>Cancel edit</Button>}
         </form>
 
         <form className="project-panel project-form" onSubmit={saveTask}>
@@ -473,8 +474,8 @@ function ProjectManagementCenter({
             <label><span>Progress %</span><input type="number" min="0" max="100" value={taskForm.progress} onChange={(event) => setTaskForm((value) => ({ ...value, progress: event.target.value }))} /></label>
           </div>
           <label><span>Linked document</span><select value={taskForm.linkedDocumentId} onChange={(event) => setTaskForm((value) => ({ ...value, linkedDocumentId: event.target.value }))}><option value="">No document</option>{documents.map((document) => <option key={document.id} value={document.id}>{document.fileName}</option>)}</select></label>
-          <button type="submit" disabled={!canEdit}>{editingTaskId ? 'Save task' : 'Create task'}</button>
-          {editingTaskId && <button type="button" className="secondary-action" onClick={() => { setEditingTaskId(''); setTaskForm({ ...blankTask, taskId: formatTaskId(tasks.length) }); }}>Cancel edit</button>}
+          <Button variant="primary" type="submit" disabled={!canEdit}>{editingTaskId ? 'Save task' : 'Create task'}</Button>
+          {editingTaskId && <Button variant="secondary" type="button" className="secondary-action" onClick={() => { setEditingTaskId(''); setTaskForm({ ...blankTask, taskId: formatTaskId(tasks.length) }); }}>Cancel edit</Button>}
         </form>
 
         <div className="project-panel">
@@ -489,7 +490,7 @@ function ProjectManagementCenter({
               </div>
               <form className="project-form compact" onSubmit={saveComment}>
                 <label><span>Progress update or manager comment</span><textarea value={commentForm.note} onChange={(event) => setCommentForm((value) => ({ ...value, note: event.target.value }))} /></label>
-                <button type="submit"><MessageSquare size={16} />Add note</button>
+                <Button variant="primary" type="submit"><MessageSquare size={16} />Add note</Button>
               </form>
             </>
           )}

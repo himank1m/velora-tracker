@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bell,
@@ -354,7 +355,7 @@ function MarketplaceCenter({
           </div>
           <label><span>Services</span><input value={companyForm.services} onChange={(event) => setCompanyForm((value) => ({ ...value, services: event.target.value }))} /></label>
           <label><span>Contact email</span><input type="email" value={companyForm.contactEmail} onChange={(event) => setCompanyForm((value) => ({ ...value, contactEmail: event.target.value }))} /></label>
-          <button type="submit" disabled={!canManage}><Send size={16} />Save company</button>
+          <Button variant="primary" type="submit" disabled={!canManage}><Send size={16} />Save company</Button>
         </form>
 
         <form className="market-panel market-form" onSubmit={saveOpportunity}>
@@ -371,7 +372,7 @@ function MarketplaceCenter({
             <label><span>Service type</span><input value={opportunityForm.serviceType} onChange={(event) => setOpportunityForm((value) => ({ ...value, serviceType: event.target.value }))} /></label>
           </div>
           <label><span>Budget range</span><input value={opportunityForm.budgetRange} onChange={(event) => setOpportunityForm((value) => ({ ...value, budgetRange: event.target.value }))} /></label>
-          <button type="submit" disabled={!canManage}><BriefcaseBusiness size={16} />Publish opportunity</button>
+          <Button variant="primary" type="submit" disabled={!canManage}><BriefcaseBusiness size={16} />Publish opportunity</Button>
         </form>
 
         <form className="market-panel market-form" onSubmit={saveRelationship}>
@@ -382,7 +383,7 @@ function MarketplaceCenter({
           <label><span>Relationship type</span><select value={relationshipForm.relationshipType} onChange={(event) => setRelationshipForm((value) => ({ ...value, relationshipType: event.target.value }))}>{relationshipTypes.map((type) => <option key={type}>{type}</option>)}</select></label>
           <label><span>Status</span><select value={relationshipForm.status} onChange={(event) => setRelationshipForm((value) => ({ ...value, status: event.target.value }))}>{marketplaceStatuses.map((status) => <option key={status}>{status}</option>)}</select></label>
           <label><span>Notes</span><textarea value={relationshipForm.notes} onChange={(event) => setRelationshipForm((value) => ({ ...value, notes: event.target.value }))} /></label>
-          <button type="submit" disabled={!canManage}><Handshake size={16} />Create relationship</button>
+          <Button variant="primary" type="submit" disabled={!canManage}><Handshake size={16} />Create relationship</Button>
         </form>
       </section>
 

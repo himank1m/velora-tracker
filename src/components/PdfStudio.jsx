@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, Eye, FileText, RotateCcw, X } from 'lucide-react';
 import { useHaloPreference } from './HaloWorkspace';
@@ -66,7 +67,7 @@ export default function PdfStudio({ model, brand, owner, onClose }) {
 
   return <dialog className="pdf-studio" ref={dialogRef} aria-labelledby="pdf-studio-title" onCancel={(e) => { e.preventDefault(); onClose(); }}>
     <header><div><p className="eyebrow">Document export</p><h2 id="pdf-studio-title">PDF Studio</h2><p>{model.title} / {brand.name}</p></div>
-      <button type="button" autoFocus aria-label="Close PDF Studio" title="Close PDF Studio" onClick={onClose}><X size={19} /></button></header>
+      <Button variant="icon" type="button" autoFocus aria-label="Close PDF Studio" title="Close PDF Studio" onClick={onClose}><X size={19} /></Button></header>
     <div className="pdf-studio-body">
       <fieldset disabled={isBusy}>
         <legend>Document format</legend>
@@ -80,7 +81,7 @@ export default function PdfStudio({ model, brand, owner, onClose }) {
         </div>
         <label className="pdf-studio-check"><input type="checkbox" checked={options.showLogo} onChange={(e) => patch('showLogo', e.target.checked)} /> Company mark</label>
         <label className="pdf-studio-check"><input type="checkbox" checked={options.showFooter} onChange={(e) => patch('showFooter', e.target.checked)} /> Footer and page numbers</label>
-        <button type="button" onClick={() => { save({}); setError(''); }}><RotateCcw size={15} /> Reset format</button>
+        <Button variant="secondary" type="button" onClick={() => { save({}); setError(''); }}><RotateCcw size={15} /> Reset format</Button>
       </fieldset>
       <section className="pdf-preview" aria-label="PDF preview" aria-busy={isBusy}>
         {previewReady ? <iframe src={preview.url} title="Generated PDF preview" /> :
@@ -90,8 +91,8 @@ export default function PdfStudio({ model, brand, owner, onClose }) {
     {error && <p className="pdf-error" role="alert">{error}</p>}
     <footer><span role="status">{previewReady ? preview.pages + (preview.pages === 1 ? ' page ready' : ' pages ready') : ''}</span>
       {previewReady && <a href={preview.url} target="_blank" rel="noreferrer">Open preview in new tab</a>}
-      <button type="button" disabled={isBusy} onClick={() => prepare(false)}><Eye size={16} /> Preview PDF</button>
-      <button type="button" className="pdf-primary" disabled={isBusy} onClick={() => prepare(true)}><Download size={16} /> Download PDF</button>
+      <Button variant="secondary" type="button" disabled={isBusy} onClick={() => prepare(false)}><Eye size={16} /> Preview PDF</Button>
+      <Button variant="primary" type="button" className="pdf-primary" disabled={isBusy} onClick={() => prepare(true)}><Download size={16} /> Download PDF</Button>
     </footer>
   </dialog>;
 }

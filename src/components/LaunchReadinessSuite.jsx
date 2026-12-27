@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -416,14 +417,14 @@ export function BackupRecoveryCenter({
         description="Use JSON for complete structured backup and CSV for spreadsheet review."
       >
         <div className="launch-actions">
-          <button onClick={() => downloadJson(`velora-backup-${stamp}.json`, payload)}>
+          <Button variant="secondary" onClick={() => downloadJson(`velora-backup-${stamp}.json`, payload)}>
             <Download size={17} />
             Export JSON backup
-          </button>
-          <button onClick={() => downloadCsv(`velora-backup-${stamp}.csv`, exportRows)}>
+          </Button>
+          <Button variant="secondary" onClick={() => downloadCsv(`velora-backup-${stamp}.csv`, exportRows)}>
             <FileArchive size={17} />
             Export CSV backup
-          </button>
+          </Button>
         </div>
         <div className="safety-list">
           <div><ShieldCheck size={18} /><span>Exports contain only data already loaded for this role.</span></div>
@@ -447,10 +448,10 @@ export function BackupRecoveryCenter({
             <small>Restore preview</small>
             <strong>{restorePreview ? restorePreview.fileName : 'No backup selected'}</strong>
             <span>{restorePreview ? `${restoreTotals.missing} missing of ${restoreTotals.total} imported record(s). ${restoreTotals.skipped} already exist.` : 'Upload a backup to see recoverable records.'}</span>
-            <button type="button" onClick={restoreMissingRecords} disabled={!restoreTotals.missing || restoreBusy}>
+            <Button variant="secondary" type="button" onClick={restoreMissingRecords} disabled={!restoreTotals.missing || restoreBusy}>
               <Save size={17} />
               {restoreBusy ? 'Restoring...' : 'Restore missing records'}
-            </button>
+            </Button>
           </div>
         </div>
         {restorePreview && (
@@ -938,7 +939,7 @@ export function SettingsCenter({
                 <input value={profile[field]} disabled={!canManageCompany} onChange={(event) => setProfile((current) => ({ ...current, [field]: event.target.value }))} />
               </label>
             ))}
-            <button disabled={!canManageCompany} type="submit"><Save size={17} />Save company profile</button>
+            <Button variant="primary" disabled={!canManageCompany} type="submit"><Save size={17} />Save company profile</Button>
           </form>
         </Panel>
         <Panel eyebrow="Personal" title="User preferences">
@@ -1039,7 +1040,7 @@ export function SettingsCenter({
                   placeholder="https://example.com/logo.png"
                 />
               </label>
-              <button type="button" className="secondary-action" onClick={clearLogo}>Remove logo</button>
+              <Button variant="secondary" type="button" className="secondary-action" onClick={clearLogo}>Remove logo</Button>
             </div>
           </div>
         </div>
@@ -1053,7 +1054,7 @@ export function SettingsCenter({
               <small>{activePreset.description}</small>
             </span>
           </div>
-          <button type="button" onClick={resetThemeStudio}><RefreshCw size={16} />Reset to default</button>
+          <Button variant="secondary" type="button" onClick={resetThemeStudio}><RefreshCw size={16} />Reset to default</Button>
         </div>
         <fieldset className="box-outline-settings">
           <legend>Box outlines</legend>
@@ -1095,7 +1096,7 @@ export function SettingsCenter({
                   <h3>{preset.name}</h3>
                   <p>{preset.description}</p>
                 </div>
-                <button type="button" onClick={() => applyPreset(preset.id)}>{preset.id === activePreset.id ? 'Applied' : 'Apply'}</button>
+                <Button variant="secondary" type="button" onClick={() => applyPreset(preset.id)}>{preset.id === activePreset.id ? 'Applied' : 'Apply'}</Button>
               </div>
             </article>
           ))}
@@ -1136,8 +1137,8 @@ export function SettingsCenter({
               </div>
             </div>
             <div className="server-form-actions server-form-wide">
-              <button type="submit" disabled={!canManageCompany}><Save size={17} />{editingServerId ? 'Update server' : 'Add server'}</button>
-              {editingServerId && <button type="button" className="secondary-action" onClick={() => { setServerForm(blankServerConfig); setEditingServerId(''); }}>Cancel edit</button>}
+              <Button variant="primary" type="submit" disabled={!canManageCompany}><Save size={17} />{editingServerId ? 'Update server' : 'Add server'}</Button>
+              {editingServerId && <Button variant="secondary" type="button" className="secondary-action" onClick={() => { setServerForm(blankServerConfig); setEditingServerId(''); }}>Cancel edit</Button>}
             </div>
           </form>
         </Panel>
@@ -1150,7 +1151,7 @@ export function SettingsCenter({
                   <strong>{selectedServer.status}</strong>
                   <small>{selectedServer.serverType} - {selectedServer.environment} - {selectedServer.region}</small>
                 </div>
-                <button type="button" className="secondary-action" onClick={() => simulateHealthCheck(selectedServer)}><RefreshCw size={16} />Check</button>
+                <Button variant="secondary" type="button" className="secondary-action" onClick={() => simulateHealthCheck(selectedServer)}><RefreshCw size={16} />Check</Button>
               </div>
               <div className="server-facts">
                 <span><small>API URL</small><strong>{maskSensitiveValue(selectedServer.apiUrl)}</strong></span>
@@ -1242,7 +1243,7 @@ export function SettingsCenter({
             <label><span>Latency ms</span><input type="number" value={linkForm.latencyMs} onChange={(event) => setLinkForm((value) => ({ ...value, latencyMs: event.target.value }))} /></label>
             <label><span>Notes</span><input value={linkForm.notes} onChange={(event) => setLinkForm((value) => ({ ...value, notes: event.target.value }))} placeholder="Failover, sync, monitoring, or routing note" /></label>
             <div className="server-form-actions server-form-wide">
-              <button type="submit" disabled={!canManageCompany || servers.length < 2}><Link2 size={17} />Link servers</button>
+              <Button variant="primary" type="submit" disabled={!canManageCompany || servers.length < 2}><Link2 size={17} />Link servers</Button>
             </div>
           </form>
           <div className="server-link-list">
@@ -1274,7 +1275,7 @@ export function SettingsCenter({
             </div>
             <label className="server-form-wide"><span>Notes</span><input value={groupForm.notes} onChange={(event) => setGroupForm((value) => ({ ...value, notes: event.target.value }))} placeholder="Ownership, region policy, disaster recovery note" /></label>
             <div className="server-form-actions server-form-wide">
-              <button type="submit" disabled={!canManageCompany}><Network size={17} />Create group</button>
+              <Button variant="primary" type="submit" disabled={!canManageCompany}><Network size={17} />Create group</Button>
             </div>
           </form>
           <div className="server-group-list">
@@ -1493,7 +1494,7 @@ export function UserRoleManagement({ currentUser, permissions }) {
       <Panel
         eyebrow="Profiles"
         title="Registered users"
-        action={<button className="secondary-action" onClick={loadProfiles}><RefreshCw size={16} />Refresh</button>}
+        action={<Button variant="secondary" className="secondary-action" onClick={loadProfiles}><RefreshCw size={16} />Refresh</Button>}
       >
         {loading ? <div className="launch-empty"><RefreshCw size={20} /><strong>Loading profiles...</strong></div> : (
           <div className="launch-table-wrap">
@@ -1540,7 +1541,7 @@ export function UserRoleManagement({ currentUser, permissions }) {
             <span>Note</span>
             <input value={invite.note} onChange={(event) => setInvite((current) => ({ ...current, note: event.target.value }))} />
           </label>
-          <button type="submit"><UserPlus size={17} />Save invite draft</button>
+          <Button variant="primary" type="submit"><UserPlus size={17} />Save invite draft</Button>
         </form>
         <div className="invite-drafts">
           {draftInvites.map((item) => (

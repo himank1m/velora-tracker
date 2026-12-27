@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
@@ -231,9 +232,9 @@ export function OnboardingCenter({ company, profile, hasData, onNavigate }) {
         ))}
       </div>
       <div className="onboarding-actions">
-        <button onClick={() => onNavigate('Settings')}><Building2 size={17} />Company setup</button>
-        <button onClick={() => onNavigate('User Management')}><Users size={17} />Team access</button>
-        <button onClick={() => onNavigate('Launch Readiness')}><ShieldCheck size={17} />Launch checklist</button>
+        <Button variant="secondary" onClick={() => onNavigate('Settings')}><Building2 size={17} />Company setup</Button>
+        <Button variant="secondary" onClick={() => onNavigate('User Management')}><Users size={17} />Team access</Button>
+        <Button variant="secondary" onClick={() => onNavigate('Launch Readiness')}><ShieldCheck size={17} />Launch checklist</Button>
         <a href="/demo" target="_blank" rel="noreferrer"><Eye size={17} />Open demo mode</a>
       </div>
     </div>
@@ -266,7 +267,7 @@ export function ProductTourCenter({ activePage, onNavigate }) {
               <p>{step}</p>
             </article>
           ))}
-          <button onClick={() => onNavigate(selected)}><ArrowRight size={17} />Open {selected}</button>
+          <Button variant="secondary" onClick={() => onNavigate(selected)}><ArrowRight size={17} />Open {selected}</Button>
         </section>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useState } from 'react';
 import { ArrowDownToLine, ArrowLeftRight, ArrowUpRight, FileText, Pin, RotateCcw, Save, Trash2, X } from 'lucide-react';
 import { brazilLines, calculateScenario, marketForCountry, markets, newScenario, standardRate, stressTest } from '../services/taxWorkbench.mjs';
@@ -118,9 +119,9 @@ export default function TaxWorkbench({ country, owner }) {
     <header className="tax-header">
       <div><p className="eyebrow">Finance / Transaction planning</p><h2>Tax Workbench</h2><p>Compare tax, pricing and margin before you quote.</p></div>
       <div className="tax-actions">
-        <button type="button" title="Reset draft" aria-label="Reset draft" onClick={() => { setScenario(newScenario(scenario.market)); setStatus('Draft reset'); }}><RotateCcw size={16} /></button>
-        <button type="button" disabled={!valid} onClick={exportEstimate}><ArrowDownToLine size={16} /> Export estimate</button>
-        <button type="button" disabled={!valid} onClick={exportBrief}><FileText size={16} /> PDF brief</button>
+        <Button variant="icon" type="button" title="Reset draft" aria-label="Reset draft" onClick={() => { setScenario(newScenario(scenario.market)); setStatus('Draft reset'); }}><RotateCcw size={16} /></Button>
+        <Button variant="secondary" type="button" disabled={!valid} onClick={exportEstimate}><ArrowDownToLine size={16} /> Export estimate</Button>
+        <Button variant="secondary" type="button" disabled={!valid} onClick={exportBrief}><FileText size={16} /> PDF brief</Button>
       </div>
     </header>
     <div className="tax-market-list" role="group" aria-label="Tax market">
@@ -160,7 +161,7 @@ export default function TaxWorkbench({ country, owner }) {
       </section>
       <section className="tax-results" aria-label="Estimated result">
         <div className="tax-heading"><div><p className="eyebrow">Scenario output</p><h3>Deal economics</h3></div>
-          <button type="button" disabled={!valid} onClick={() => { setBaseline(scenario); setStatus('Baseline pinned'); }}><Pin size={15} /> Pin baseline</button>
+          <Button variant="secondary" type="button" disabled={!valid} onClick={() => { setBaseline(scenario); setStatus('Baseline pinned'); }}><Pin size={15} /> Pin baseline</Button>
         </div>
         {!valid ? <p className="tax-empty">Enter a price, cost and verified tax assumptions to see the estimate.</p> : <>
           <dl className="tax-total"><dt>Customer pays</dt><dd>{amountLabel(result, 'customerTotal', scenario.market)}</dd></dl>
@@ -196,19 +197,19 @@ export default function TaxWorkbench({ country, owner }) {
               <tbody>{stress.map(({ shift, cases: row }) => <tr key={shift}>
                 <th scope="row">{signed(shift)}%</th>
                 {row.map(({ costShift, assumptions, result: point, meetsTarget }) => <td key={costShift}>
-                  {point.margin == null ? 'Not available' : <button type="button"
+                  {point.margin == null ? 'Not available' : <Button variant="secondary" size="sm" type="button"
                     aria-label={`Load price ${signed(shift)}%, cost ${signed(costShift)}%, margin ${point.margin.toFixed(1)}%`}
                     onClick={() => { setScenario(assumptions); setStatus('Stress case loaded into draft'); }}>
                     <span>{point.margin.toFixed(1)}% <small>{meetsTarget ? 'Meets target' : 'Below target'}</small></span>
-                  </button>}
+                  </Button>}
                 </td>)}
               </tr>)}</tbody></table></div>
         </>}
     </section>
     {baseline && <section className="tax-comparison" aria-label="Scenario comparison">
       <div className="tax-heading"><div><p className="eyebrow">What changed</p><h3>Baseline vs. draft</h3></div>
-        <div className="tax-actions"><button type="button" onClick={() => { setScenario(baseline); setStatus('Baseline copied to draft'); }}><ArrowLeftRight size={15} /> Load baseline</button>
-          <button type="button" aria-label="Remove baseline" title="Remove baseline" onClick={() => { setBaseline(null); setStatus('Baseline removed'); }}><X size={17} /></button></div>
+        <div className="tax-actions"><Button variant="secondary" type="button" onClick={() => { setScenario(baseline); setStatus('Baseline copied to draft'); }}><ArrowLeftRight size={15} /> Load baseline</Button>
+          <Button variant="icon" type="button" aria-label="Remove baseline" title="Remove baseline" onClick={() => { setBaseline(null); setStatus('Baseline removed'); }}><X size={17} /></Button></div>
       </div>
       {valid && market.currency !== markets[baseline.market].currency && <p className="tax-reference">Currencies differ. Amounts are shown side by side without FX conversion or cash differences.</p>}
       <div className="tax-compare-scroll" tabIndex={0} role="region" aria-label="Comparison table">
@@ -233,15 +234,15 @@ export default function TaxWorkbench({ country, owner }) {
       <div className="tax-heading"><div><p className="eyebrow">This browser only</p><h3>Scenario shelf</h3></div>
         <form className="tax-actions tax-shelf-form" onSubmit={(e) => { e.preventDefault(); saveCase(); }}>
           <label className="tax-field"><span>Scenario name</span><input value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} /></label>
-          <button type="submit" disabled={!valid || !label.trim() || cases.length >= 12}><Save size={16} /> Save scenario</button>
+          <Button variant="primary" type="submit" disabled={!valid || !label.trim() || cases.length >= 12}><Save size={16} /> Save scenario</Button>
         </form>
       </div>
       {!cases.length ? <p className="tax-empty">No saved scenarios.</p> : <ul className="tax-shelf">
         {cases.map((item) => <li key={item.id}><div><strong>{item.name}</strong><small>{markets[item.scenario.market].name} / {item.scenario.date}</small></div>
           <div className="tax-actions">
-            <button type="button" onClick={() => { setScenario(item.scenario); setStatus('Saved scenario loaded'); }}>Load</button>
-            <button type="button" title="Use as baseline" aria-label={'Pin ' + item.name + ' as baseline'} disabled={Object.keys(calculateScenario(item.scenario).errors).length > 0} onClick={() => { setBaseline(item.scenario); setStatus('Saved scenario pinned'); }}><Pin size={15} /></button>
-            <button type="button" title="Remove saved scenario" aria-label={'Remove ' + item.name} onClick={() => { saveCases(cases.filter((c) => c.id !== item.id)); setStatus('Saved scenario removed'); }}><Trash2 size={15} /></button>
+            <Button variant="secondary" type="button" onClick={() => { setScenario(item.scenario); setStatus('Saved scenario loaded'); }}>Load</Button>
+            <Button variant="icon" type="button" title="Use as baseline" aria-label={'Pin ' + item.name + ' as baseline'} disabled={Object.keys(calculateScenario(item.scenario).errors).length > 0} onClick={() => { setBaseline(item.scenario); setStatus('Saved scenario pinned'); }}><Pin size={15} /></Button>
+            <Button variant="icon" type="button" title="Remove saved scenario" aria-label={'Remove ' + item.name} onClick={() => { saveCases(cases.filter((c) => c.id !== item.id)); setStatus('Saved scenario removed'); }}><Trash2 size={15} /></Button>
           </div></li>)}
       </ul>}
       {cases.length >= 12 && <p className="tax-reference">Scenario shelf is full (12 saved).</p>}

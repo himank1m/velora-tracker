@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useState } from 'react';
 import { ArrowUpRight, FileText, Plus, Ruler, Trash2 } from 'lucide-react';
 import { usePdfExport } from './PdfExportContext';
@@ -69,7 +70,7 @@ export default function FreightPlanner({ country }) {
 
   return <section className="tax-workbench freight-planner">
     <header className="tax-header"><div><p className="eyebrow">Supply chain / Transport planning</p><h2>Freight Planner</h2></div>
-      <button type="button" disabled={!result.cheapest} onClick={exportPlan}><FileText size={16} /> PDF comparison</button></header>
+      <Button variant="secondary" type="button" disabled={!result.cheapest} onClick={exportPlan}><FileText size={16} /> PDF comparison</Button></header>
     <div className="tax-grid">
       <section className="tax-inputs" aria-label="Shipment requirements">
         <h3>Shipment requirements</h3>
@@ -92,7 +93,7 @@ export default function FreightPlanner({ country }) {
         <details className="tax-breakdown"><summary><Ruler size={15} /> Package volume</summary>
           <div className="tax-fields">{Object.entries({ count: 'Identical packages', length: 'Length (cm)', width: 'Width (cm)', height: 'Height (cm)' }).map(([key, label]) =>
             <Field key={key} label={label} decimal maxLength={6} value={dimensions[key]} onChange={(value) => setDimensions((current) => ({ ...current, [key]: value }))} />)}</div>
-          <button type="button" disabled={!volume} onClick={() => editPlan('volume', volume)}>Use volume{volume ? ': ' + volume + ' m³' : ''}</button>
+          <Button variant="secondary" type="button" disabled={!volume} onClick={() => editPlan('volume', volume)}>Use volume{volume ? ': ' + volume + ' m³' : ''}</Button>
         </details>
       </section>
       <section className="tax-results" aria-label="Recommendations">
@@ -113,15 +114,15 @@ export default function FreightPlanner({ country }) {
     </div>
     <section className="tax-inputs" aria-label="Carrier quotes">
       <div className="tax-heading"><h3>Carrier quotes</h3>
-        <button type="button" disabled={quotes.length >= 12} onClick={() => {
+        <Button variant="secondary" type="button" disabled={quotes.length >= 12} onClick={() => {
           const next = makeQuote(plan.currency, plan.cargo === 'Vehicle' ? 'roro' : plan.cargo === 'Fuel' ? 'tanker' : 'lcl');
           setQuotes((items) => [...items, next]); setSelected(next.id);
-        }}><Plus size={16} /> Add quote</button></div>
-      <div className="tax-actions" role="group" aria-label="Quotes">{quotes.map((item, i) => <button key={item.id} type="button" aria-pressed={item.id === quote.id}
-        onClick={() => setSelected(item.id)}>{i + 1}. {item.carrier || freightModes[item.mode].label}</button>)}</div>
+        }}><Plus size={16} /> Add quote</Button></div>
+      <div className="tax-actions" role="group" aria-label="Quotes">{quotes.map((item, i) => <Button variant="secondary" key={item.id} type="button" aria-pressed={item.id === quote.id}
+        onClick={() => setSelected(item.id)}>{i + 1}. {item.carrier || freightModes[item.mode].label}</Button>)}</div>
       <div className="tax-heading"><p className="eyebrow">Selected quote / {quote.currency}</p>
-        <button type="button" disabled={quotes.length === 1} aria-label="Remove selected quote" title="Remove selected quote"
-          onClick={() => { setQuotes((items) => items.filter((item) => item.id !== quote.id)); setSelected(null); }}><Trash2 size={16} /></button></div>
+        <Button variant="icon" type="button" disabled={quotes.length === 1} aria-label="Remove selected quote" title="Remove selected quote"
+          onClick={() => { setQuotes((items) => items.filter((item) => item.id !== quote.id)); setSelected(null); }}><Trash2 size={16} /></Button></div>
       <div className="tax-fields freight-fields">
         {quoteField('Carrier or forwarder', 'carrier', { maxLength: 80 })}
         {quoteField('Quote reference / scope', 'scope', { maxLength: 160 })}
@@ -152,7 +153,7 @@ export default function FreightPlanner({ country }) {
         <thead><tr>{['Service', 'Freight total', 'Transit', 'Cost incl. time', 'Review'].map((name) => <th scope="col" key={name}>{name}</th>)}</tr></thead>
         <tbody>{result.rows.map((entry, i) => <tr key={entry.quote.id}>
           <th scope="row">{entry.quote.carrier || 'Quote ' + (i + 1)}<small>{freightModes[entry.quote.mode].label}</small></th>
-          <td>{money(entry.amount)}</td><td>{entry.days === null ? '-' : entry.days + ' days'}</td><td>{money(entry.score)}</td>
+          <td className="numeric">{money(entry.amount)}</td><td>{entry.days === null ? '-' : entry.days + ' days'}</td><td className="numeric">{money(entry.score)}</td>
           <td>{entry.issues.length ? entry.issues.join(' ') : entry.eligible ? 'Eligible' : 'Complete shipment requirements'}</td>
         </tr>)}</tbody>
       </table></div>

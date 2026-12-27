@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { Children, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, LogOut, SlidersHorizontal, UserRound } from 'lucide-react';
 import { densityOptions, themePresets } from '../services/themeService';
@@ -50,7 +51,7 @@ export function AccountMenu({ name, email, role, appearance, setTheme, updateApp
     <label>Content density<select value={appearance.density} onChange={(e) => updateAppearance({ density: e.target.value })}>
       {densityOptions.map((d) => <option key={d}>{d}</option>)}
     </select></label>
-    <footer>{version}<button type="button" onClick={signOut}><LogOut size={15} />Sign out</button></footer>
+    <footer>{version}<Button variant="secondary" type="button" onClick={signOut}><LogOut size={15} />Sign out</Button></footer>
   </Popover>;
 }
 
@@ -72,7 +73,7 @@ export function DashboardSections({ workspaceId, children }) {
         {order.map((k, i) => <div className="halo-order" key={k}><span>{sections[k]}</span>
           {[-1, 1].map((step) => <button key={step} disabled={i + step < 0 || i + step >= order.length} title={'Move ' + sections[k] + (step < 0 ? ' up' : ' down')} aria-label={'Move ' + sections[k] + (step < 0 ? ' up' : ' down')} onClick={() => move(i, step)}>{step < 0 ? <ArrowUp size={15} /> : <ArrowDown size={15} />}</button>)}
         </div>)}
-        <button type="button" onClick={() => save([])}><Check size={15} />Restore default order</button>
+        <Button variant="secondary" type="button" onClick={() => save([])}><Check size={15} />Restore default order</Button>
       </Popover>
     </div>
     {order.map((k) => widgets[k])}

@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useState } from 'react';
 import { ArrowUpRight, FileText, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { calculateConsignment, cargoTypes, chargeMethods, customsChecklist, customsMarkets, newCargo, newCharge, sharedCosts, todayCustoms } from '../services/customsWorkbench.mjs';
@@ -75,9 +76,9 @@ export default function CustomsWorkbench({ country, onOpenVehicles }) {
     <header className="tax-header">
       <div><p className="eyebrow">Supply chain / Import planning</p><h2>Customs Workbench</h2></div>
       <div className="tax-actions">
-        <button type="button" onClick={onOpenVehicles}><ArrowUpRight size={16} /> Vehicle Import Desk</button>
-        <button type="button" aria-label="Reset customs draft" title="Reset customs draft" onClick={() => { setScenario(makeDraft()); setSelected(null); setReview(false); }}><RotateCcw size={16} /></button>
-        <button type="button" disabled={!valid} onClick={exportBrief}><FileText size={16} /> PDF brief</button>
+        <Button variant="secondary" type="button" onClick={onOpenVehicles}><ArrowUpRight size={16} /> Vehicle Import Desk</Button>
+        <Button variant="icon" type="button" aria-label="Reset customs draft" title="Reset customs draft" onClick={() => { setScenario(makeDraft()); setSelected(null); setReview(false); }}><RotateCcw size={16} /></Button>
+        <Button variant="secondary" type="button" disabled={!valid} onClick={exportBrief}><FileText size={16} /> PDF brief</Button>
       </div>
     </header>
     <div className="tax-grid">
@@ -102,18 +103,18 @@ export default function CustomsWorkbench({ country, onOpenVehicles }) {
         {valid ? <><dl className="tax-total"><dt>Total landed cash cost</dt><dd>{cash(result.landedCost)}</dd></dl>
           <dl className="tax-ledger">{totals.slice(0, -1).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{cash(value)}</dd></div>)}</dl></>
           : <><p className="tax-empty">Complete and confirm the charge inputs on every cargo line for an estimate.</p>
-            <button type="button" aria-expanded={review} onClick={() => setReview((value) => !value)}>{review ? 'Hide' : 'Review'} missing inputs ({result.errors.length})</button>
+            <Button variant="secondary" type="button" aria-expanded={review} onClick={() => setReview((value) => !value)}>{review ? 'Hide' : 'Review'} missing inputs ({result.errors.length})</Button>
             {review && <ul className="customs-errors">{result.errors.map((error, i) => <li key={i}>{error}</li>)}</ul>}</>}
       </section>
     </div>
     <section className="tax-inputs" aria-label="Cargo and charges">
       <div className="tax-heading"><h3>Cargo and charges</h3>
-        <button type="button" disabled={scenario.items.length >= 20} onClick={addLine}><Plus size={17} /> Add cargo</button></div>
+        <Button variant="secondary" type="button" disabled={scenario.items.length >= 20} onClick={addLine}><Plus size={17} /> Add cargo</Button></div>
       <div className="tax-actions" role="group" aria-label="Cargo lines">{scenario.items.map((entry, i) => <button type="button" key={entry.id}
         aria-pressed={entry.id === item.id} onClick={() => setSelected(entry.id)}>{i + 1}. {entry.category}</button>)}</div>
       <div className="tax-heading"><h3>Line {index + 1}</h3>
-        <button type="button" aria-label="Remove selected cargo line" title="Remove selected cargo line" disabled={scenario.items.length <= 1}
-          onClick={() => setScenario((s) => ({ ...s, items: s.items.filter((entry) => entry.id !== item.id) }))}><Trash2 size={16} /></button></div>
+        <Button variant="icon" type="button" aria-label="Remove selected cargo line" title="Remove selected cargo line" disabled={scenario.items.length <= 1}
+          onClick={() => setScenario((s) => ({ ...s, items: s.items.filter((entry) => entry.id !== item.id) }))}><Trash2 size={16} /></Button></div>
       <div className="tax-fields customs-fields">
         <Field label="Commodity group" value={item.category} choices={cargoTypes.map((name) => [name, name])}
           onChange={(value) => setItem({ category: value, unit: value === 'Fuel' ? 'L' : 'units' })} />
@@ -127,7 +128,7 @@ export default function CustomsWorkbench({ country, onOpenVehicles }) {
         {field('Tariff or broker reference', 'reference', { maxLength: 160 })}
       </div>
       <div className="tax-heading"><h3>Assessed charges</h3>
-        <button type="button" disabled={item.charges.length >= 8} onClick={() => setItem({ charges: [...item.charges, keyed(newCharge(''))] })}><Plus size={16} /> Add charge</button></div>
+        <Button variant="secondary" type="button" disabled={item.charges.length >= 8} onClick={() => setItem({ charges: [...item.charges, keyed(newCharge(''))] })}><Plus size={16} /> Add charge</Button></div>
       {item.charges.map((charge, i) => <div className="customs-charge" role="group" aria-label={'Charge ' + (i + 1)} key={charge.id}>
         <div className="tax-fields customs-fields">
           <Field label="Charge name" value={charge.label} onChange={(value) => setCharge(charge.id, { label: value })} maxLength={60} />
@@ -136,8 +137,8 @@ export default function CustomsWorkbench({ country, onOpenVehicles }) {
             value={charge.amount} onChange={(value) => setCharge(charge.id, { amount: value })} inputMode="decimal" maxLength={15} />
           {charge.method === 'base' && <Field label="Verified tax base" value={charge.base} onChange={(value) => setCharge(charge.id, { base: value })} inputMode="decimal" maxLength={13} />}
         </div>
-        <button type="button" title="Remove charge" aria-label="Remove charge" disabled={item.charges.length <= 1}
-          onClick={() => setItem({ charges: item.charges.filter((entry) => entry.id !== charge.id) })}><Trash2 size={16} /></button>
+        <Button variant="icon" type="button" title="Remove charge" aria-label="Remove charge" disabled={item.charges.length <= 1}
+          onClick={() => setItem({ charges: item.charges.filter((entry) => entry.id !== charge.id) })}><Trash2 size={16} /></Button>
       </div>)}
       <label className="tax-check"><input type="checkbox" checked={item.confirmed} onChange={(e) => setItem({}, e.target.checked)} />
         <span>I verified this line's classification, tax bases, rates and applicable charges.</span></label>

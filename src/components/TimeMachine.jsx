@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
@@ -237,7 +238,7 @@ function HistoricalChart({ title, description, data, firstKey, secondKey, firstL
                 contentStyle={{
                   background: 'var(--panel-solid)',
                   border: '1px solid var(--line)',
-                  borderRadius: 10,
+                  borderRadius: 'var(--radius-card)',
                 }}
               />
               <Area
@@ -529,11 +530,11 @@ export default function TimeMachine({
             />
           </label>
           <div className="time-quick-jumps">
-            <button onClick={() => jumpTo('7')}>7 days ago</button>
-            <button onClick={() => jumpTo('30')}>30 days ago</button>
-            <button onClick={() => jumpTo('month')}>Start of month</button>
-            <button onClick={() => jumpTo('year')}>Start of year</button>
-            <button onClick={() => setSelectedDate(currentDate)}>Today</button>
+            <Button variant="secondary" onClick={() => jumpTo('7')}>7 days ago</Button>
+            <Button variant="secondary" onClick={() => jumpTo('30')}>30 days ago</Button>
+            <Button variant="secondary" onClick={() => jumpTo('month')}>Start of month</Button>
+            <Button variant="secondary" onClick={() => jumpTo('year')}>Start of year</Button>
+            <Button variant="secondary" onClick={() => setSelectedDate(currentDate)}>Today</Button>
           </div>
         </div>
         <div className="time-slider-wrap">
@@ -549,10 +550,10 @@ export default function TimeMachine({
           <span>Today</span>
         </div>
         <div className="time-compare-control">
-          <button className={compareMode ? 'active' : ''} onClick={() => setCompareMode((value) => !value)}>
+          <Button variant="secondary" className={compareMode ? 'active' : ''} onClick={() => setCompareMode((value) => !value)}>
             <GitCompareArrows size={17} />
             Compare dates
-          </button>
+          </Button>
           {compareMode && (
             <label>
               <span>Baseline</span>
@@ -702,10 +703,10 @@ export default function TimeMachine({
           <h2>Walk through the company as it operated then</h2>
           <span>Load the reconstructed records into Velora's connected operational model.</span>
         </div>
-        <button onClick={() => setShowHistoricalTwin((value) => !value)}>
+        <Button variant="secondary" onClick={() => setShowHistoricalTwin((value) => !value)}>
           <History size={17} />
           {showHistoricalTwin ? 'Close historical twin' : 'Open historical twin'}
-        </button>
+        </Button>
       </section>
 
       {showHistoricalTwin && (

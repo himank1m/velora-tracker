@@ -1,3 +1,4 @@
+import Button from './components/Button';
 import React, {
   createContext,
   useContext,
@@ -133,6 +134,7 @@ import { reportPdfModel } from './services/pdfStudio.mjs';
 import { customerAccountColumns, customerStages, findCustomerMatches, followUpState, normalizeCustomerDraft, normalizeCustomerMaster, suggestedDueDate, uniqueCustomerByName, validateCustomerDraft } from './services/customerMaster.mjs';
 import './components/customer-master.css';
 import './workspace.css';
+import './system.css';
 
 const FirstSignInWizard = React.lazy(() => import('./components/FirstSignInWizard'));
 const TaxWorkbench = React.lazy(() => import('./components/TaxWorkbench'));
@@ -723,10 +725,10 @@ function ConfirmProvider({ children }) {
               <p>{request.message}</p>
             </div>
             <div className="confirm-actions">
-              <button ref={confirmButtonRef} className="secondary" onClick={() => close(false)}>Cancel</button>
-              <button className={request.danger ? 'danger-button' : ''} onClick={() => close(true)}>
+              <Button variant="secondary" ref={confirmButtonRef} className="secondary" onClick={() => close(false)}>Cancel</Button>
+              <Button variant={request.danger ? 'destructive' : 'primary'} className={request.danger ? 'danger-button' : ''} onClick={() => close(true)}>
                 {request.confirmLabel}
-              </button>
+              </Button>
             </div>
           </section>
         </div>
@@ -4093,7 +4095,7 @@ function TableSortControl({ table, options }) {
           <option value={option.value} key={option.value}>{option.label}</option>
         ))}
       </select>
-      <button
+      <Button variant="secondary"
         type="button"
         className="sort-direction"
         onClick={() => table.setSortDirection((current) => current === 'asc' ? 'desc' : 'asc')}
@@ -4101,7 +4103,7 @@ function TableSortControl({ table, options }) {
         title={`Sort ${table.sortDirection === 'asc' ? 'descending' : 'ascending'}`}
       >
         {table.sortDirection === 'asc' ? '↑' : '↓'}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -4113,10 +4115,10 @@ function TableFooter({ count, page = 1, totalPages = 1, firstItem = count ? 1 : 
         {count ? `Showing ${firstItem}-${lastItem} of ${count}` : 'Showing 0 records'}
       </span>
       <div className="pagination">
-        <button disabled={page <= 1} onClick={() => onPageChange?.(page - 1)}>Previous</button>
+        <Button variant="ghost" size="sm" disabled={page <= 1} onClick={() => onPageChange?.(page - 1)}>Previous</Button>
         <strong>{page}</strong>
         <span>of {totalPages}</span>
-        <button disabled={page >= totalPages} onClick={() => onPageChange?.(page + 1)}>Next</button>
+        <Button variant="ghost" size="sm" disabled={page >= totalPages} onClick={() => onPageChange?.(page + 1)}>Next</Button>
       </div>
     </div>
   );
@@ -4484,8 +4486,8 @@ function VehicleForm({ value, onChange, onSubmit, editingId, onCancel }) {
         <textarea value={value.notes} onChange={(e) => onChange({ ...value, notes: e.target.value })} />
       </Field>
       <div className="form-actions">
-        <button type="submit">{editingId ? 'Save vehicle' : 'Add vehicle'}</button>
-        {editingId && <button type="button" className="secondary" onClick={onCancel}>Cancel</button>}
+        <Button variant="primary" type="submit">{editingId ? 'Save vehicle' : 'Add vehicle'}</Button>
+        {editingId && <Button variant="secondary" type="button" className="secondary" onClick={onCancel}>Cancel</Button>}
       </div>
     </form>
   );
@@ -4565,8 +4567,8 @@ function OrderForm({ value, onChange, onSubmit, editingId, onCancel, vehicleOpti
         </select>
       </Field>
       <div className="form-actions">
-        <button type="submit">{editingId ? 'Save order' : 'Add order'}</button>
-        {editingId && <button type="button" className="secondary" onClick={onCancel}>Cancel</button>}
+        <Button variant="primary" type="submit">{editingId ? 'Save order' : 'Add order'}</Button>
+        {editingId && <Button variant="secondary" type="button" className="secondary" onClick={onCancel}>Cancel</Button>}
       </div>
     </form>
   );
@@ -4649,8 +4651,8 @@ function QuoteForm({ value, onChange, onSubmit, editingId, onCancel, vehicleOpti
         <textarea value={value.notes} onChange={(e) => onChange({ ...value, notes: e.target.value })} placeholder="Payment terms, validity notes, delivery assumptions..." />
       </Field>
       <div className="form-actions">
-        <button type="submit">{editingId ? 'Save quote' : 'Add quote'}</button>
-        {editingId && <button type="button" className="secondary" onClick={onCancel}>Cancel</button>}
+        <Button variant="primary" type="submit">{editingId ? 'Save quote' : 'Add quote'}</Button>
+        {editingId && <Button variant="secondary" type="button" className="secondary" onClick={onCancel}>Cancel</Button>}
       </div>
     </form>
   );
@@ -4763,8 +4765,8 @@ function ShipmentForm({ value, onChange, onSubmit, editingId, onCancel, orderOpt
         <textarea value={value.notes} onChange={(e) => onChange({ ...value, notes: e.target.value })} />
       </Field>
       <div className="form-actions">
-        <button type="submit">{editingId ? 'Save shipment' : 'Add shipment'}</button>
-        {editingId && <button type="button" className="secondary" onClick={onCancel}>Cancel</button>}
+        <Button variant="primary" type="submit">{editingId ? 'Save shipment' : 'Add shipment'}</Button>
+        {editingId && <Button variant="secondary" type="button" className="secondary" onClick={onCancel}>Cancel</Button>}
       </div>
     </form>
   );
@@ -4857,8 +4859,8 @@ function ProcurementRequestForm({ value, onChange, onSubmit, editingId, onCancel
         <textarea value={value.notes} onChange={(e) => onChange({ ...value, notes: e.target.value })} />
       </Field>
       <div className="form-actions">
-        <button type="submit">{editingId ? 'Save request' : 'Create request'}</button>
-        {editingId && <button type="button" className="secondary" onClick={onCancel}>Cancel</button>}
+        <Button variant="primary" type="submit">{editingId ? 'Save request' : 'Create request'}</Button>
+        {editingId && <Button variant="secondary" type="button" className="secondary" onClick={onCancel}>Cancel</Button>}
       </div>
     </form>
   );
@@ -4886,8 +4888,8 @@ function SupplierForm({ value, onChange, onSubmit, editingId, onCancel }) {
         <textarea value={value.notes} onChange={(e) => onChange({ ...value, notes: e.target.value })} />
       </Field>
       <div className="form-actions">
-        <button type="submit">{editingId ? 'Save supplier' : 'Add supplier'}</button>
-        {editingId && <button type="button" className="secondary" onClick={onCancel}>Cancel</button>}
+        <Button variant="primary" type="submit">{editingId ? 'Save supplier' : 'Add supplier'}</Button>
+        {editingId && <Button variant="secondary" type="button" className="secondary" onClick={onCancel}>Cancel</Button>}
       </div>
     </form>
   );
@@ -5243,12 +5245,12 @@ function AuthView({ authError, onGuestSignIn }) {
           </div>}
           {error && error !== supabaseConfigError && <div role="alert" className="auth-alert error">{error}</div>}
           {message && <div className="auth-alert">{message}</div>}
-          <button className="auth-submit" type="submit" disabled={submitting}>
+          <Button variant="primary" size="lg" loading={submitting} className="auth-submit" type="submit" disabled={submitting}>
             {submitting ? 'Please wait...' : title}
-          </button>
+          </Button>
         </form>
         {mode === 'signin' && (
-          <button
+          <Button variant="outline" size="lg" loading={submitting}
             type="button"
             className="guest-signin-button"
             onClick={onGuestSignIn}
@@ -5256,7 +5258,7 @@ function AuthView({ authError, onGuestSignIn }) {
           >
             <PlayCircle size={17} />
             Continue as Guest
-          </button>
+          </Button>
         )}
         {mode === 'signin' && (
           <p className="guest-signin-note">
@@ -5267,7 +5269,7 @@ function AuthView({ authError, onGuestSignIn }) {
           <>
             <div className="auth-divider"><span>or continue with</span></div>
             <div className="oauth-actions">
-              <button
+              <Button variant="outline" size="lg"
                 type="button"
                 className="oauth-button"
                 onClick={() => continueWithProvider('google')}
@@ -5280,8 +5282,8 @@ function AuthView({ authError, onGuestSignIn }) {
                   <path fill="#EA4335" d="M12 5.95c1.47 0 2.79.5 3.83 1.5l2.87-2.88A9.63 9.63 0 0 0 12 2a10 10 0 0 0-8.96 5.47l3.35 2.61C7.18 7.71 9.39 5.95 12 5.95Z" />
                 </svg>
                 {submittingProvider === 'google' ? 'Opening Google...' : 'Google'}
-              </button>
-              <button
+              </Button>
+              <Button variant="outline" size="lg"
                 type="button"
                 className="oauth-button"
                 onClick={() => continueWithProvider('azure')}
@@ -5294,7 +5296,7 @@ function AuthView({ authError, onGuestSignIn }) {
                   <path fill="#FFB900" d="M12.5 12.5H22V22h-9.5z" />
                 </svg>
                 {submittingProvider === 'azure' ? 'Opening Microsoft...' : 'Continue with Microsoft'}
-              </button>
+              </Button>
             </div>
             <p className="oauth-role-note">
               New social accounts will be created as <strong>{form.role}</strong>. Existing accounts keep their saved role.
@@ -5365,8 +5367,8 @@ function LogisticsPartnerForm({ value, onChange, onSubmit, editingId, onCancel }
         <textarea value={value.notes} onChange={(e) => onChange({ ...value, notes: e.target.value })} />
       </Field>
       <div className="form-actions">
-        <button type="submit">{editingId ? 'Save partner' : 'Add partner'}</button>
-        {editingId && <button type="button" className="secondary" onClick={onCancel}>Cancel</button>}
+        <Button variant="primary" type="submit">{editingId ? 'Save partner' : 'Add partner'}</Button>
+        {editingId && <Button variant="secondary" type="button" className="secondary" onClick={onCancel}>Cancel</Button>}
       </div>
     </form>
   );
@@ -5575,7 +5577,7 @@ function Dashboard({ workspaceId, workspaceName, vehicles, orders, customers, sh
                   <defs><linearGradient id="executiveRevenue" x1="0" x2="0" y1="0" y2="1"><stop offset="5%" stopColor="var(--accent)" stopOpacity={0.5} /><stop offset="95%" stopColor="var(--accent)" stopOpacity={0} /></linearGradient></defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                   <XAxis dataKey="month" stroke="var(--muted)" tickLine={false} axisLine={false} /><YAxis stroke="var(--muted)" tickLine={false} axisLine={false} tickFormatter={(value) => compactRupees.format(value)} />
-                  <Tooltip formatter={(value) => money.format(value)} contentStyle={{ background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 12 }} />
+                  <Tooltip formatter={(value) => money.format(value)} contentStyle={{ background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 'var(--radius-card)' }} />
                   <Area name="Revenue" type="monotone" dataKey="revenue" stroke="var(--accent)" fill="url(#executiveRevenue)" strokeWidth={2} dot={{r: 3}} isAnimationActive={false} />
                   <Area name="Profit" type="monotone" dataKey="profit" stroke="var(--amber)" fill="transparent" strokeWidth={2} dot={{r: 3}} isAnimationActive={false} />
                 </AreaChart>
@@ -5589,11 +5591,11 @@ function Dashboard({ workspaceId, workspaceName, vehicles, orders, customers, sh
       <div key="analytics" className="dashboard-grid executive-analytics-grid">
         <section className="chart-card customer-growth-card">
           <div className="card-heading"><div><p className="eyebrow">Customer analytics</p><h2>Customer growth</h2></div></div>
-          {analytics.customerGrowth.length ? <ResponsiveContainer width="100%" height={230}><AreaChart data={analytics.customerGrowth}><CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" /><XAxis dataKey="month" stroke="var(--muted)" /><YAxis allowDecimals={false} stroke="var(--muted)" /><Tooltip contentStyle={{ background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 12 }} /><Area type="monotone" dataKey="value" stroke="var(--info)" fill="var(--accent-soft)" strokeWidth={3} /></AreaChart></ResponsiveContainer> : <EmptyState label="Customer growth will appear as records are added." icon={Users} />}
+          {analytics.customerGrowth.length ? <ResponsiveContainer width="100%" height={230}><AreaChart data={analytics.customerGrowth}><CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" /><XAxis dataKey="month" stroke="var(--muted)" /><YAxis allowDecimals={false} stroke="var(--muted)" /><Tooltip contentStyle={{ background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 'var(--radius-card)' }} /><Area type="monotone" dataKey="value" stroke="var(--info)" fill="var(--accent-soft)" strokeWidth={3} /></AreaChart></ResponsiveContainer> : <EmptyState label="Customer growth will appear as records are added." icon={Users} />}
         </section>
         <section className="chart-card shipment-status-card">
           <div className="card-heading"><div><p className="eyebrow">Logistics analytics</p><h2>Shipment status</h2></div></div>
-          {shipmentBreakdown.length ? <ResponsiveContainer width="100%" height={230}><PieChart><Pie data={shipmentBreakdown} dataKey="value" nameKey="name" innerRadius={52} outerRadius={82} paddingAngle={4}>{shipmentBreakdown.map((entry, index) => <Cell key={entry.name} fill={['var(--accent)', 'var(--green)', 'var(--amber)', 'var(--info)', 'var(--red)'][index % 5]} />)}</Pie><Tooltip contentStyle={{ background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 12 }} /></PieChart></ResponsiveContainer> : <EmptyState label="Shipment status appears when logistics records are added." icon={Truck} />}
+          {shipmentBreakdown.length ? <ResponsiveContainer width="100%" height={230}><PieChart><Pie data={shipmentBreakdown} dataKey="value" nameKey="name" innerRadius={52} outerRadius={82} paddingAngle={4}>{shipmentBreakdown.map((entry, index) => <Cell key={entry.name} fill={['var(--accent)', 'var(--green)', 'var(--amber)', 'var(--info)', 'var(--red)'][index % 5]} />)}</Pie><Tooltip contentStyle={{ background: 'var(--panel)', border: '1px solid var(--line)', borderRadius: 'var(--radius-card)' }} /></PieChart></ResponsiveContainer> : <EmptyState label="Shipment status appears when logistics records are added." icon={Truck} />}
         </section>
         <ExecutiveRanking eyebrow="Commercial" title="Top customers" items={analytics.topCustomers} emptyLabel="Customer rankings need order data." />
         <ExecutiveRanking eyebrow="Procurement" title="Top suppliers" items={analytics.topSuppliers} emptyLabel="Supplier rankings need procurement data." />
@@ -5602,7 +5604,7 @@ function Dashboard({ workspaceId, workspaceName, vehicles, orders, customers, sh
 
       <div key="decisions" className="executive-decision-grid">
         <section className="chart-card executive-alert-card">
-          <div className="card-heading"><div><p className="eyebrow">Alert Center</p><h2>Priority risks</h2></div><button className="mini" onClick={() => setActivePage('Alerts Center')}>View all</button></div>
+          <div className="card-heading"><div><p className="eyebrow">Alert Center</p><h2>Priority risks</h2></div><Button variant="secondary" size="sm" className="mini" onClick={() => setActivePage('Alerts Center')}>View all</Button></div>
           <div className="alert-list compact">{alerts.slice(0, 5).map((alert) => <div className="alert-row" key={alert.id}><AlertBadge severity={alert.severity} /><div><strong>{alert.title}</strong><small>{alert.message}</small></div></div>)}{!alerts.length && <EmptyState label="No operating risks need attention." icon={ShieldCheck} />}</div>
         </section>
         <section className="chart-card recommendation-card">
@@ -5617,10 +5619,10 @@ function Dashboard({ workspaceId, workspaceName, vehicles, orders, customers, sh
       </section>
 
       </DashboardSections>
-      {canViewFinancials && <section className="chart-card executive-report-center"><div className="card-heading"><div><p className="eyebrow">Report Center</p><h2>Management exports</h2></div><button className="report-center-action" onClick={() => setActivePage('Reports')}><FileText size={17} />Open all reports</button></div><div className="executive-report-links">{['Revenue report', 'Profit report', 'Customer report', 'Shipment report'].map((label) => <button key={label} onClick={() => setActivePage('Reports')}><FileText size={18} /><span>{label}</span><Download size={16} /></button>)}</div></section>}
+      {canViewFinancials && <section className="chart-card executive-report-center"><div className="card-heading"><div><p className="eyebrow">Report Center</p><h2>Management exports</h2></div><Button variant="secondary" className="report-center-action" onClick={() => setActivePage('Reports')}><FileText size={17} />Open all reports</Button></div><div className="executive-report-links">{['Revenue report', 'Profit report', 'Customer report', 'Shipment report'].map((label) => <Button variant="secondary" key={label} onClick={() => setActivePage('Reports')}><FileText size={18} /><span>{label}</span><Download size={16} /></Button>)}</div></section>}
 
       <div className="section-heading compact-heading"><div><p className="eyebrow">Live pipeline</p><h2>Recent orders</h2></div></div>
-      <div className="table-shell"><table><thead><tr><th>Order Number</th><th>Customer</th><th>Vehicle</th>{canViewFinancials && <th>Revenue</th>}{canViewFinancials && <th>Profit</th>}<th>Status</th></tr></thead><tbody>{recentOrders.map((order) => <tr key={order.id}><td>{order.orderNumber}</td><td>{order.customerName}</td><td>{order.vehicle}</td>{canViewFinancials && <td>{money.format(orderRevenue(order))}</td>}{canViewFinancials && <td>{money.format(orderProfit(order))}</td>}<td><StatusBadge status={order.status} /></td></tr>)}</tbody></table>{!recentOrders.length && <EmptyState label="Recent orders will appear here." icon={ClipboardList} />}</div>
+      <div className="table-shell"><table><thead><tr><th>Order Number</th><th>Customer</th><th>Vehicle</th>{canViewFinancials && <th className="numeric">Revenue</th>}{canViewFinancials && <th className="numeric">Profit</th>}<th>Status</th></tr></thead><tbody>{recentOrders.map((order) => <tr key={order.id}><td>{order.orderNumber}</td><td>{order.customerName}</td><td>{order.vehicle}</td>{canViewFinancials && <td className="numeric">{money.format(orderRevenue(order))}</td>}{canViewFinancials && <td className="numeric">{money.format(orderProfit(order))}</td>}<td><StatusBadge status={order.status} /></td></tr>)}</tbody></table>{!recentOrders.length && <EmptyState label="Recent orders will appear here." icon={ClipboardList} />}</div>
       <SystemHealthPanel vehicles={vehicles} orders={orders} customers={customers} shipments={shipments} error={error} authError={authError} healthEvents={healthEvents} />
     </section>
   );
@@ -5745,11 +5747,11 @@ function Inventory({ vehicles, vehicleEvents = {}, saveVehicle, deleteVehicle, c
               <th>Brand</th>
               <th>Model</th>
               <th>Category</th>
-              <th>Qty</th>
-              <th>Purchase Price</th>
-              <th>Selling Price</th>
-              <th>Profit Amount</th>
-              <th>Profit Margin %</th>
+              <th className="numeric">Qty</th>
+              <th className="numeric">Purchase Price</th>
+              <th className="numeric">Selling Price</th>
+              <th className="numeric">Profit Amount</th>
+              <th className="numeric">Profit Margin %</th>
               <th>Status</th>
               <th>Lifecycle</th>
               <th>Actions</th>
@@ -5763,17 +5765,17 @@ function Inventory({ vehicles, vehicleEvents = {}, saveVehicle, deleteVehicle, c
                   <td>{vehicle.brand}</td>
                   <td>{vehicle.model}</td>
                   <td>{vehicle.category}</td>
-                  <td>{vehicle.quantity}</td>
-                  <td>{money.format(vehicle.purchasePrice)}</td>
-                  <td>{money.format(vehicle.sellingPrice)}</td>
-                  <td>{money.format(profitAmount(vehicle))}</td>
-                  <td>{profitMargin(vehicle).toFixed(1)}%</td>
+                  <td className="numeric">{vehicle.quantity}</td>
+                  <td className="numeric">{money.format(vehicle.purchasePrice)}</td>
+                  <td className="numeric">{money.format(vehicle.sellingPrice)}</td>
+                  <td className="numeric">{money.format(profitAmount(vehicle))}</td>
+                  <td className="numeric">{profitMargin(vehicle).toFixed(1)}%</td>
                   <td><StatusBadge status={vehicle.status} /></td>
                   <td><StatusBadge status={vehicle.lifecycleStatus} /></td>
                   <td className="row-actions">
-                    <button className="mini" onClick={() => setExpandedId(expandedId === vehicle.id ? '' : vehicle.id)}>{expandedId === vehicle.id ? 'Close' : 'Details'}</button>
-                    {canEdit && <button className="mini" onClick={() => editVehicle(vehicle)}>Edit</button>}
-                    {canDelete && <button className="mini danger" onClick={() => confirmDeleteVehicle(vehicle)}>Delete</button>}
+                    <Button variant="secondary" size="sm" className="mini" onClick={() => setExpandedId(expandedId === vehicle.id ? '' : vehicle.id)}>{expandedId === vehicle.id ? 'Close' : 'Details'}</Button>
+                    {canEdit && <Button variant="secondary" size="sm" className="mini" onClick={() => editVehicle(vehicle)}>Edit</Button>}
+                    {canDelete && <Button variant="destructive" size="sm" className="mini danger" onClick={() => confirmDeleteVehicle(vehicle)}>Delete</Button>}
                     {!canEdit && !canDelete && <span className="locked-label">Locked</span>}
                   </td>
                 </tr>
@@ -5999,12 +6001,12 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
             <tr>
               <th>Procurement ID</th>
               <th>Vehicle</th>
-              <th>Qty</th>
+              <th className="numeric">Qty</th>
               <th>Supplier</th>
               <th>Country</th>
-              <th>Purchase Cost</th>
-              <th>Freight Cost</th>
-              <th>Total Value</th>
+              <th className="numeric">Purchase Cost</th>
+              <th className="numeric">Freight Cost</th>
+              <th className="numeric">Total Value</th>
               <th>Requested By</th>
               <th>Priority</th>
               <th>Expected</th>
@@ -6021,17 +6023,17 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
                   <td>{request.quantity}</td>
                   <td>{request.supplierName}</td>
                   <td>{request.supplierCountry}</td>
-                  <td>{money.format(request.estimatedPurchaseCost)}</td>
-                  <td>{money.format(request.estimatedFreightCost)}</td>
-                  <td>{money.format(procurementValue(request))}</td>
+                  <td className="numeric">{money.format(request.estimatedPurchaseCost)}</td>
+                  <td className="numeric">{money.format(request.estimatedFreightCost)}</td>
+                  <td className="numeric">{money.format(procurementValue(request))}</td>
                   <td>{request.requestedBy}</td>
                   <td><StatusBadge status={request.priority} /></td>
                   <td>{request.expectedDeliveryDate || 'Not set'}</td>
                   <td><StatusBadge status={request.status} /></td>
                   <td className="row-actions">
-                    <button className="mini" onClick={() => setExpandedId(expandedId === request.procurementId ? '' : request.procurementId)}>{expandedId === request.procurementId ? 'Hide timeline' : 'Timeline'}</button>
-                    {canEdit && <button className="mini" onClick={() => { setRequestForm(request); setEditingRequestId(request.procurementId); }}>Edit</button>}
-                    {canDelete && <button className="mini danger" onClick={() => confirmDeleteProcurement(request)}>Delete</button>}
+                    <Button variant="secondary" size="sm" className="mini" onClick={() => setExpandedId(expandedId === request.procurementId ? '' : request.procurementId)}>{expandedId === request.procurementId ? 'Hide timeline' : 'Timeline'}</Button>
+                    {canEdit && <Button variant="secondary" size="sm" className="mini" onClick={() => { setRequestForm(request); setEditingRequestId(request.procurementId); }}>Edit</Button>}
+                    {canDelete && <Button variant="destructive" size="sm" className="mini danger" onClick={() => confirmDeleteProcurement(request)}>Delete</Button>}
                   </td>
                 </tr>
                 {expandedId === request.procurementId && (
@@ -6062,7 +6064,7 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
                         {canEdit && (
                           <form className="timeline-note-form" onSubmit={(event) => submitTimelineNote(event, request.procurementId)}>
                             <input placeholder="Add procurement note" value={timelineNote} onChange={(event) => setTimelineNote(event.target.value)} />
-                            <button type="submit">Add note</button>
+                            <Button variant="primary" type="submit">Add note</Button>
                           </form>
                         )}
                       </div>
@@ -6122,8 +6124,8 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
                 <td>{procurementRequests.filter((request) => request.supplierName === supplier.supplierName).length}</td>
                 <td>{supplier.notes}</td>
                 <td className="row-actions">
-                  {canEdit && <button className="mini" onClick={() => { setSupplierForm(supplier); setEditingSupplierId(supplier.id); }}>Edit</button>}
-                  {canDelete && <button className="mini danger" onClick={() => confirmDeleteSupplier(supplier)}>Delete</button>}
+                  {canEdit && <Button variant="secondary" size="sm" className="mini" onClick={() => { setSupplierForm(supplier); setEditingSupplierId(supplier.id); }}>Edit</Button>}
+                  {canDelete && <Button variant="destructive" size="sm" className="mini danger" onClick={() => confirmDeleteSupplier(supplier)}>Delete</Button>}
                   {!canEdit && !canDelete && <span className="locked-label">Locked</span>}
                 </td>
               </tr>
@@ -6252,12 +6254,12 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
               <th>Order Number</th>
               <th>Customer Name</th>
               <th>Vehicle</th>
-              <th>Qty</th>
+              <th className="numeric">Qty</th>
               <th>Order Date</th>
-              <th>Purchase Cost</th>
-              <th>Selling Price</th>
-              <th>Total Revenue</th>
-              <th>Total Profit</th>
+              <th className="numeric">Purchase Cost</th>
+              <th className="numeric">Selling Price</th>
+              <th className="numeric">Total Revenue</th>
+              <th className="numeric">Total Profit</th>
               <th>Status</th>
               <th>Actions</th>
             </tr>
@@ -6271,10 +6273,10 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
                   <td>{order.vehicle}</td>
                   <td>{order.quantity}</td>
                   <td>{order.orderDate}</td>
-                  <td>{money.format(order.purchaseCost)}</td>
-                  <td>{money.format(order.sellingPrice)}</td>
-                  <td>{money.format(orderRevenue(order))}</td>
-                  <td>{money.format(orderProfit(order))}</td>
+                  <td className="numeric">{money.format(order.purchaseCost)}</td>
+                  <td className="numeric">{money.format(order.sellingPrice)}</td>
+                  <td className="numeric">{money.format(orderRevenue(order))}</td>
+                  <td className="numeric">{money.format(orderProfit(order))}</td>
                   <td>
                     {canEdit ? (
                       <select className="status-select" value={order.status} onChange={(event) => updateOrderStatus(order.id, event.target.value)}>
@@ -6285,12 +6287,12 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
                     ) : <StatusBadge status={order.status} />}
                   </td>
                   <td className="row-actions">
-                    <button className="mini invoice-action" onClick={() => generateInvoice(order)}>Invoice</button>
-                    <button className="mini" onClick={() => setExpandedOrderId(expandedOrderId === order.id ? '' : order.id)}>
+                    <Button variant="secondary" size="sm" className="mini invoice-action" onClick={() => generateInvoice(order)}>Invoice</Button>
+                    <Button variant="secondary" size="sm" className="mini" onClick={() => setExpandedOrderId(expandedOrderId === order.id ? '' : order.id)}>
                       {expandedOrderId === order.id ? 'Hide timeline' : 'Timeline'}
-                    </button>
-                    {canEdit && <button className="mini" onClick={() => { setForm(order); setEditingId(order.id); }}>Edit</button>}
-                    {canDelete && <button className="mini danger" onClick={() => confirmDeleteOrder(order)}>Delete</button>}
+                    </Button>
+                    {canEdit && <Button variant="secondary" size="sm" className="mini" onClick={() => { setForm(order); setEditingId(order.id); }}>Edit</Button>}
+                    {canDelete && <Button variant="destructive" size="sm" className="mini danger" onClick={() => confirmDeleteOrder(order)}>Delete</Button>}
                   </td>
                 </tr>
                 {expandedOrderId === order.id && (
@@ -6431,11 +6433,11 @@ function Quotes({ quotes, saveQuote, deleteQuote, vehicles, customers, canEdit, 
               <th>Quote ID</th>
               <th>Customer</th>
               <th>Vehicle</th>
-              <th>Qty</th>
+              <th className="numeric">Qty</th>
               <th>Valid Until</th>
-              <th>Purchase Cost</th>
-              <th>Quoted Price</th>
-              <th>Profit</th>
+              <th className="numeric">Purchase Cost</th>
+              <th className="numeric">Quoted Price</th>
+              <th className="numeric">Profit</th>
               <th>Status</th>
               <th>Notes</th>
               <th>Actions</th>
@@ -6449,17 +6451,17 @@ function Quotes({ quotes, saveQuote, deleteQuote, vehicles, customers, canEdit, 
                 <td>{quote.vehicle}</td>
                 <td>{quote.quantity}</td>
                 <td>{quote.validUntil}</td>
-                <td>{money.format(quote.purchaseCost)}</td>
-                <td>{money.format(quoteTotal(quote))}</td>
-                <td>{money.format(quoteProfit(quote))}</td>
+                <td className="numeric">{money.format(quote.purchaseCost)}</td>
+                <td className="numeric">{money.format(quoteTotal(quote))}</td>
+                <td className="numeric">{money.format(quoteProfit(quote))}</td>
                 <td><StatusBadge status={quote.status} /></td>
                 <td>{quote.notes}</td>
                 <td className="row-actions">
-                  <button className="mini invoice-action" onClick={() => openPdf(commercialPdf('Quotation', quote.quoteId || 'Draft quote', quote, quoteCustomer(quote), quoteTotal(quote), [
+                  <Button variant="secondary" size="sm" className="mini invoice-action" onClick={() => openPdf(commercialPdf('Quotation', quote.quoteId || 'Draft quote', quote, quoteCustomer(quote), quoteTotal(quote), [
                     ['Valid until', quote.validUntil || '-'], ['Quote status', quote.status || '-'], ['Location', quote.locationName || '-'],
-                  ], [quote.notes, 'Subject to vehicle availability and the validity date above.'].filter(Boolean)))}>Quote PDF</button>
-                  {canEdit && <button className="mini" onClick={() => { setForm(quote); setEditingId(quote.quoteId); }}>Edit</button>}
-                  {canDelete && <button className="mini danger" onClick={() => confirmDeleteQuote(quote)}>Delete</button>}
+                  ], [quote.notes, 'Subject to vehicle availability and the validity date above.'].filter(Boolean)))}>Quote PDF</Button>
+                  {canEdit && <Button variant="secondary" size="sm" className="mini" onClick={() => { setForm(quote); setEditingId(quote.quoteId); }}>Edit</Button>}
+                  {canDelete && <Button variant="destructive" size="sm" className="mini danger" onClick={() => confirmDeleteQuote(quote)}>Delete</Button>}
                   {!canEdit && !canDelete && <span className="locked-label">Locked</span>}
                 </td>
               </tr>
@@ -6671,8 +6673,8 @@ function Customers({
             { value: 'email', label: 'Email' },
             { value: 'createdAt', label: 'Created date' },
           ]} />
-          <button type="button" className="mini" disabled={!filtered.length} onClick={exportCustomers}><FileText size={16} /> Export customers</button>
-          {canEdit && <button type="button" className="report-center-action" onClick={() => openEditor()}><Contact size={16} /> Add customer</button>}
+          <Button variant="secondary" size="sm" type="button" className="mini" disabled={!filtered.length} onClick={exportCustomers}><FileText size={16} /> Export customers</Button>
+          {canEdit && <Button variant="secondary" type="button" className="report-center-action" onClick={() => openEditor()}><Contact size={16} /> Add customer</Button>}
         </div>
       </PageHeader>
       <div className="metrics-grid reports-summary">
@@ -6705,8 +6707,8 @@ function Customers({
           {importPreview && <div role="region" aria-label="Customer import review">
             <strong>{importPreview.filter((row) => !row.problem).length} ready / {importPreview.filter((row) => row.problem).length} skipped</strong>
             <ul>{importPreview.map((row) => <li key={row.row}>Row {row.row}: {row.customer.name || '(unnamed)'} / {row.problem || 'Ready'}</li>)}</ul>
-            <button type="button" disabled={importBusy || !importPreview.some((row) => !row.problem)} onClick={applyImport}>{importBusy ? 'Importing...' : 'Import ready rows'}</button>
-            <button type="button" disabled={importBusy} onClick={() => setImportPreview(null)}>Cancel review</button>
+            <Button variant="secondary" loading={importBusy} type="button" disabled={importBusy || !importPreview.some((row) => !row.problem)} onClick={applyImport}>{importBusy ? 'Importing...' : 'Import ready rows'}</Button>
+            <Button variant="secondary" type="button" disabled={importBusy} onClick={() => setImportPreview(null)}>Cancel review</Button>
           </div>}
         </div>
       </details>}
@@ -6747,9 +6749,9 @@ function Customers({
                     <td><StatusBadge status={customer.customerRating} /></td>
                     <td>{customer.notes}</td>
                     <td className="row-actions">
-                      <button className="mini" onClick={() => setExpandedId(expandedId === customer.id ? '' : customer.id)}>{expandedId === customer.id ? 'Close' : 'Profile'}</button>
-                      {canEdit && <button className="mini" onClick={() => openEditor(customer)}>Edit</button>}
-                      {canDelete && <button className="mini danger" onClick={() => confirmDeleteCustomer(customer)}>Delete</button>}
+                      <Button variant="secondary" size="sm" className="mini" onClick={() => setExpandedId(expandedId === customer.id ? '' : customer.id)}>{expandedId === customer.id ? 'Close' : 'Profile'}</Button>
+                      {canEdit && <Button variant="secondary" size="sm" className="mini" onClick={() => openEditor(customer)}>Edit</Button>}
+                      {canDelete && <Button variant="destructive" size="sm" className="mini danger" onClick={() => confirmDeleteCustomer(customer)}>Delete</Button>}
                       {!canEdit && !canDelete && <span className="locked-label">Locked</span>}
                     </td>
                   </tr>
@@ -6793,7 +6795,7 @@ function Customers({
                                 {contacts.map((contact) => (
                                   <article key={contact.id}>
                                     <div><strong>{contact.fullName}{contact.isPrimary ? ' · Primary' : ''}</strong><small>{contact.jobTitle || 'Contact'} · {contact.email || contact.phone || 'No details'}</small></div>
-                                    {canEdit && <button className="mini danger" onClick={() => confirmDeleteContact(contact)}>Delete</button>}
+                                    {canEdit && <Button variant="destructive" size="sm" className="mini danger" onClick={() => confirmDeleteContact(contact)}>Delete</Button>}
                                   </article>
                                 ))}
                                 {!contacts.length && <p className="muted-copy">No additional contacts yet.</p>}
@@ -6805,7 +6807,7 @@ function Customers({
                                   <input type="email" placeholder="Email" value={contactForm.email} onChange={(event) => setContactForm({ ...contactForm, email: event.target.value })} />
                                   <input placeholder="Phone" value={contactForm.phone} onChange={(event) => setContactForm({ ...contactForm, phone: event.target.value })} />
                                   <label className="inline-check"><input type="checkbox" checked={contactForm.isPrimary} onChange={(event) => setContactForm({ ...contactForm, isPrimary: event.target.checked })} /> Primary contact</label>
-                                  <button type="submit">Add contact</button>
+                                  <Button variant="primary" type="submit">Add contact</Button>
                                 </form>
                               )}
                             </section>
@@ -6815,7 +6817,7 @@ function Customers({
                                 {notes.slice(0, 6).map((note) => (
                                   <article key={note.id}>
                                     <div><strong>{note.note}</strong><small>{new Date(note.createdAt).toLocaleString()}</small></div>
-                                    {canEdit && <button className="mini danger" onClick={() => confirmDeleteNote(note)}>Delete</button>}
+                                    {canEdit && <Button variant="destructive" size="sm" className="mini danger" onClick={() => confirmDeleteNote(note)}>Delete</Button>}
                                   </article>
                                 ))}
                                 {!notes.length && <p className="muted-copy">No timestamped notes yet.</p>}
@@ -6823,7 +6825,7 @@ function Customers({
                               {canEdit && (
                                 <form className="timeline-note-form" onSubmit={(event) => submitNote(event, customer.id)}>
                                   <input placeholder="Add a customer note" value={noteText} onChange={(event) => setNoteText(event.target.value)} />
-                                  <button type="submit">Add note</button>
+                                  <Button variant="primary" type="submit">Add note</Button>
                                 </form>
                               )}
                             </section>
@@ -6985,8 +6987,8 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
     <section className="page-stack">
       <PageHeader eyebrow="Shipments" title="Shipment tracking" description="Monitor freight movement, ports, carriers, ETA, and delivery progress.">
         <div className="toolbar">
-          <button type="button" onClick={onOpenCustoms}><Globe2 size={16} /> Customs Workbench</button>
-          <button type="button" onClick={onOpenFreight}><Truck size={16} /> Freight Planner</button>
+          <Button variant="secondary" type="button" onClick={onOpenCustoms}><Globe2 size={16} /> Customs Workbench</Button>
+          <Button variant="secondary" type="button" onClick={onOpenFreight}><Truck size={16} /> Freight Planner</Button>
           <input className="search" placeholder="Search shipments" value={query} onChange={(e) => setQuery(e.target.value)} />
           <select className="status-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option>All</option>
@@ -7036,13 +7038,13 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
               <th>Order Number</th>
               <th>Customer</th>
               <th>Vehicle</th>
-              <th>Qty</th>
+              <th className="numeric">Qty</th>
               <th>Destination</th>
               <th>Departure Port</th>
               <th>Arrival Port</th>
               <th>Shipping Company</th>
               <th>Mode</th>
-              <th>Freight Cost</th>
+              <th className="numeric">Freight Cost</th>
               <th>ETA</th>
               <th>Status</th>
               <th>Customs</th>
@@ -7064,15 +7066,15 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
                   <td>{shipment.portOfArrival}</td>
                   <td>{shipment.shippingCompany}</td>
                   <td>{shipment.shippingMode}</td>
-                  <td>{money.format(shipment.freightCost)}</td>
+                  <td className="numeric">{money.format(shipment.freightCost)}</td>
                   <td>{shipment.eta}</td>
                   <td><StatusBadge status={shipment.status} /></td>
                   <td><StatusBadge status={shipment.customsStatus} /></td>
                   <td>{shipment.notes}</td>
                   <td className="row-actions">
-                    <button className="mini" onClick={() => setExpandedId(expandedId === shipment.shipmentId ? '' : shipment.shipmentId)}>{expandedId === shipment.shipmentId ? 'Close' : 'Details'}</button>
-                    {canEdit && <button className="mini" onClick={() => editShipment(shipment)}>Edit</button>}
-                    {canDelete && <button className="mini danger" onClick={() => confirmDeleteShipment(shipment)}>Delete</button>}
+                    <Button variant="secondary" size="sm" className="mini" onClick={() => setExpandedId(expandedId === shipment.shipmentId ? '' : shipment.shipmentId)}>{expandedId === shipment.shipmentId ? 'Close' : 'Details'}</Button>
+                    {canEdit && <Button variant="secondary" size="sm" className="mini" onClick={() => editShipment(shipment)}>Edit</Button>}
+                    {canDelete && <Button variant="destructive" size="sm" className="mini danger" onClick={() => confirmDeleteShipment(shipment)}>Delete</Button>}
                     {!canEdit && !canDelete && <span className="locked-label">Locked</span>}
                   </td>
                 </tr>
@@ -7148,8 +7150,8 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
                 <td>{partner.serviceType}</td>
                 <td>{partner.notes}</td>
                 <td className="row-actions">
-                  {canEdit && <button className="mini" onClick={() => { setPartnerForm(partner); setEditingPartnerId(partner.id); }}>Edit</button>}
-                  {canDelete && <button className="mini danger" onClick={() => confirmDeletePartner(partner)}>Delete</button>}
+                  {canEdit && <Button variant="secondary" size="sm" className="mini" onClick={() => { setPartnerForm(partner); setEditingPartnerId(partner.id); }}>Edit</Button>}
+                  {canDelete && <Button variant="destructive" size="sm" className="mini danger" onClick={() => confirmDeletePartner(partner)}>Delete</Button>}
                   {!canEdit && !canDelete && <span className="locked-label">Locked</span>}
                 </td>
               </tr>
@@ -7199,7 +7201,7 @@ function OrderTimeline({ order, events, addOrderTimelineNote }) {
       </div>
       <form className="timeline-note-form" onSubmit={submitNote}>
         <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add timeline note" />
-        <button type="submit">Add note</button>
+        <Button variant="primary" type="submit">Add note</Button>
       </form>
     </div>
   );
@@ -7305,7 +7307,7 @@ function Finance({ financeRecords, orders, customers, shipments, procurementRequ
     <section className="page-stack">
       <PageHeader eyebrow="Finance" title="Profit center" description="Consolidate real revenue, acquisition cost, freight, duties, payments, invoices, and net margin.">
         <div className="toolbar">
-          <button type="button" onClick={onOpenTax}><FileText size={16} /> Tax Workbench</button>
+          <Button variant="secondary" type="button" onClick={onOpenTax}><FileText size={16} /> Tax Workbench</Button>
           <input className="search" placeholder="Search finance records" value={query} onChange={(event) => setQuery(event.target.value)} />
           <select value={paymentFilter} onChange={(event) => setPaymentFilter(event.target.value)}>
             <option>All</option>
@@ -7372,11 +7374,11 @@ function Finance({ financeRecords, orders, customers, shipments, procurementRequ
             </select>
           </Field>
           <Field label="Due Date"><input type="date" value={form.dueDate} onChange={(event) => setForm({ ...form, dueDate: event.target.value })} /></Field>
-          {termsDueDate && <button type="button" className="secondary" onClick={() => setForm((current) => ({ ...current, dueDate: termsDueDate }))}>Use credit terms: {termsDueDate}</button>}
+          {termsDueDate && <Button variant="secondary" type="button" className="secondary" onClick={() => setForm((current) => ({ ...current, dueDate: termsDueDate }))}>Use credit terms: {termsDueDate}</Button>}
           <Field label="Notes"><textarea value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></Field>
           <div className="form-actions">
-            <button type="submit">{editingId ? 'Save finance record' : 'Create finance record'}</button>
-            {editingId && <button type="button" className="secondary" onClick={() => { setForm(blankFinanceRecord); setEditingId(''); }}>Cancel</button>}
+            <Button variant="primary" type="submit">{editingId ? 'Save finance record' : 'Create finance record'}</Button>
+            {editingId && <Button variant="secondary" type="button" className="secondary" onClick={() => { setForm(blankFinanceRecord); setEditingId(''); }}>Cancel</Button>}
           </div>
         </form></RecordEntry>
       )}
@@ -7390,7 +7392,7 @@ function Finance({ financeRecords, orders, customers, shipments, procurementRequ
       )}
       <div className="table-shell">
         <table>
-          <thead><tr><th>Order</th><th>Customer</th><th>Revenue</th><th>Total Cost</th><th>Gross Profit</th><th>Net Profit</th><th>Margin</th><th>Paid</th><th>Pending</th><th>Payment</th><th>Invoice</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Order</th><th>Customer</th><th className="numeric">Revenue</th><th className="numeric">Total Cost</th><th className="numeric">Gross Profit</th><th className="numeric">Net Profit</th><th className="numeric">Margin</th><th className="numeric">Paid</th><th className="numeric">Pending</th><th>Payment</th><th>Invoice</th><th>Actions</th></tr></thead>
           <tbody>
             {table.rows.map((record) => {
               const order = orders.find((item) => item.id === record.orderId);
@@ -7399,18 +7401,18 @@ function Finance({ financeRecords, orders, customers, shipments, procurementRequ
                 <tr key={record.id} className={record.netProfit < 0 ? 'row-attention' : ''}>
                   <td>{order?.orderNumber || 'Unlinked'}</td>
                   <td>{customer?.name || order?.customerName || 'Unlinked'}</td>
-                  <td>{money.format(record.totalSaleAmount)}</td>
-                  <td>{money.format(record.totalCost)}</td>
-                  <td>{money.format(record.grossProfit)}</td>
-                  <td>{money.format(record.netProfit)}</td>
+                  <td className="numeric">{money.format(record.totalSaleAmount)}</td>
+                  <td className="numeric">{money.format(record.totalCost)}</td>
+                  <td className="numeric">{money.format(record.grossProfit)}</td>
+                  <td className="numeric">{money.format(record.netProfit)}</td>
                   <td>{record.marginPercentage.toFixed(1)}%</td>
-                  <td>{money.format(record.amountPaid)}</td>
-                  <td>{money.format(record.amountPending)}</td>
+                  <td className="numeric">{money.format(record.amountPaid)}</td>
+                  <td className="numeric">{money.format(record.amountPending)}</td>
                   <td><StatusBadge status={record.paymentStatus} /></td>
                   <td><StatusBadge status={record.invoiceStatus} /></td>
                   <td className="row-actions">
-                    {canEdit && <button className="mini" onClick={() => { setForm(record); setEditingId(record.id); }}>Edit</button>}
-                    {canEdit && <button className="mini danger" onClick={() => confirmDelete(record)}>Delete</button>}
+                    {canEdit && <Button variant="secondary" size="sm" className="mini" onClick={() => { setForm(record); setEditingId(record.id); }}>Edit</Button>}
+                    {canEdit && <Button variant="destructive" size="sm" className="mini danger" onClick={() => confirmDelete(record)}>Delete</Button>}
                   </td>
                 </tr>
               );
@@ -7503,7 +7505,7 @@ function DocumentVault({ documents, uploadDocument, openDocument, deleteDocument
           <Field label="Linked Module"><select value={form.linkedModule} onChange={(event) => setForm({ ...form, linkedModule: event.target.value })}><option value="">General document</option>{['Orders', 'Customers', 'Shipments', 'Procurement', 'Finance', 'Inventory', 'Vehicle Imports'].map((module) => <option key={module}>{module}</option>)}</select></Field>
           <Field label="Linked Record ID"><input value={form.linkedRecordId} onChange={(event) => setForm({ ...form, linkedRecordId: event.target.value })} placeholder="Order UUID, customer ID, shipment ID..." /></Field>
           <Field label="Notes"><textarea value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></Field>
-          <div className="form-actions"><button type="submit" disabled={busy}>{busy ? 'Uploading securely...' : 'Upload document'}</button></div>
+          <div className="form-actions"><Button variant="primary" loading={busy} type="submit" disabled={busy}>{busy ? 'Uploading securely...' : 'Upload document'}</Button></div>
         </form></RecordEntry>
       )}
       {message && <div className={`app-message ${message.includes('uploaded') ? '' : 'error'}`}>{message}</div>}
@@ -7518,8 +7520,8 @@ function DocumentVault({ documents, uploadDocument, openDocument, deleteDocument
               <time>{new Date(item.uploadedAt).toLocaleString()}</time>
             </div>
             <div className="row-actions">
-              <button className="mini" onClick={() => openFile(item)}><ExternalLink size={15} /> Open</button>
-              {canEdit && <button className="mini danger" onClick={() => confirmDelete(item)}>Delete</button>}
+              <Button variant="secondary" size="sm" className="mini" onClick={() => openFile(item)}><ExternalLink size={15} /> Open</Button>
+              {canEdit && <Button variant="destructive" size="sm" className="mini danger" onClick={() => confirmDelete(item)}>Delete</Button>}
             </div>
           </article>
         ))}
@@ -7780,10 +7782,10 @@ function Reports({ vehicles, orders, customers, shipments, procurementRequests, 
               <p>{report.summary}</p>
             </div>
             <div className="report-actions">
-              <button onClick={() => exportCsv(report)}>Export CSV</button>
-              <button onClick={() => openPdf(reportPdfModel(report.title, report.slug, report.columns, report.rows, [
+              <Button variant="secondary" onClick={() => exportCsv(report)}>Export CSV</Button>
+              <Button variant="secondary" onClick={() => openPdf(reportPdfModel(report.title, report.slug, report.columns, report.rows, [
                 ['Revenue', money.format(totals.revenue)], ['Profit', money.format(totals.profit)], ['Freight', money.format(totals.freightCost)], ['Inventory value', money.format(totals.inventoryValue)],
-              ]))}>Export PDF</button>
+              ]))}>Export PDF</Button>
             </div>
           </article>
         ))}
@@ -8182,9 +8184,9 @@ function AiAssistant({
               <h2>Velora AI COO</h2>
             </div>
           </div>
-          <button className="ai-close" onClick={onClose} aria-label="Close assistant">
+          <Button variant="icon" className="ai-close" onClick={onClose} aria-label="Close assistant">
             <X size={19} />
-          </button>
+          </Button>
         </header>
 
         <div className="ai-role-notice">
@@ -8194,9 +8196,9 @@ function AiAssistant({
 
         <div className="ai-quick-actions">
           {aiQuickPrompts.map((prompt) => (
-            <button key={prompt} onClick={() => askAssistant(prompt)} disabled={loading}>
+            <Button variant="secondary" key={prompt} onClick={() => askAssistant(prompt)} disabled={loading}>
               {prompt}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -8226,10 +8228,10 @@ function AiAssistant({
                   <strong>{action.title}</strong>
                   <p>{action.description}</p>
                 </div>
-                <button onClick={() => reviewAction(action)}>
+                <Button variant="secondary" onClick={() => reviewAction(action)}>
                   {action.requiresConfirmation && <AlertTriangle size={15} />}
                   {action.requiresConfirmation ? 'Review and confirm' : `Open ${action.module}`}
-                </button>
+                </Button>
               </article>
             ))}
           </div>
@@ -8243,9 +8245,9 @@ function AiAssistant({
             maxLength={1500}
             rows={3}
           />
-          <button type="submit" disabled={loading || !question.trim()} aria-label="Send question">
+          <Button variant="icon" type="submit" loading={loading} disabled={loading || !question.trim()} aria-label="Send question">
             <Send size={18} />
-          </button>
+          </Button>
         </form>
         <small className="ai-disclaimer">
           Suggestions can be incomplete. Review operational and financial decisions before acting.
@@ -8581,7 +8583,7 @@ function App() {
         {error && (
           <div className="app-message error retry-message" role="alert">
             <span>{error}</span>
-            <button onClick={refreshRecords}>Retry</button>
+            <Button variant="secondary" onClick={refreshRecords}>Retry</Button>
           </div>
         )}
         {profileError && <div className="app-message error">{profileError}</div>}

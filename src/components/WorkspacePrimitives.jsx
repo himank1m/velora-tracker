@@ -27,3 +27,22 @@ export function OrderFlow({ stages }) {
     <ul>{stages.map((item, i) => <li key={item.name}><i style={{background: 'var(--flow-' + (i % 5) + ')'}} />{item.name} <b>{item.value}</b></li>)}</ul></> : <small>No orders recorded yet</small>}
   </div>;
 }
+
+export function StatusPill({ value }) {
+  return <span className={`status-pill status-${String(value || 'default').toLowerCase().replace(/\s+/g, '-')}`}>{value || 'Unknown'}</span>;
+}
+
+export function MetricCard({ icon: Icon, label, value, detail, tone = '' }) {
+  return (
+    <article className={`metric-card ${tone}`}>
+      <span><Icon size={18} /></span>
+      <div>
+        <p>{label}</p>
+        <div className="metric-card-value">
+          <strong>{value}</strong>
+          {detail && <small>{detail}</small>}
+        </div>
+      </div>
+    </article>
+  );
+}

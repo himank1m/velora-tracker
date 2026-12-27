@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
@@ -394,7 +395,7 @@ function KnowledgeHub({ user, profile, companyId, documents = [], canEdit = fals
             <label><span>Tags</span><input value={articleForm.tags} onChange={(event) => setArticleForm((value) => ({ ...value, tags: event.target.value }))} placeholder="policy, export, safety" /></label>
           </div>
           <label><span>Linked document</span><select value={articleForm.linkedDocumentId} onChange={(event) => setArticleForm((value) => ({ ...value, linkedDocumentId: event.target.value }))}><option value="">No document</option>{documents.map((document) => <option key={document.id} value={document.id}>{document.fileName}</option>)}</select></label>
-          <button type="submit" disabled={!canEdit}>Save article</button>
+          <Button variant="primary" type="submit" disabled={!canEdit}>Save article</Button>
         </form>
 
         <form className="knowledge-panel knowledge-form" onSubmit={saveSop}>
@@ -409,7 +410,7 @@ function KnowledgeHub({ user, profile, companyId, documents = [], canEdit = fals
             <span>Related modules</span>
             <div>{sopModules.map((module) => <button type="button" className={(sopForm.relatedModules || []).includes(module) ? 'active' : ''} key={module} onClick={() => toggleSopModule(module)}>{module}</button>)}</div>
           </div>
-          <button type="submit" disabled={!canEdit}>Save SOP</button>
+          <Button variant="primary" type="submit" disabled={!canEdit}>Save SOP</Button>
         </form>
 
         <form className="knowledge-panel knowledge-form" onSubmit={saveTraining}>
@@ -423,7 +424,7 @@ function KnowledgeHub({ user, profile, companyId, documents = [], canEdit = fals
           </div>
           <label><span>Estimated time</span><input value={trainingForm.estimatedTime} onChange={(event) => setTrainingForm((value) => ({ ...value, estimatedTime: event.target.value }))} placeholder="45 minutes" /></label>
           <label><span>Linked document</span><select value={trainingForm.linkedDocumentId} onChange={(event) => setTrainingForm((value) => ({ ...value, linkedDocumentId: event.target.value }))}><option value="">No document</option>{documents.map((document) => <option key={document.id} value={document.id}>{document.fileName}</option>)}</select></label>
-          <button type="submit" disabled={!canEdit}>Save training</button>
+          <Button variant="primary" type="submit" disabled={!canEdit}>Save training</Button>
         </form>
 
         <form className="knowledge-panel knowledge-form" onSubmit={saveDecision}>
@@ -437,7 +438,7 @@ function KnowledgeHub({ user, profile, companyId, documents = [], canEdit = fals
             <label><span>Department</span><select value={decisionForm.relatedDepartment} onChange={(event) => setDecisionForm((value) => ({ ...value, relatedDepartment: event.target.value }))}>{knowledgeCategories.map((category) => <option key={category}>{category}</option>)}</select></label>
           </div>
           <label><span>Related project</span><input value={decisionForm.relatedProject} onChange={(event) => setDecisionForm((value) => ({ ...value, relatedProject: event.target.value }))} /></label>
-          <button type="submit" disabled={!canEdit}>Save decision</button>
+          <Button variant="primary" type="submit" disabled={!canEdit}>Save decision</Button>
         </form>
       </section>
 
@@ -455,7 +456,7 @@ function KnowledgeHub({ user, profile, companyId, documents = [], canEdit = fals
           {selectedArticle && (
             <form className="knowledge-form compact" onSubmit={saveRevision}>
               <label><span>Change notes</span><input value={revisionForm.changeNotes} onChange={(event) => setRevisionForm((value) => ({ ...value, changeNotes: event.target.value }))} /></label>
-              <button type="submit"><History size={16} />Add revision</button>
+              <Button variant="primary" type="submit"><History size={16} />Add revision</Button>
             </form>
           )}
           <div className="revision-list">

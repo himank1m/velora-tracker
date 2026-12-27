@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -226,13 +227,13 @@ export default function AiOperatingSystemCenter({
               'Which department needs attention?',
               'Which supplier is underperforming?',
               'Which project is at risk?',
-            ].map((item) => <button type="button" key={item} onClick={() => askBoard(item)}>{item}</button>)}
+            ].map((item) => <Button variant="secondary" type="button" key={item} onClick={() => askBoard(item)}>{item}</Button>)}
           </div>
           <label className="aios-command-input">
             <MessageSquareText size={17} />
             <input value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && askBoard()} />
           </label>
-          <button className="aios-primary-button" type="button" onClick={() => askBoard()}><Sparkles size={16} />Ask board</button>
+          <Button variant="primary" className="aios-primary-button" type="button" onClick={() => askBoard()}><Sparkles size={16} />Ask board</Button>
           <div className="aios-answer">
             <strong>Board response</strong>
             <p>{answer || intelligence.answerQuestion(question)}</p>
@@ -306,7 +307,7 @@ export default function AiOperatingSystemCenter({
                 <strong>{item.title}</strong>
                 <p>{item.reason}</p>
                 <footer>
-                  <button type="button" onClick={() => onNavigate?.(item.module)}>{item.module}</button>
+                  <Button variant="secondary" type="button" onClick={() => onNavigate?.(item.module)}>{item.module}</Button>
                   <em><ShieldCheck size={13} /> Approval required</em>
                 </footer>
               </article>

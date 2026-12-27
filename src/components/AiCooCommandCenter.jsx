@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -194,9 +195,9 @@ function InsightCard({ item, onNavigate, compact = false }) {
         )}
         <Confidence value={item.confidence} />
       </div>
-      <button onClick={() => onNavigate(item.module)} title={`Open ${item.module}`}>
+      <Button variant="icon" onClick={() => onNavigate(item.module)} title={`Open ${item.module}`}>
         <ArrowUpRight size={16} />
-      </button>
+      </Button>
     </article>
   );
 }
@@ -262,14 +263,14 @@ function TaskBoard({ tasks, onStatus, onNavigate }) {
                 </div>
                 <small>{task.expectedImpact}</small>
                 <footer>
-                  <button onClick={() => onNavigate(task.module)}>{task.module}<ChevronRight size={13} /></button>
+                  <Button variant="secondary" onClick={() => onNavigate(task.module)}>{task.module}<ChevronRight size={13} /></Button>
                   {task.status !== 'Completed' ? (
-                    <button onClick={() => onStatus(task, task.status === 'In Progress' ? 'Completed' : 'In Progress')}>
+                    <Button variant="secondary" onClick={() => onStatus(task, task.status === 'In Progress' ? 'Completed' : 'In Progress')}>
                       {task.status === 'In Progress' ? <CheckCircle2 size={14} /> : <Clock3 size={14} />}
                       {task.status === 'In Progress' ? 'Complete' : 'Start'}
-                    </button>
+                    </Button>
                   ) : (
-                    <button onClick={() => onStatus(task, 'Open')}><RefreshCw size={14} /> Reopen</button>
+                    <Button variant="secondary" onClick={() => onStatus(task, 'Open')}><RefreshCw size={14} /> Reopen</Button>
                   )}
                 </footer>
               </article>
@@ -457,7 +458,7 @@ export default function AiCooCommandCenter({
             <strong>{intelligence.criticalIssues.length}</strong>
             <small>high-priority issues</small>
           </div>
-          <button onClick={onOpenChat}><Bot size={17} /> Ask AI COO</button>
+          <Button variant="secondary" onClick={onOpenChat}><Bot size={17} /> Ask AI COO</Button>
         </div>
       </header>
 

@@ -31,7 +31,7 @@ export const themePresets = [
       panelSolid: '#ffffff',
       panelElevated: '#ffffff',
       ink: '#101827',
-      muted: '#64748b',
+      muted: '#526177',
       nav: 'rgba(255, 255, 255, .92)',
       accent: '#126d5e',
       info: '#356776',
@@ -103,7 +103,7 @@ export const themePresets = [
       panelSolid: '#ffffff',
       panelElevated: '#f9fafb',
       ink: '#111827',
-      muted: '#6b7280',
+      muted: '#526177',
       nav: 'rgba(255, 255, 255, .94)',
       accent: '#475569',
       info: '#64748b',
@@ -139,7 +139,7 @@ export const themePresets = [
       panelSolid: '#ffffff',
       panelElevated: '#f3f9ff',
       ink: '#0f172a',
-      muted: '#64748b',
+      muted: '#526177',
       nav: 'rgba(248, 251, 255, .94)',
       accent: '#0ea5e9',
       info: '#0284c7',
@@ -255,7 +255,7 @@ export function applyAppearanceTheme(appearance) {
   root.style.setProperty('--blue', accent);
   root.style.setProperty('--accent', accent);
   const outlineColor = normalized.outlineMode === 'Custom' ? normalized.outlineColor
-    : normalized.outlineMode === 'Accent' ? accent : 'color-mix(in srgb, var(--ink) 42%, var(--panel-solid))';
+    : normalized.outlineMode === 'Accent' ? accent : 'var(--border-standard)';
   root.style.setProperty('--box-outline-color', outlineColor);
   root.style.setProperty('--box-outline-width', normalized.outlineWidth + 'px');
   root.style.setProperty('--accent-strong', accent);

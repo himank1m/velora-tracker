@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bell,
@@ -327,7 +328,7 @@ function PortalCenter({
           <label><span>Linked record</span><select value={userForm.linkedRecordId} onChange={(event) => setUserForm((value) => ({ ...value, linkedRecordId: event.target.value }))}><option value="">Choose record</option>{linkedOptions(userForm.portalType).map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
           <label><span>Status</span><select value={userForm.status} onChange={(event) => setUserForm((value) => ({ ...value, status: event.target.value }))}>{portalStatuses.map((status) => <option key={status}>{status}</option>)}</select></label>
           <label><span>Notes</span><textarea value={userForm.notes} onChange={(event) => setUserForm((value) => ({ ...value, notes: event.target.value }))} /></label>
-          <button type="submit" disabled={!canManage}><UserPlus size={16} />Save portal user</button>
+          <Button variant="primary" type="submit" disabled={!canManage}><UserPlus size={16} />Save portal user</Button>
         </form>
 
         <form className="portal-panel portal-form" onSubmit={savePortalNotice}>
@@ -338,7 +339,7 @@ function PortalCenter({
           <label><span>Notice type</span><select value={noticeForm.noticeType} onChange={(event) => setNoticeForm((value) => ({ ...value, noticeType: event.target.value }))}>{portalNoticeTypes.map((type) => <option key={type}>{type}</option>)}</select></label>
           <label><span>Title</span><input value={noticeForm.title} onChange={(event) => setNoticeForm((value) => ({ ...value, title: event.target.value }))} /></label>
           <label><span>Message</span><textarea value={noticeForm.message} onChange={(event) => setNoticeForm((value) => ({ ...value, message: event.target.value }))} /></label>
-          <button type="submit" disabled={!canManage}><Send size={16} />Publish notice</button>
+          <Button variant="primary" type="submit" disabled={!canManage}><Send size={16} />Publish notice</Button>
         </form>
 
         <div className="portal-panel">

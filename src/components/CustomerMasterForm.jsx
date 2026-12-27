@@ -1,3 +1,4 @@
+import Button from './Button';
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeft, ChevronRight, Save, X } from 'lucide-react';
 import { customerStages, normalizeCustomerDraft, validateCustomerDraft, findCustomerMatches } from '../services/customerMaster.mjs';
@@ -57,7 +58,7 @@ export default function CustomerMasterForm({ customer, customers, types, ratings
 
   return <dialog className="customer-master" ref={dialogRef} aria-labelledby="customer-master-title" onCancel={(e) => { e.preventDefault(); if (!pending) onClose(); }}>
     <div className="customer-master-head"><div><p className="eyebrow">Customer master</p><h2 id="customer-master-title">{editing ? 'Edit customer' : 'Add customer'}</h2></div>
-      <button type="button" disabled={pending} onClick={onClose} aria-label="Close customer form" title="Close customer form"><X size={18} /></button>
+      <Button variant="icon" type="button" disabled={pending} onClick={onClose} aria-label="Close customer form" title="Close customer form"><X size={18} /></Button>
     </div>
     <nav aria-label="Customer form sections">{sections.map((label) => <button type="button" key={label} disabled={pending}
       aria-current={section === label ? 'step' : undefined} onClick={() => setSection(label)}>{label}</button>)}</nav>
@@ -111,11 +112,11 @@ export default function CustomerMasterForm({ customer, customers, types, ratings
       </fieldset>
       {message && <p className="customer-master-error" role="alert">{message}</p>}
       <footer>
-        {section === 'Identity' ? <button type="button" disabled={pending} onClick={onClose}>Cancel</button> :
-          <button type="button" disabled={pending} onClick={() => setSection(sections[sections.indexOf(section) - 1])}><ArrowLeft size={16} /> Back</button>}
-        <button type="submit" disabled={pending} className="customer-master-primary">
+        {section === 'Identity' ? <Button variant="secondary" type="button" disabled={pending} onClick={onClose}>Cancel</Button> :
+          <Button variant="secondary" type="button" disabled={pending} onClick={() => setSection(sections[sections.indexOf(section) - 1])}><ArrowLeft size={16} /> Back</Button>}
+        <Button variant="primary" type="submit" disabled={pending} className="customer-master-primary">
           {section === sections.at(-1) ? <><Save size={16} />{pending ? 'Saving...' : 'Save customer'}</> : <>Continue <ChevronRight size={16} /></>}
-        </button>
+        </Button>
       </footer>
     </form>
   </dialog>;

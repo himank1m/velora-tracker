@@ -28,8 +28,18 @@ if (!['localhost', '127.0.0.1'].includes(new URL(base).hostname)) throw Error('L
     await page.goto(base + '/app');
     await page.getByRole('button', { name: 'Continue as Guest' }).click();
     const nav = page.locator('nav[aria-label="Workspace modules"]');
+    await nav.locator('button[title]').first().waitFor();
     const pages = await nav.locator('button[title]').evaluateAll((buttons) => buttons.map((b) => b.title));
-    for (const width of [1440, 1024, 820, 390]) {
+    if (pages.length < 10) throw Error('Workspace navigation did not load');
+    for (const width of [1920, 1440, 1280, 1024, 820, 390]) {
+      // Exercise a light preset before returning to graphite for mobile.
+      if (width === 1440 || width === 1024) {
+        const theme = width === 1440 ? 'velora-light' : 'velora-dark';
+        await page.getByRole('button', { name: 'Account and appearance' }).click();
+        await page.getByLabel('Workspace theme').selectOption(theme);
+        await page.waitForFunction(id => document.documentElement.dataset.themePreset === id, theme);
+        await page.keyboard.press('Escape');
+      }
       const thumbnails = [];
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       for (const name of pages) {
@@ -37,13 +47,19 @@ if (!['localhost', '127.0.0.1'].includes(new URL(base).hostname)) throw Error('L
         await nav.getByRole('button', { name, exact: true }).click();
         await page.waitForFunction((title) => document.querySelector('.page-title h1')?.textContent === title && !document.querySelector('main > .page-skeleton'), name);
         const overflow = await page.evaluate(() => {
+          for (const el of document.querySelectorAll('main [data-action]')) {
+            if (!el.getClientRects().length) continue;
+            if (!el.textContent.trim() && !el.getAttribute('aria-label') && !el.title) return 'unnamed action';
+            const style = getComputedStyle(el);
+            if (el.offsetHeight < parseFloat(style.getPropertyValue('--control-' + el.dataset.size))) return 'short action ' + el.textContent;
+          }
           if (document.documentElement.scrollWidth <= innerWidth + 1) return '';
           return [...document.querySelectorAll('main *')].filter((x) => x.getBoundingClientRect().right > innerWidth + 2 && !x.closest('.table-shell')).slice(0, 6).map(x => x.className || x.tagName).join(', ') || 'document';
         });
         if (overflow) issues.push(name + ' @' + width + ': ' + overflow);
         if (width === 1440 || width === 390) {
           const data = await page.screenshot({ type: 'jpeg', quality: 48 });
-          if (name === 'Command Center') await fs.writeFile(path.join(out, 'dashboard-' + width + '.jpg'), data);
+          if (['Command Center', 'Inventory', 'Payroll', 'Settings'].includes(name)) await fs.writeFile(path.join(out, name + '-' + width + '.jpg'), data);
           thumbnails.push([name, data.toString('base64')]);
         }
       }
