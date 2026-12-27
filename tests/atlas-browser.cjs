@@ -1,0 +1,68 @@
+const {chromium}=require('@playwright/test');
+const assert=require('node:assert/strict');
+const origin='http://127.0.0.1:4184';
+(async()=>{
+ const browser=await chromium.launch();
+ const page=await browser.newPage({viewport:{width:1366,height:860}});
+ page.setDefaultTimeout(9000);
+ const errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ const box=page.locator('section.atlas');
+ const click=name=>box.getByRole('button',{name,exact:true}).first().click();
+ const fill=(name,v)=>box.locator('[name="'+name+'"]').fill(v);
+ const select=(name,v)=>box.locator('[name="'+name+'"]').selectOption(v);
+ const save=()=>box.locator('form button[type=submit]').click();
+ const snapshot=async name=>{
+   if(process.env.ATLAS_SHOTS)await page.screenshot({path:process.env.ATLAS_SHOTS+'/atlas-'+name+'.png'});
+ };
+ try{
+  await page.goto(origin+'/app');
+  await page.getByRole('button',{name:'Continue as Guest'}).click();
+  await page.getByRole('button',{name:'Inventory',exact:true}).click();
+  await page.getByText('Open ATLAS').click();
+  for(const [id,name,parent] of [['PORT','Port A',''],['YARD','Yard A',''],['SHOW','Showroom A','YARD']]){
+    await click('New location');await fill('id',id);await fill('name',name);await fill('type','Custom site');
+    if(parent)await select('parent',parent);
+    await fill('lat',String(20+name.length));await fill('lng',String(70+name.length));await save();
+    await box.getByRole('heading',{name,exact:true}).waitFor();
+  }
+  for(const [id,name] of [['CAR','Demo sedan'],['PC','Laptop']]){
+    await click('Register asset');await fill('id',id);await fill('name',name);await fill('category',id==='CAR'?'Vehicle':'Equipment');
+    await select('location','PORT');await save();
+    await page.waitForFunction(()=>document.querySelector('.atlas-code canvas')?.width>0 && document.querySelector('.atlas-code canvas')?.width!==300);
+  }
+  await click('New movement');await select('origin','PORT');await select('destination','YARD');await fill('reason','Unload');
+  await fill('eta','2020-01-01T12:00');await click('Select all');await save();
+  const transition=async status=>{await click(status);await save();if(status==='Completed')await page.getByRole('button',{name:'Confirm location'}).click()};
+  await transition('Approved');await transition('Dispatched');
+  await box.getByText(/Exceptions · 2/).click();await click('Review');await select('status','Resolved');await fill('reason','Carrier contacted');await save();
+  await box.getByText("Exceptions · 1",{exact:true}).waitFor();
+  await click('Movements');await box.locator('.atlas-row').first().click();
+  await transition('Received');await transition('Completed');
+  await click('New movement');await select('origin','YARD');await select('destination','SHOW');await fill('reason','Display');await box.getByLabel(/CAR · Demo/).check();await save();
+  for(const s of ['Approved','Dispatched','In transit','Arrived','Received','Completed'])await transition(s);
+  await click('Demo sedan');await box.getByText('Asset journey').waitFor();
+  assert.equal(await box.locator('.atlas-timeline li').count(),14);
+  await snapshot('journey');
+  await click('Locations');await box.locator('.atlas-tree button').filter({hasText:'Yard A'}).click();await snapshot('locations');
+  await click('Start audit');await save();await click('Verify assets');await click('Select all');await save();
+  await box.getByText('Expected 1 · Verified 1 · Unexpected 1').waitFor();
+  await click('Close audit');await save();
+  await click('Assets');await box.getByPlaceholder('Scan ID + Enter').fill('CAR');await page.keyboard.press('Enter');
+  await box.getByText('Yard A / Showroom A',{exact:true}).waitFor();
+  await click('Transfer custody');await fill('name','Display team');await fill('reason','Handover');await save();
+  await box.getByText('Display team').first().waitFor();
+  await click('Reports');const download=page.waitForEvent('download');await click('Export CSV');assert.match((await download).suggestedFilename(),/csv$/);
+  await page.reload();await page.getByRole('button',{name:'ATLAS',exact:true}).click();
+  await box.getByText('Registered assets').waitFor();await snapshot('overview');
+  await page.setViewportSize({width:390,height:844});
+  for(const name of ['Overview','Locations','Assets','Movements','Audits','Reports']){
+    await click(name);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' overflow');
+  }
+  assert.deepEqual(errors,[]);
+  console.log('ATLAS passed: nested sites, labels, bulk dispatch, delay resolution, two journeys, audit mismatch, custody, CSV, reload and mobile.');
+ }catch(e){console.log(errors,(await box.innerText({timeout:1500}).catch(()=>'' )).slice(0,450));throw e}
+ finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

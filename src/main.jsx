@@ -67,6 +67,7 @@ import {
 } from 'recharts';
 import { isSupabaseConfigured, supabase, supabaseConfigError } from './supabaseClient';
 import AppErrorBoundary from './components/AppErrorBoundary';
+const AtlasCenter = React.lazy(() => import('./components/AtlasCenter'));
 const AiCooCommandCenter = React.lazy(() => import('./components/AiCooCommandCenter'));
 const AiOperatingSystemCenter = React.lazy(() => import('./components/AiOperatingSystemCenter'));
 const CommunicationCenter = React.lazy(() => import('./components/CommunicationCenter'));
@@ -389,11 +390,11 @@ const pendingOAuthRoleKey = 'velora-pending-oauth-role';
 const pendingAuthErrorKey = 'velora-pending-auth-error';
 const guestSessionKey = 'velora-guest-session';
 const guestRecordsKey = 'velora-guest-records';
-const pages = ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Procurement', 'Inventory', 'Orders', 'Quotes', 'Customers', 'Portals', 'Employees', 'Payroll', 'Communication', 'Shipments', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Finance', 'Tax Workbench', 'Documents', 'Knowledge Hub', 'Timeline', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'User Management', 'Release Notes', 'Launch Readiness', 'Audit Logs'];
+const pages = ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Procurement', 'Inventory', 'ATLAS', 'Orders', 'Quotes', 'Customers', 'Portals', 'Employees', 'Payroll', 'Communication', 'Shipments', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Finance', 'Tax Workbench', 'Documents', 'Knowledge Hub', 'Timeline', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'User Management', 'Release Notes', 'Launch Readiness', 'Audit Logs'];
 const navGroups = [
   { label: 'Workspace', pages: ['Command Center', 'Alerts Center', 'Notifications', 'Projects'] },
   { label: 'Commercial', pages: ['Orders', 'Quotes', 'Customers', 'Portals', 'Ecosystem', 'Marketplace'] },
-  { label: 'Supply chain', pages: ['Procurement', 'Inventory', 'Shipments', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Timeline'] },
+  { label: 'Supply chain', pages: ['Procurement', 'Inventory', 'ATLAS', 'Shipments', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Timeline'] },
   { label: 'People', pages: ['Employees', 'Payroll', 'Communication'] },
   { label: 'Intelligence', pages: ['Finance', 'Tax Workbench', 'Reports', 'AI COO', 'AIOS', 'Digital Twin', 'Time Machine', 'Strategic War Room'] },
   { label: 'Resources', pages: ['Documents', 'Knowledge Hub', 'Onboarding', 'Product Tour', 'Showcase', 'Release Notes'] },
@@ -414,6 +415,7 @@ const navIcons = {
   Projects: ClipboardList,
   Procurement: ClipboardList,
   Inventory: Boxes,
+  ATLAS: Network,
   Orders: ClipboardList,
   Quotes: FileText,
   Customers: Users,
@@ -1969,8 +1971,8 @@ function createPermissions(role) {
   const allowedPagesByRole = {
     CEO: pages,
     'Company Manager': pages.filter((page) => page !== 'User Management'),
-    'Logistics Manager': ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Shipments', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Documents', 'Knowledge Hub', 'Timeline', 'Alerts Center', 'Notifications', 'Settings', 'Release Notes'],
-    'Inventory Manager': ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Procurement', 'Inventory', 'Documents', 'Knowledge Hub', 'Alerts Center', 'Notifications', 'Settings', 'Release Notes'],
+    'Logistics Manager': ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'ATLAS', 'Shipments', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Documents', 'Knowledge Hub', 'Timeline', 'Alerts Center', 'Notifications', 'Settings', 'Release Notes'],
+    'Inventory Manager': ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Procurement', 'Inventory', 'ATLAS', 'Documents', 'Knowledge Hub', 'Alerts Center', 'Notifications', 'Settings', 'Release Notes'],
     'Finance Manager': ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Procurement', 'Quotes', 'Payroll', 'Finance', 'Tax Workbench', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Documents', 'Knowledge Hub', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'Release Notes'],
   };
   const allowedPages = allowedPagesByRole[normalizedRole] || [];
@@ -5629,7 +5631,7 @@ function Dashboard({ workspaceId, workspaceName, vehicles, orders, customers, sh
     </section>
   );
 }
-function Inventory({ vehicles, vehicleEvents = {}, saveVehicle, deleteVehicle, canEdit, canDelete }) {
+function Inventory({ onAtlas, vehicles, vehicleEvents = {}, saveVehicle, deleteVehicle, canEdit, canDelete }) {
   const confirm = useConfirm();
   const [query, setQuery] = useState('');
   const [locationFilter, setLocationFilter] = useState('All');
@@ -5718,6 +5720,7 @@ function Inventory({ vehicles, vehicleEvents = {}, saveVehicle, deleteVehicle, c
     <section className="page-stack">
       <PageHeader eyebrow="Inventory" title="Vehicle stock" description="Track available, reserved, and sold vehicles across Velora locations.">
         <div className="toolbar">
+          <Button type="button" onClick={onAtlas}><Network /> Open ATLAS</Button>
           <input className="search" placeholder="Search vehicles" value={query} onChange={(e) => setQuery(e.target.value)} />
           <select value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)}>
             <option>All</option>
@@ -8288,6 +8291,7 @@ function ScreenLoader({ label }) {
 }
 
 function App() {
+  const confirmAtlas = useConfirm();
   const [activePage, setActivePage] = useState('Command Center');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -8611,7 +8615,10 @@ function App() {
             {activePage === 'Strategic War Room' && <StrategicWarRoom userId={user.id} role={permissions.role} companyId={ecosystem.ready ? ecosystem.currentCompanyId : null} vehicles={vehicles} orders={orders} customers={customers} shipments={shipments} logisticsPartners={logisticsPartners} procurementRequests={procurementRequests} suppliers={suppliers} financeRecords={financeRecords} onNavigate={goToPage} canViewFinancials={permissions.canViewFinancials()} onScenariosChange={setStrategicScenarios} />}
             {activePage === 'Projects' && <ProjectManagementCenter user={user} profile={profile} companyId={ecosystem.ready ? ecosystem.currentCompanyId : null} employees={employees} documents={documents} canEdit={permissions.canManageProjects()} />}
             {activePage === 'Procurement' && <Procurement procurementRequests={procurementRequests} suppliers={suppliers} orders={orders} procurementTimelines={procurementTimelines} saveProcurementRequest={saveProcurementRequest} deleteProcurementRequest={deleteProcurementRequest} addProcurementTimelineNote={addProcurementTimelineNote} saveSupplier={saveSupplier} deleteSupplier={deleteSupplier} canEdit={permissions.canManageProcurement()} canDelete={permissions.canDeleteRecords('Procurement')} />}
-            {activePage === 'Inventory' && <Inventory vehicles={vehicles} vehicleEvents={vehicleEvents} saveVehicle={saveVehicle} deleteVehicle={deleteVehicle} canEdit={permissions.canManageInventory()} canDelete={permissions.canDeleteRecords('Inventory')} />}
+            {activePage === 'ATLAS' && <AtlasCenter key={JSON.stringify([user.id,ecosystem.currentCompanyId])}
+              company={ecosystem.currentCompanyId} ready={ecosystem.ready} guest={isGuestUser(user)} role={permissions.role}
+              vehicles={vehicles} shipments={shipments} exportCsv={exportCsv} confirm={confirmAtlas} />}
+            {activePage === 'Inventory' && <Inventory onAtlas={() => goToPage('ATLAS')} vehicles={vehicles} vehicleEvents={vehicleEvents} saveVehicle={saveVehicle} deleteVehicle={deleteVehicle} canEdit={permissions.canManageInventory()} canDelete={permissions.canDeleteRecords('Inventory')} />}
             {activePage === 'Orders' && <Orders orders={orders} saveOrder={saveOrder} deleteOrder={deleteOrder} updateOrderStatus={updateOrderStatus} vehicles={vehicles} customers={customers} orderTimelines={orderTimelines} addOrderTimelineNote={addOrderTimelineNote} canEdit={permissions.canManageOrders()} canDelete={permissions.canDeleteRecords('Orders')} />}
             {activePage === 'Quotes' && <Quotes quotes={quotes} saveQuote={saveQuote} deleteQuote={deleteQuote} vehicles={vehicles} customers={customers} canEdit={permissions.canManageQuotes()} canDelete={permissions.canDeleteRecords('Quotes')} />}
             {activePage === 'Customers' && <Customers customers={customers} orders={orders} quotes={quotes} canUseAccount={customerAccountReady} shipments={shipments} financeRecords={financeRecords} documents={documents} customerContacts={customerContacts} customerNotes={customerNotes} saveCustomer={saveCustomer} deleteCustomer={deleteCustomer} saveCustomerContact={saveCustomerContact} deleteCustomerContact={deleteCustomerContact} addCustomerNote={addCustomerNote} deleteCustomerNote={deleteCustomerNote} canEdit={permissions.canManageCustomers()} canDelete={permissions.canDeleteRecords('Customers')} />}

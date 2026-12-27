@@ -12,6 +12,7 @@
     "test:load": "playwright test --workers=10"
   },
   "dependencies": {
+    "@bwip-js/browser": "4.11.4",
     "@capacitor/android": "^7.0.0",
     "@capacitor/cli": "^7.0.0",
     "@capacitor/core": "^7.0.0",
