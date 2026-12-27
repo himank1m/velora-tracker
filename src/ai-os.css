@@ -59,7 +59,7 @@
   border: var(--stroke) solid color-mix(in srgb, var(--accent) 45%, transparent);
   border-radius: var(--radius-card);
   background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
+  color: var(--accent-ink, var(--accent));
 }
 
 .aios-metric small,
@@ -169,7 +169,7 @@
 .aios-executive-card header > strong,
 .aios-scorecard header b {
   margin-left: auto;
-  color: var(--accent);
+  color: var(--accent-ink, var(--accent));
   font-size: var(--type-section);
 }
 
@@ -310,7 +310,7 @@
 
 .aios-tabs button.active {
   background: color-mix(in srgb, var(--accent) 24%, transparent);
-  color: var(--accent);
+  color: var(--accent-ink, var(--accent));
 }
 
 .aios-briefing {
@@ -366,7 +366,7 @@
 }
 
 .aios-collaboration-list article > em {
-  color: var(--accent);
+  color: var(--accent-ink, var(--accent));
   font-style: normal;
   font-weight: var(--weight-bold);
   line-height: var(--leading-dense);
@@ -400,7 +400,7 @@
 }
 
 .aios-recommendation-list header b {
-  color: var(--accent);
+  color: var(--accent-ink, var(--accent));
 }
 
 .aios-recommendation-list footer {
@@ -423,7 +423,7 @@
 }
 
 .aios-boardroom span {
-  color: var(--accent);
+  color: var(--accent-ink, var(--accent));
   font-weight: var(--weight-bold);
 }
 
@@ -446,7 +446,7 @@
 .aios-governance-grid svg,
 .aios-memory-list svg {
   flex: 0 0 auto;
-  color: var(--accent);
+  color: var(--accent-ink, var(--accent));
 }
 
 .aios-severity.critical,

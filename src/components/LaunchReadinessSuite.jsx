@@ -1,3 +1,5 @@
+import { CalculatorSettings } from './Calculator';
+import { WorkspaceMark } from './WorkspacePrimitives';
 import Button from './Button';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -483,6 +485,8 @@ export function BackupRecoveryCenter({
 }
 
 export function SettingsCenter({
+  calculatorShortcut,
+  setCalculatorShortcut,
   theme,
   setTheme,
   appearance,
@@ -860,6 +864,8 @@ export function SettingsCenter({
 
   function resetThemeStudio() {
     resetAppearance?.();
+    setBranding({});
+    localStorage.removeItem('velora-branding-preferences');
     setNotice('Theme Studio reset to Velora defaults.');
   }
 
@@ -999,12 +1005,15 @@ export function SettingsCenter({
           </div>
         </Panel>
       </div>
+      <Panel eyebrow="Keyboard shortcuts" title="Calculator" description="Open or close the calculator from anywhere in your workspace.">
+        <CalculatorSettings shortcut={calculatorShortcut} onChange={setCalculatorShortcut} />
+      </Panel>
       </>}
       {settingsSection === 'Appearance' && <><Panel eyebrow="Branding" title="Workspace identity">
         <div className="preference-list brand-preferences">
           <label>
             <span>Workspace display name</span>
-            <input value={activeAppearance.displayName || branding.displayName || company?.name || ''} onChange={(event) => updateBranding('displayName', event.target.value)} />
+            <input placeholder={company?.name} value={activeAppearance.displayName ?? branding.displayName ?? ''} onChange={(event) => updateBranding('displayName', event.target.value)} />
           </label>
           <label>
             <span>Custom accent color</span>
@@ -1018,11 +1027,9 @@ export function SettingsCenter({
           </label>
           <div className="logo-manager">
             <div className="logo-preview">
-              {activeAppearance.logoUrl || branding.logoUrl ? (
-                <img src={activeAppearance.logoUrl || branding.logoUrl} alt="Workspace logo preview" />
-              ) : (
-                <span>{(activeAppearance.displayName || branding.displayName || company?.name || 'Velora').slice(0, 2).toUpperCase()}</span>
-              )}
+              <WorkspaceMark preview mode={activeAppearance.brandMode}
+                name={activeAppearance.displayName?.trim() || company?.name || 'Velora'}
+                logo={activeAppearance.logoUrl} />
             </div>
             <div className="logo-controls">
               <label>
@@ -1032,7 +1039,7 @@ export function SettingsCenter({
               <label>
                 <span>Hosted logo URL</span>
                 <input
-                  value={activeAppearance.logoUrl || branding.logoUrl || ''}
+                  value={activeAppearance.logoUrl ?? branding.logoUrl ?? ''}
                   onChange={(event) => {
                     updateAppearance?.({ logoUrl: event.target.value, brandMode: event.target.value ? 'Custom logo' : activeAppearance.brandMode });
                     updateBranding('logoUrl', event.target.value);
@@ -1087,7 +1094,7 @@ export function SettingsCenter({
                   <span>Revenue</span>
                   <strong>₹82.4L</strong>
                 </div>
-                <button type="button">Primary</button>
+                <span className="preview-primary">Primary</span>
                 <div className="preview-table-row"><span>Order 0007</span><em>Ready</em></div>
                 <div className="preview-ai-panel"><SparklinePreview /><span>AI COO insight</span></div>
               </div>

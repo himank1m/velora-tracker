@@ -457,7 +457,7 @@
 
 .logo-preview span {
   align-items: center;
-  background: linear-gradient(135deg, var(--blue), color-mix(in srgb, var(--blue) 68%, var(--info)));
+  background: var(--accent);
   border-radius: var(--radius-panel);
   color: var(--accent-contrast);
   display: grid;
@@ -504,7 +504,7 @@
   background: var(--blue-soft);
   border: var(--stroke) solid color-mix(in srgb, var(--blue) 26%, transparent);
   border-radius: var(--radius-card);
-  color: var(--blue);
+  color: var(--accent-ink, var(--accent));
   height: 44px;
   padding: var(--space-8);
   width: 44px;
@@ -582,15 +582,17 @@
   margin-top: var(--space-4);
 }
 
-.theme-preview-surface button {
+.theme-preview-surface .preview-primary {
+  display: inline-flex;
+  align-items: center;
   background: var(--preview-accent);
   border: 0;
-  border-radius: var(--radius-round);
+  border-radius: var(--radius-control);
   color: var(--preview-accent-contrast, var(--accent-contrast));
-  font-size: var(--type-meta);
-  font-weight: var(--weight-bold);
+  font-size: var(--type-label);
+  font-weight: var(--weight-semibold);
   justify-self: start;
-  min-height: 30px;
+  min-height: var(--control-md);
   padding: var(--space-8) var(--space-12);
 }
 

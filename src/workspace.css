@@ -44,7 +44,7 @@ body,button,input,select,textarea { font-family: var(--font-ui) }
 .app.halo :is(.record-entry,.import-disclosure) { scroll-margin: 15px; min-width: 0; border-block-end: var(--stroke) solid var(--halo-rule) }
 .app.halo :is(.record-entry,.import-disclosure) > summary,.auth-downloads > summary { display: flex; align-items: center; gap: var(--space-8); padding-block: var(--space-12); cursor: pointer; list-style: none; font-size: var(--type-label); font-weight: var(--weight-semibold) }
 :is(.record-entry,.import-disclosure,.auth-downloads) > summary::-webkit-details-marker { display: none }
-:is(.record-entry,.import-disclosure) > summary svg:first-child { color: var(--accent) }
+:is(.record-entry,.import-disclosure) > summary svg:first-child { color: var(--accent-ink, var(--accent)) }
 :is(.record-entry,.import-disclosure) > summary svg:last-child { margin-left: auto }
 .record-entry[open] > summary svg:last-child { transform: rotate(180deg) }
 .import-disclosure[open] > summary svg:last-child { transform: rotate(90deg) }

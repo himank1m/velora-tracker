@@ -23,7 +23,7 @@
 .setup-account,.setup-review { display: grid; margin: 0; gap: 0; }
 .setup-account > div,.setup-review > div { min-width: 0; display: grid; gap: var(--space-4); padding-block: var(--space-12); border-top: var(--stroke) solid var(--halo-rule); }
 .setup-review > div { grid-template-columns: 26px minmax(0,1fr); }
-.setup-review svg { grid-row: span 2; color: var(--accent); }
+.setup-review svg { grid-row: span 2; color: var(--accent-ink, var(--accent)); }
 .setup-account dt,.setup-review dt { color: var(--muted); font-size: var(--type-meta); }
 .setup-account dd,.setup-review dd { margin: 0; overflow-wrap: anywhere; }
 .setup-form footer { display: flex; justify-content: space-between; gap: var(--space-8); flex-wrap: wrap; }

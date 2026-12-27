@@ -128,13 +128,15 @@ import './styles.css';
 import './halo.css';
 import { AccountMenu, DashboardSections, useHaloPreference } from './components/HaloWorkspace';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { OrderFlow, RecordEntry, VeloraMark } from './components/WorkspacePrimitives';
+import { OrderFlow, RecordEntry, VeloraMark, WorkspaceMark } from './components/WorkspacePrimitives';
 import { PdfExportProvider, usePdfExport } from './components/PdfExportContext';
 import { reportPdfModel } from './services/pdfStudio.mjs';
 import { customerAccountColumns, customerStages, findCustomerMatches, followUpState, normalizeCustomerDraft, normalizeCustomerMaster, suggestedDueDate, uniqueCustomerByName, validateCustomerDraft } from './services/customerMaster.mjs';
 import './components/customer-master.css';
 import './workspace.css';
 import './system.css';
+import QuickCalculator from './components/Calculator';
+import { defaultShortcut } from './services/calculator.mjs';
 
 const FirstSignInWizard = React.lazy(() => import('./components/FirstSignInWizard'));
 const TaxWorkbench = React.lazy(() => import('./components/TaxWorkbench'));
@@ -8296,6 +8298,7 @@ function App() {
   const healthEvents = useHealthEvents();
   const { user, authLoading, authError, signOut, signInAsGuest } = useAuthSession();
   const [theme, setTheme, appearance, updateAppearance, resetAppearance] = useTheme(user?.id);
+  const [calculatorShortcut, setCalculatorShortcut] = useHaloPreference(user?.id, 'calculator-shortcut', defaultShortcut);
   const [focus, setFocus] = useHaloPreference(user?.id, 'focus', false);
   const { profile, profileLoading, profileError, completeSetup } = useUserProfile(user);
   const needsSetup = !isGuestUser(user) && profile?.id === user?.id && profile?.onboarding_pending === true;
@@ -8510,7 +8513,7 @@ function App() {
     setMobileNavOpen(false);
   }
 
-  const workspaceDisplayName = appearance.displayName || ecosystem.currentCompany.name;
+  const workspaceDisplayName = appearance.displayName?.trim() || ecosystem.currentCompany.name || 'Velora';
   const workspaceLogoUrl = appearance.logoUrl || '';
   const showWorkspaceLogo = Boolean(workspaceLogoUrl && ['Custom logo', 'Branded workspace'].includes(appearance.brandMode));
 
@@ -8519,12 +8522,8 @@ function App() {
       owner={`${user.id}:${ecosystem.currentCompanyId}`} brand={{ name: ecosystem.currentCompany.setup?.printName || workspaceDisplayName, logo: showWorkspaceLogo ? workspaceLogoUrl : ecosystem.currentCompany.logoUrl }}>
     <div className={`app halo ${focus ? 'halo-focus' : ''} ${sidebarCollapsed && !mobileNavOpen ? 'sidebar-collapsed' : ''} ${mobileNavOpen ? 'mobile-nav-open' : ''}`}>
       <aside className="sidebar">
-        <div className="brand-mark">
-          <span>
-            {showWorkspaceLogo
-              ? <img src={workspaceLogoUrl} alt={`${workspaceDisplayName} logo`} />
-              : appearance.brandMode === 'Company initials' ? workspaceDisplayName.slice(0, 2).toUpperCase() : <VeloraMark />}
-          </span>
+        <div className="brand-mark" data-brand={appearance.brandMode} title={workspaceDisplayName}>
+          <WorkspaceMark mode={appearance.brandMode} name={workspaceDisplayName} logo={workspaceLogoUrl} />
           <div>
             <strong>{workspaceDisplayName}</strong>
             <small>Velora OS</small>
@@ -8572,6 +8571,7 @@ function App() {
           </div>
           <div className="halo-tools">
             {isGuestUser(user) && <span className="demo-indicator">Demo workspace</span>}
+            <QuickCalculator key={JSON.stringify([user.id, ecosystem.currentCompanyId])} shortcut={calculatorShortcut} />
             <button aria-label="Open Spotlight" title="Spotlight (Ctrl+K)" onClick={() => setCommandOpen(true)}><Search size={18} /></button>
             {permissions.canViewPage('Notifications') && <button aria-label="Notifications" title="Notifications" onClick={() => goToPage('Notifications')}><Bell size={18} /></button>}
             <button aria-label="Open AI assistant" title="AI COO" onClick={() => setAiOpen(true)}><Sparkles size={18} /></button>
@@ -8635,7 +8635,7 @@ function App() {
             {activePage === 'Alerts Center' && <AlertsCenter alerts={alerts} />}
             {activePage === 'Notifications' && <NotificationCenter alerts={alerts} orders={orders} shipments={shipments} procurementRequests={procurementRequests} financeRecords={permissions.canViewFinancials() ? financeRecords : []} healthEvents={healthEvents} onNavigate={goToPage} />}
             {activePage === 'Backup & Recovery' && <BackupRecoveryCenter company={ecosystem.currentCompany} user={user} role={permissions.role} canViewFinancials={permissions.canViewFinancials()} vehicles={vehicles} orders={orders} quotes={quotes} customers={customers} shipments={shipments} procurementRequests={procurementRequests} suppliers={suppliers} financeRecords={financeRecords} documents={documents} alerts={alerts} saveVehicle={saveVehicle} saveOrder={saveOrder} saveQuote={saveQuote} saveCustomer={saveCustomer} saveShipment={saveShipment} saveProcurementRequest={saveProcurementRequest} saveSupplier={saveSupplier} saveFinanceRecord={saveFinanceRecord} restoreDocumentMetadata={restoreDocumentMetadata} />}
-            {activePage === 'Settings' && <SettingsCenter theme={theme} setTheme={setTheme} appearance={appearance} updateAppearance={updateAppearance} resetAppearance={resetAppearance} user={user} company={ecosystem.currentCompany} companies={ecosystem.companies} currentCompanyId={ecosystem.currentCompanyId} setCurrentCompanyId={ecosystem.setCurrentCompanyId} saveCompany={ecosystem.saveCompany} canManageCompany={permissions.isExecutive} />}
+            {activePage === 'Settings' && <SettingsCenter calculatorShortcut={calculatorShortcut} setCalculatorShortcut={setCalculatorShortcut} theme={theme} setTheme={setTheme} appearance={appearance} updateAppearance={updateAppearance} resetAppearance={resetAppearance} user={user} company={ecosystem.currentCompany} companies={ecosystem.companies} currentCompanyId={ecosystem.currentCompanyId} setCurrentCompanyId={ecosystem.setCurrentCompanyId} saveCompany={ecosystem.saveCompany} canManageCompany={permissions.isExecutive} />}
             {activePage === 'User Management' && <UserRoleManagement currentUser={user} permissions={permissions} />}
             {activePage === 'Release Notes' && <ReleaseNotesCenter />}
             {activePage === 'Launch Readiness' && <LaunchReadinessDashboard isSupabaseConfigured={isSupabaseConfigured} phase2Ready={phase2Ready} ecosystemReady={ecosystem.ready} authError={authError} dataError={error} healthEvents={healthEvents} documents={documents} counts={recordCounts} notifications={notificationFeed} securityChecklist={securityChecklist} />}

@@ -1910,7 +1910,7 @@ kbd {
 }
 
 .metric.accent strong {
-  color: var(--accent);
+  color: var(--accent-ink, var(--accent));
 }
 
 .metric.success strong {
@@ -3094,7 +3094,7 @@ tbody tr:hover {
   background: var(--panel-strong);
   border: var(--stroke) solid var(--line);
   border-radius: var(--radius-control);
-  color: var(--blue);
+  color: var(--accent-ink, var(--accent));
   padding: var(--space-4) var(--space-8);
 }
 
@@ -3116,7 +3116,7 @@ tbody tr:hover {
   background: var(--blue-soft);
   border: var(--stroke) solid var(--line);
   border-radius: var(--radius-card);
-  color: var(--blue);
+  color: var(--accent-ink, var(--accent));
   display: inline-flex;
   height: 52px;
   justify-content: center;
@@ -3255,7 +3255,7 @@ tbody tr:hover {
   align-items: center;
   background: var(--blue-soft);
   border-radius: var(--radius-control);
-  color: var(--blue);
+  color: var(--accent-ink, var(--accent));
   display: inline-flex;
   height: 42px;
   justify-content: center;
@@ -4313,7 +4313,7 @@ tbody tr:hover {
 
 .twin-flow-link {
   align-items: center;
-  color: var(--accent);
+  color: var(--accent-ink, var(--accent));
   display: flex;
   min-width: 36px;
   position: relative;
@@ -4723,7 +4723,7 @@ tbody tr:hover {
 }
 
 .twin-lifecycle button > span {
-  color: var(--accent);
+  color: var(--accent-ink, var(--accent));
   font-size: var(--type-caption);
   font-weight: var(--weight-bold);
 }
@@ -5399,7 +5399,7 @@ tbody tr:hover {
 }
 
 .time-periods svg {
-  color: var(--accent);
+  color: var(--accent-ink, var(--accent));
   grid-row: span 2;
 }
 

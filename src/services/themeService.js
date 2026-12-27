@@ -177,10 +177,7 @@ export function normalizeAppearance(value = {}) {
   const brandMode = brandModes.includes(value.brandMode) ? value.brandMode : defaultAppearance.brandMode;
   const rawAccentColor = String(value.accentColor || '');
   const hasValidAccent = /^#[0-9a-f]{6}$/i.test(rawAccentColor);
-  const carriesLegacyBlue = hasValidAccent
-    && rawAccentColor.toLowerCase() === defaultAccentColor.toLowerCase()
-    && theme.tokens.accent.toLowerCase() !== defaultAccentColor.toLowerCase();
-  const accentColor = hasValidAccent && !carriesLegacyBlue ? rawAccentColor : theme.tokens.accent || defaultAccentColor;
+  const accentColor = hasValidAccent ? rawAccentColor : theme.tokens.accent || defaultAccentColor;
 
   return {
     ...defaultAppearance,
@@ -220,15 +217,36 @@ export function saveAppearance(userId, appearance) {
   window.localStorage.setItem('velora-theme', normalized.themeId);
 }
 
-export function readableTextOn(hexColor) {
+function luminance(hexColor) {
   const hex = String(hexColor || '').replace('#', '');
-  if (!/^[0-9a-f]{6}$/i.test(hex)) return '#ffffff';
+  if (!/^[0-9a-f]{6}$/i.test(hex)) return 0;
   const [r, g, b] = [0, 2, 4].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255);
   const linear = [r, g, b].map((value) => (
-    value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+    value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
   ));
-  const luminance = (0.2126 * linear[0]) + (0.7152 * linear[1]) + (0.0722 * linear[2]);
-  return (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05) ? '#000000' : '#ffffff';
+  return (0.2126 * linear[0]) + (0.7152 * linear[1]) + (0.0722 * linear[2]);
+}
+
+export function readableTextOn(hexColor) {
+  const light = luminance(hexColor);
+  return (light + 0.05) / 0.05 > 1.05 / (light + 0.05) ? '#000000' : '#ffffff';
+}
+
+// Keep the chosen fill intact. Text, glyphs and focus rings need contrast
+// against the workspace as well as raised cards, even at the RGB extremes.
+export function accentForeground(accent, tokens) {
+  const backgrounds = [tokens.bg, tokens.bgSoft, tokens.panelSolid, tokens.panelElevated].map(luminance);
+  const channels = hex => hex.slice(1).match(/../g).map(pair => parseInt(pair, 16));
+  const start = channels(accent);
+  const end = channels(tokens.ink);
+  for (let step = 0; step < 16; step++) {
+    const sample = '#' + start.map((value, index) =>
+      Math.round(value + (end[index] - value) * step / 16).toString(16).padStart(2, '0')
+    ).join('');
+    const light = luminance(sample);
+    if (backgrounds.every(bg => (Math.max(light, bg) + .05) / (Math.min(light, bg) + .05) >= 4.5)) return sample;
+  }
+  return tokens.ink;
 }
 
 export function applyAppearanceTheme(appearance) {
@@ -254,6 +272,7 @@ export function applyAppearanceTheme(appearance) {
   root.style.setProperty('--nav', theme.tokens.nav);
   root.style.setProperty('--blue', accent);
   root.style.setProperty('--accent', accent);
+  root.style.setProperty('--accent-ink', accentForeground(accent, theme.tokens));
   const outlineColor = normalized.outlineMode === 'Custom' ? normalized.outlineColor
     : normalized.outlineMode === 'Accent' ? accent : 'var(--border-standard)';
   root.style.setProperty('--box-outline-color', outlineColor);

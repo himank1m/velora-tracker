@@ -7,7 +7,7 @@
   --halo-rule: var(--border-standard);
   --halo-inset: color-mix(in srgb, var(--bg) 65%, var(--panel-solid));
 }
-:root[data-density="compact"] { --halo-space: var(--space-12); --halo-row: var(--control-lg)}
+:root[data-density="compact"] { --halo-space: var(--space-12); --halo-row: var(--control-sm)}
 :root[data-density="executive"] { --halo-space: var(--space-24); --halo-row: var(--control-lg)}
 .app.halo { background: var(--bg); grid-template-columns: 244px minmax(0,1fr); transition: none }
 .app.halo.sidebar-collapsed { grid-template-columns: 76px minmax(0,1fr) }
@@ -22,7 +22,7 @@
 .halo { --surface: var(--panel-solid); --surface-muted: var(--halo-inset); --border: var(--halo-rule) }
 .halo main > :is([class$="-page"],.page-stack) { gap: var(--halo-space) }
 .halo :is([class$="-metric"],[class$="-metric-card"]) { background: var(--panel-solid); border: var(--stroke) solid var(--halo-rule); border-radius: var(--halo-radius); box-shadow: none; font-variant-numeric: tabular-nums }
-.halo :is([class$="-metric"],[class$="-metric-card"]) > span:first-child:has(svg) { color: var(--accent); background: var(--accent-soft); border-radius: var(--radius-control) }
+.halo :is([class$="-metric"],[class$="-metric-card"]) > span:first-child:has(svg) { color: var(--accent-ink, var(--accent)); background: var(--accent-soft); border-radius: var(--radius-control) }
 .halo :is([class$="-tabs"],[role="tablist"]) button { border-radius: var(--radius-control); font-weight: var(--weight-semibold) }
 .halo :is([class$="-panel"],.form-card,.chart-card,.activity-card) { padding: var(--halo-space) }
 .halo :is([class$="-panel"],.form-card,.chart-card,.activity-card) h2 { font-size: var(--type-lead); font-weight: var(--weight-semibold); letter-spacing: 0 }
@@ -32,7 +32,7 @@
 .halo .halo-group[aria-expanded="true"] svg { transform: rotate(90deg) }
 .halo.sidebar-collapsed .sidebar .halo-group { display: none }
 .halo .sidebar nav button.active { background: var(--accent-soft); color: var(--ink); box-shadow: inset 3px 0 var(--accent); border-color: transparent }
-.halo .sidebar nav button.active svg { color: var(--accent) }
+.halo .sidebar nav button.active svg { color: var(--accent-ink, var(--accent)) }
 .halo main { padding: 0 var(--halo-space) 40px; min-width: 0 }
 .halo .topbar { display: flex; align-items: center; gap: var(--space-12); padding: var(--space-16) 0; margin: 0 0 var(--halo-space); border-bottom: var(--stroke) solid var(--halo-rule) }
 .halo .page-title { flex: 1 }

@@ -5,6 +5,19 @@ export function VeloraMark() {
   return <svg width="28" height="28" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M2 6h7l7 15 7-15h7L18 28h-4z"/><path d="m12 5 4 9 4-9z"/></svg>;
 }
 
+export function WorkspaceMark({ mode, name, logo, preview = false }) {
+  const [failed, setFailed] = React.useState(null);
+  const image = logo && logo !== failed && ['Custom logo', 'Branded workspace'].includes(mode);
+  const initials = Array.from(name.trim()).slice(0, 2).join('').toUpperCase();
+  if (mode === 'Text only') return preview ? <strong>{name}</strong> : null;
+  if (image) {
+    const mark = <img src={logo} alt={name + ' logo'} onError={() => setFailed(logo)} />;
+    return preview ? mark : <span>{mark}</span>;
+  }
+  return <span>{mode === 'Company initials' || mode === 'Branded workspace'
+    ? initials || <VeloraMark /> : <VeloraMark />}</span>;
+}
+
 export function RecordEntry({ label, editingId, children }) {
   const ref = useRef(null);
   useEffect(() => {
