@@ -122,6 +122,77 @@ function Bars({title,items,group,onPick}) {
     </button>)}</article>;
 }
 
+function AssetRecord({model,id,children}) {
+  const asset=model.assets[id];
+  const history=useRef(null);
+  const details=useRef(null);
+  const place=key=>pathFor(model.places,key).map(site=>site.name).join(' / ')||key;
+  const move=asset.active;
+  const jump=ref=>ref.current?.scrollIntoView({block:'start'});
+  return <section className="atlas page-stack atlas-reader">
+    <article className="atlas-box">
+      <p className="eyebrow">ATLAS / {asset.profile.category} / Read only</p>
+      <h2>{asset.profile.name} · {id}</h2>
+      <p><MapPin size={16}/> {place(asset.location)}</p>
+      <Details data={{status:asset.profile.status,custodian:asset.custodian||'Unassigned',hereSince:time(asset.since),
+        lastVerifiedHere:time(asset.verified?.at),lastObservation:asset.observed && place(asset.observed.location)+' · '+time(asset.observed.at),
+        movement:move?.status,nextDestination:move && place(move.destination),expectedArrival:move?.eta && time(move.eta)}}/>
+      <div className="atlas-actions">
+        <Button onClick={()=>jump(details)}>Asset details</Button>
+        <Button variant="primary" onClick={()=>jump(history)}>History · {asset.events.length}</Button>
+        {children}
+      </div>
+    </article>
+    <article ref={details} className="atlas-box">
+      <h2>Asset details</h2>
+      <Details data={{...asset.profile,location:place(asset.location),custodian:asset.custodian||'Unassigned'}}/>
+      {asset.profile.image && /^https:\/\//i.test(asset.profile.image) && <a href={asset.profile.image} target="_blank" rel="noreferrer">View asset image</a>}
+    </article>
+    <article ref={history} className="atlas-box">
+      <h2>Asset journey</h2>
+      <small>{asset.events.length} events · Newest first</small>
+      <ol className="atlas-timeline">{asset.events.slice().reverse().map(({seq,at,actor,data,location})=>{
+        const movement=['move','stage'].includes(data.kind) && model.moves[data.id];
+        const observed=location||data.location;
+        return <li key={seq}><details open>
+          <summary><strong>{data.kind==='stage'?data.status:names[data.kind]||titleCase(data.kind)}</strong>
+            <small>{time(at)}</small></summary>
+          {movement && <p>{place(movement.origin)} → {place(movement.destination)}</p>}
+          {observed && <p>{place(observed)}</p>}
+          <small>Recorded by {actor}</small>
+          <Details data={data}/>
+        </details></li>;
+      })}</ol>
+    </article>
+  </section>;
+}
+
+export function EmployeeJourney({company,id,close,openAtlas}) {
+  const [result,setResult]=useState(null);
+  const [attempt,retry]=useState(0);
+  useEffect(()=>{
+    let cancelled=false;
+    async function load() {
+      try {
+        const {data,error}=await supabase.rpc('atlas_employee_journey',{company,asset_id:id});
+        if(error)throw error;
+        const model=project(data);
+        if(!cancelled)setResult(model.assets[id]?model:false);
+      } catch {
+        if(!cancelled)setResult(false);
+      }
+    }
+    load();
+    return ()=>{cancelled=true};
+  },[company,id,attempt]);
+  if(result===null)return <p role="status">Loading asset history…</p>;
+  if(!result)return <div className="app-message" role="alert">
+    Asset history unavailable. Check the label and sign in with your verified employee account.
+    <Button onClick={()=>{setResult(null);retry(x=>x+1)}}>Retry</Button><Button onClick={close}>Close</Button>
+  </div>;
+  return <AssetRecord model={result} id={id}>{openAtlas && <Button onClick={openAtlas}>Open in ATLAS</Button>}<Button onClick={close}>Close</Button></AssetRecord>;
+}
+
 export default function AtlasCenter({journeyId,clearJourney,labelScope,company,ready,guest,role,vehicles,shipments,exportCsv,confirm,searchRequest,vault}) {
   const [events,setEvents]=useState([]);
   const [loaded,setLoaded]=useState(false);
@@ -195,7 +266,8 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,r
   },[loaded,journeyId]);
   useEffect(()=>{
     if (!searchRequest) return;
-    go('Assets','',{filters:{q:searchRequest.query}});
+    if(searchRequest.assetId)go('Assets',searchRequest.assetId);
+    else go('Assets','',{filters:{q:searchRequest.query}});
   },[searchRequest]);
   useEffect(()=>{
     if (guest || !ready || !loaded || !['Locations','Assets'].includes(tab)) return;
@@ -282,6 +354,11 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,r
   const historyPanel=asset && <article className="atlas-box"><h2>Asset journey</h2><p>Newest event first · Expand a stop for evidence and personnel.</p>{timeline(asset.events)}</article>;
   const decode=raw=>scannedAsset(raw,window.location.origin,labelScope);
   const scan=code=>{const key=decode(code);if(key && assets[key])go('Assets',key,{historyFirst:true});else setError('Unknown asset ID')};
+  if(journeyId && asset && id===journeyId && screen.historyFirst && !form){
+    return <AssetRecord model={model} id={id}>
+      <Button onClick={()=>go('Assets',id)}>Open in ATLAS</Button>
+    </AssetRecord>;
+  }
   return <section className="atlas page-stack">
     <header className="section-heading"><div><p className="eyebrow">Inventory / ATLAS</p>
       <h1>Asset command centre</h1><p>{guest?'Guest records · This browser only':'Company records · Revision '+(events.at(-1)?.seq||0)} · Recorded locations, no live GPS</p></div>

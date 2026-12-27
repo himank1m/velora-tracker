@@ -89,3 +89,13 @@ Generate and print the QR from the stable hosted Velora address. The QR encodes 
 A phone camera can open the link. Sign in if prompted and select the indicated company if necessary. The journey appears newest first. Expand an event for details. Opening a link never records receipt or verification. In contrast, scanning inside an open audit submits a check. Code 128 still encodes the plain ID. Internal scanners accept legacy IDs and matching same-origin, same-company QR links.
 
 The browser test decoded QR pixels, checked sign-in through guest mode, verified 16 events after subsequent updates and reload, and rejected a mismatched workspace. To repeat the decoding step, install jsqr@1.4.0 under the PGlite test prefix, set NODE_PATH as above and set $env:ATLAS_DECODE='1' before running tests/atlas-browser.cjs. Check the production Supabase OAuth redirect allowlist and test a physical phone with an authorized account on the deployed domain before printing batches.
+
+## Employee QR view
+
+Migration 20261227172841_atlas_employee_journey.sql adds a read-only, single-asset lookup. The linked project has this migration. Existing ATLAS roles continue to require active company membership. Employees without ATLAS access must also have an active HR record in that company whose email matches their confirmed sign-in address. HR records alone do not create logins. Keep employee emails and statuses current, especially when reassigning addresses.
+
+This grants those employees read access to individual asset IDs they know, including recorded prices, serial numbers, references, notes, custody, actor IDs and journey details. IDs are identifiers, not secrets. Batch event lists are restricted to the scanned unit. The lookup does not grant general inventory queries, GPS readings, file downloads or movement commands. Existing Vault and tracking permissions still apply separately.
+
+The mobile reader opens the current profile and all recorded asset events expanded. History and Asset details jump to the corresponding sections. Existing ATLAS users can open the operational workspace separately. Existing URL-based QR labels need no changes.
+
+Run node tests/atlas-employee.cjs against the production preview for simulated employee access and denial with intercepted requests. The separate PostgreSQL tests verify scope, authorization and journal replay. Check the deployed view on a physical phone with a real employee account before rollout.

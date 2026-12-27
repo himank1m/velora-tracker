@@ -29,6 +29,7 @@ const origin='http://127.0.0.1:4184';
   }
   for(const [id,name] of [['CAR','Demo sedan'],['PC','Laptop']]){
     await click('Register asset');await fill('id',id);await fill('name',name);await fill('category',id==='CAR'?'Vehicle':'Equipment');
+    if(id==='CAR'){await fill('vin','VIN-EXAMPLE-07');await fill('supplier','Supplier A')}
     await select('location','PORT');await save();
     await page.waitForFunction(()=>document.querySelector('.atlas-code canvas')?.width>0 && document.querySelector('.atlas-code canvas')?.width!==300);
   }
@@ -86,9 +87,20 @@ const origin='http://127.0.0.1:4184';
   await page.getByRole('button',{name:'Continue as Guest'}).click();
   await box.getByText('Asset journey').waitFor();
   assert.equal(await box.locator('.atlas-timeline li').count(),16);
+  assert.equal(await box.locator('.atlas-timeline details[open]').count(),16);
+  const identity=box.locator('article').filter({has:page.getByRole('heading',{name:'Asset details'})});
+  await identity.getByText('VIN-EXAMPLE-07').waitFor();
+  await identity.getByText('Supplier A').waitFor();
+  await identity.getByText('Display team').waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'QR overflow');
+  await snapshot('reader');
+  await click('History · 16');
+  await click('Asset details');
   await page.reload();
   await box.getByText('Asset journey').waitFor();
   await box.getByText('Demo sedan · CAR',{exact:true}).waitFor();
+  await click('Open in ATLAS');
+  await box.getByRole('button',{name:'Transfer custody'}).waitFor();
   const wrong=new URL(href);
   wrong.searchParams.set('company','other');
   await page.goto(wrong.href);

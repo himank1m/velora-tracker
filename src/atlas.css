@@ -53,3 +53,10 @@
 @media(max-width:1250px){.atlas-metrics {grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:800px){.atlas-columns,.atlas-split {grid-template-columns:minmax(0,1fr)}.atlas-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}.atlas-map button {padding:var(--space-4)}.atlas-box {padding:var(--space-12)}}
 }
+@layer layout {
+  .atlas-reader article {scroll-margin-top: 6rem}
+  .atlas-reader summary {cursor:pointer;overflow-wrap:anywhere}
+  .atlas-reader .atlas-facts > div {min-width:0}
+  .atlas-reader .atlas-timeline .atlas-facts {background:var(--surface-card);font-size:var(--type-meta)}
+  .atlas-reader dt {overflow-wrap:anywhere}
+}

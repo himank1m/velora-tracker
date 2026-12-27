@@ -68,6 +68,7 @@ import {
 } from 'recharts';
 import { isSupabaseConfigured, supabase, supabaseConfigError } from './supabaseClient';
 import AppErrorBoundary from './components/AppErrorBoundary';
+const EmployeeJourney = React.lazy(() => import('./components/AtlasCenter').then(m=>({default:m.EmployeeJourney})));
 const AtlasCenter = React.lazy(() => import('./components/AtlasCenter'));
 const AiCooCommandCenter = React.lazy(() => import('./components/AiCooCommandCenter'));
 const AiOperatingSystemCenter = React.lazy(() => import('./components/AiOperatingSystemCenter'));
@@ -8329,6 +8330,7 @@ function App() {
   const permissions = useMemo(() => createPermissions(profile?.role), [profile?.role]);
   const ecosystem = useEcosystemWorkspace(user, profile?.role);
   const labelScope = isGuestUser(user) ? 'guest-'+ecosystem.currentCompanyId : ecosystem.currentCompanyId;
+  const employeeJourney = journey && journey.company===labelScope && !isGuestUser(user);
   const linkedCompany = journey && !isGuestUser(user) && ecosystem.companies.find(c=>c.id===journey.company);
   const [startPage, saveStartPage] = useHaloPreference(user?.id, 'start-page', 'Command Center');
   useEffect(() => {
@@ -8608,9 +8610,9 @@ function App() {
             <AccountMenu name={profile?.full_name || userName(user)} email={user.email} role={permissions.role} appearance={appearance} setTheme={setTheme} updateAppearance={updateAppearance} signOut={signOut} version={<VersionBadge />} />
           </div>
         </header>
-        {journey && (!permissions.canViewPage('ATLAS') || journey.company!==labelScope) &&
+        {journey && journey.company!==labelScope &&
           <div role="alert" className="app-message">
-            {linkedCompany && permissions.canViewPage('ATLAS')
+            {linkedCompany
               ? <Button onClick={()=>ecosystem.setCurrentCompanyId(linkedCompany.id)}>Open asset history in {linkedCompany.name}</Button>
               : 'Asset history unavailable. Sign in with an authorized account for the company on the label. Guest labels require the original browser.'}
             <Button onClick={clearJourney}>Dismiss</Button>
@@ -8632,7 +8634,12 @@ function App() {
           <div className="data-freshness">Data refreshed {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
         )}
         <React.Suspense fallback={<PageSkeleton />}>
-        {permissions.canViewPage(activePage) ? (
+        {employeeJourney ? (
+          <EmployeeJourney key={JSON.stringify([user.id,labelScope,journey.id])} company={labelScope} id={journey.id} close={clearJourney} openAtlas={permissions.canViewPage('ATLAS') ? ()=>{
+            goToPage('ATLAS');
+            setAtlasSearch({assetId:journey.id,company:labelScope,user:user.id});
+          } : null}/>
+        ) : permissions.canViewPage(activePage) ? (
           <>
             {activePage === 'Command Center' && <Dashboard workspaceId={`${user.id}:${ecosystem.currentCompanyId}`} workspaceName={workspaceDisplayName} vehicles={vehicles} orders={orders} customers={customers} shipments={shipments} procurementRequests={procurementRequests} suppliers={suppliers} financeRecords={financeRecords} documents={documents} orderTimelines={orderTimelines} setActivePage={goToPage} error={error} authError={authError} healthEvents={healthEvents} canViewFinancials={permissions.canViewFinancials()} />}
             {activePage === 'Onboarding' && <OnboardingCenter company={ecosystem.currentCompany} profile={profile} hasData={Boolean(vehicles.length || orders.length || customers.length || shipments.length)} onNavigate={goToPage} />}
