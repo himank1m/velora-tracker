@@ -1,0 +1,17 @@
+@layer layout {
+.tx #tx-kind {width:auto}
+.tx pre {white-space:pre-wrap;overflow-wrap:anywhere}
+.tx details>summary {cursor:pointer}
+.tx-paper h3 {margin-left:auto}
+.tx .bk-fields .bk-panel {gap:var(--space-8)}
+.tx .bk-panel strong {font-size:var(--type-lead)}
+.tx .bk-panel .bk-panel {background:var(--surface-base)}
+.tx .bk-line input {max-width:100%;width:auto}
+@media print {
+ body:has(.tx-paper) * {visibility:hidden}
+ body:has(.tx-paper) :is(.tx-paper,.tx-paper *) {visibility:visible}
+ body:has(.tx-paper) .tx-paper {position:absolute;inset:0 auto auto 0;width:100%;background:white;color:black;border:0}
+ body:has(.tx-paper) .tx-paper * {color:black;background:white;overflow:visible}
+ body:has(.tx-paper) .tx-paper table {min-width:0;width:100%}
+}
+}

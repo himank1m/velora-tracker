@@ -120,6 +120,8 @@ function Notice({item,close}){
     if(!item.read_at&&!item.resolved_at)mark(item,'read');
     close?.();
     if(journey)navigate('Synchrony',a.journey,{task:item.action_key});
+    else if(a.treasury)navigate('Finance','',{transaction:{treasury:a.treasury,code:a.code,sheet:a.sheet,party:a.party}});
+    else if(a.voucher)navigate('Finance','',{transaction:{id:a.voucher}});
     else navigate(source,item.linked_record_id||'',source==='ATLAS'?{kind:a.kind}:null);
   }
   return <article className="notice" data-priority={item.severity} data-unread={!item.read_at&&!item.resolved_at}>
@@ -131,7 +133,7 @@ function Notice({item,close}){
     {a.impact&&!item.resolved_at&&<small>{required?'Action required':'Recommendation'} · {a.impact}</small>}
     <div className="notice-line">
       {a.journey&&<Button size="sm" variant="primary" onClick={()=>go(true)}>{item.resolved_at?'Journey':'Review action'}<ArrowRight/></Button>}
-      {source&&permissions.canViewPage(source)&&a.kind!=='procurement_orders'&&<Button size="sm" onClick={()=>go(false)}>{source} {item.linked_record_id}</Button>}
+      {source&&permissions.canViewPage(source)&&a.kind!=='procurement_orders'&&<Button size="sm" onClick={()=>go(false)}>{a.voucher?'Review voucher':source+' '+(item.linked_record_id||'')}</Button>}
       {!item.resolved_at&&item.action_key&&<>
         {!item.dismissed_at&&<Button size="sm" onClick={()=>mark(item,item.read_at?'unread':'read')}>{item.read_at?'Mark unread':'Mark read'}</Button>}
         {optional(item)&&<Button size="sm" onClick={()=>mark(item,item.dismissed_at?'restore':'dismiss')}>{item.dismissed_at?'Restore':'Dismiss'}</Button>}

@@ -1,0 +1,22 @@
+@layer layout {
+.bk,.bk fieldset,.bk-panel,.bk label {display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:var(--halo-space)}
+.bk fieldset {margin:0;border:0;padding:0}
+.bk-panel {padding:var(--halo-space);background:var(--surface-card);border:var(--stroke) solid var(--border-standard);border-radius:var(--radius-card)}
+.bk :is(h2,h3,p),.bk-panel :is(h3,p) {margin:0;overflow-wrap:anywhere}
+.bk :is(label,small) {color:var(--muted);font-size:var(--type-meta);gap:var(--space-8)}
+.bk small {display:block}
+.bk :is(small,span,strong,td,button) {white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.bk :is(select,input) {min-width:0;width:100%;max-width:100%}
+.bk-line {display:flex;gap:var(--space-8);align-items:center;flex-wrap:wrap;min-width:0}
+.bk-line>* {min-width:0;max-width:100%}
+.bk-line>div:first-child {margin-right:auto}
+.bk-fields,.bk-entry {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:var(--space-12);align-items:end}
+.bk-entry {grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)) auto}
+.bk-entry input,.bk td {font-variant-numeric:tabular-nums}
+.bk .table-shell {min-width:0;max-width:100%;overflow:auto}
+.bk table {min-width:680px}
+@media (max-width:740px) {
+ .bk-entry {grid-template-columns:repeat(2,minmax(0,1fr));border-top:var(--stroke) solid var(--border-standard);padding-top:var(--space-12)}
+ .bk-entry label:first-child {grid-column:1/-1}
+}
+}

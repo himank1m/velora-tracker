@@ -71,8 +71,16 @@ import {
 import { isSupabaseConfigured, supabase, supabaseConfigError } from './supabaseClient';
 import AppErrorBoundary from './components/AppErrorBoundary';
 const EmployeeJourney = React.lazy(() => import('./components/AtlasCenter').then(m=>({default:m.EmployeeJourney})));
+const Treasury = React.lazy(()=>import('./components/Treasury'));
+const Transactions = React.lazy(()=>import('./components/Transactions'));
+const Accounting = React.lazy(()=>import('./components/Accounting'));
 const Synchrony = React.lazy(()=>import('./components/Synchrony'));
 const OperationContext=createContext(null);
+function FinanceLink({start,children}){
+  const op=useContext(OperationContext);
+  if(!op?.finance)return null;
+  return <Button size="sm" onClick={()=>op.navigate('Finance','',{transaction:start})}>{children}</Button>;
+}
 function JourneyLink({source}) {
   const connection=useContext(OperationContext);
   if(!connection)return null;
@@ -6061,7 +6069,7 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
             {requestTable.rows.map((request) => (
               <React.Fragment key={request.procurementId}>
                 <tr>
-                  <td>{request.procurementId} <JourneyLink source={'procurement_requests:'+request.procurementId}/></td>
+                  <td>{request.procurementId} <JourneyLink source={'procurement_requests:'+request.procurementId}/><FinanceLink start={{form:{kind:'Purchase',source:request.procurementId,party:request.supplierId,items:[{name:request.vehicleBrand+' '+request.vehicleModel,unit:'Unit',qty:String(request.quantity),price:String(request.unitBuyPrice||request.estimatedPurchaseCost),discount:'0',rate:'0',stock:''}]}}}>Record bill</FinanceLink></td>
                   <td>{request.vehicleBrand} {request.vehicleModel}</td>
                   <td>{request.quantity}</td>
                   <td>{request.supplierName}</td>
@@ -6157,7 +6165,7 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
           <tbody>
             {supplierTable.rows.map((supplier) => (
               <tr key={supplier.id}>
-                <td>{supplier.supplierName}</td>
+                <td>{supplier.supplierName} <FinanceLink start={{filter:{side:'Supplier',party:supplier.id}}}>Statement</FinanceLink></td>
                 <td>{supplier.country}</td>
                 <td>{supplier.contactPerson}</td>
                 <td>{supplier.phone}</td>
@@ -6313,7 +6321,7 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
             {table.rows.map((order) => (
               <React.Fragment key={order.id}>
                 <tr>
-                  <td>{order.orderNumber} <JourneyLink source={'orders:'+order.id}/></td>
+                  <td>{order.orderNumber} <JourneyLink source={'orders:'+order.id}/><FinanceLink start={{form:{kind:'Sale',source:order.id,party:uniqueCustomerByName(customers,order.customerName)?.id||'',items:[{name:order.vehicle,unit:'Unit',qty:String(order.quantity),price:(Number(order.sellingPrice)/Math.max(1,order.quantity)).toFixed(2),discount:'0',rate:'0',stock:''}]}}}>Bill order</FinanceLink></td>
                   <td>{order.customerName}</td>
                   <td>{order.vehicle}</td>
                   <td>{order.quantity}</td>
@@ -6790,7 +6798,7 @@ function Customers({
               return (
                 <React.Fragment key={customer.id}>
                   <tr>
-                    <td>{customer.name} <JourneyLink source={'customers:'+customer.id}/>{customer.account?.followUp && <small className="customer-follow-up">{followUpState(customer.account)} / {customer.account.followUp}</small>}</td>
+                    <td>{customer.name} <JourneyLink source={'customers:'+customer.id}/><FinanceLink start={{filter:{side:'Customer',party:customer.id}}}>Statement</FinanceLink>{customer.account?.followUp && <small className="customer-follow-up">{followUpState(customer.account)} / {customer.account.followUp}</small>}</td>
                     <td>{customer.customerType}</td>
                     <td>{customer.phone}</td>
                     <td>{customer.email}</td>
@@ -7258,7 +7266,7 @@ function OrderTimeline({ order, events, addOrderTimelineNote }) {
   );
 }
 
-function Finance({ financeRecords, orders, customers, shipments, procurementRequests, saveFinanceRecord, deleteFinanceRecord, canEdit, onOpenTax }) {
+function Finance({ company,guest,context,financeRecords, orders, customers, shipments, procurementRequests, saveFinanceRecord, deleteFinanceRecord, canEdit, onOpenTax }) {
   const confirm = useConfirm();
   const destination=useContext(OperationContext);
   const [query, setQuery] = useState(destination?.target||'');
@@ -7269,6 +7277,11 @@ function Finance({ financeRecords, orders, customers, shipments, procurementRequ
   const [endDate, setEndDate] = useState('');
   const [form, setForm] = useState(blankFinanceRecord);
   const [editingId, setEditingId] = useState('');
+  const [books,setBooks]=useState(false);
+  const [tx,setTx]=useState(destination?.draft?.transaction||null);
+  const [entry,setEntry]=useState({});
+  useEffect(()=>{if(destination?.draft?.transaction)setTx(destination.draft.transaction)},[destination?.request]);
+  useEffect(()=>{if(destination?.target){setBooks(false);setTx(null)}},[destination?.request]);
   const ledger=financeRecords.filter(x=>x.transaction&&matchesSearch(x,query));
   const records = financeRecords.filter(x=>!x.transaction).map(calculateFinanceRecord);
   const filtered = records.filter((record) => {
@@ -7359,10 +7372,20 @@ function Finance({ financeRecords, orders, customers, shipments, procurementRequ
 
   return (
     <section className="page-stack">
-      {ledger.length>0&&<details className="record-entry" open={!!query}><summary>Ledger transactions · {ledger.length}</summary>
+      <nav className="toolbar" aria-label="Finance views">
+        <Button variant={!tx&&!books?'primary':'secondary'} aria-pressed={!tx&&!books} onClick={()=>{setBooks(false);setTx(null)}}>Profit center</Button>
+        <Button variant={!tx&&books?'primary':'secondary'} aria-pressed={!tx&&books} onClick={()=>{setEntry({});setTx(null);setBooks(true)}}>Accounting</Button>
+        <Button variant={tx&&!tx.treasury?'primary':'secondary'} aria-pressed={!!tx&&!tx.treasury} onClick={()=>setTx({})}>Transactions</Button>
+        <Button variant={tx?.treasury?'primary':'secondary'} aria-pressed={!!tx?.treasury} onClick={()=>setTx({treasury:'Capital'})}>Working capital</Button>
+      </nav>
+      {tx?.treasury?<Treasury key={company+JSON.stringify(tx)} {...{company,guest,confirm,exportCsv}} start={tx} transaction={setTx}
+        journal={(id,kind)=>{setEntry({id,kind});setBooks(true);setTx(null)}}/>:tx?<Transactions key={JSON.stringify(tx)} {...{company,guest,context,confirm,exportCsv}} start={tx}
+        journal={(id,kind)=>{setEntry({id,kind});setBooks(true);setTx(null)}}/>:books?<Accounting entry={entry} transaction={id=>setTx({id})} company={company} guest={guest} records={financeRecords} confirm={confirm} exportCsv={exportCsv}
+        source={id=>{setBooks(false);setQuery(id);setPaymentFilter('All');setCustomerFilter('All');setStartDate('');setEndDate('')}}/>:<>
+      {ledger.length>0&&<details className="record-entry" open={!!query}><summary>Operational transactions · {ledger.length}</summary>
         {ledger.map(x=><p key={x.id}>{x.transaction.type} · {x.transaction.currency} {x.transaction.amount} · {x.paymentStatus} <JourneyLink source={'finance_records:'+x.id}/></p>)}
       </details>}
-      <PageHeader eyebrow="Finance" title="Profit center" description="Consolidate real revenue, acquisition cost, freight, duties, payments, invoices, and net margin.">
+      <PageHeader eyebrow="Finance" title="Profit center" description="Operational sale summaries and projected margins. Open Accounting for posted balances.">
         <div className="toolbar">
           <Button variant="secondary" type="button" onClick={onOpenTax}><FileText size={16} /> Tax Workbench</Button>
           <input className="search" placeholder="Search finance records" value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -7479,6 +7502,7 @@ function Finance({ financeRecords, orders, customers, shipments, procurementRequ
         {!filtered.length && <EmptyState label="No finance records yet. Select an order to create the first profit record." icon={CircleDollarSign} />}
         <TableFooter count={table.count} page={table.page} totalPages={table.totalPages} firstItem={table.firstItem} lastItem={table.lastItem} onPageChange={table.setPage} />
       </div>
+      </>}
     </section>
   );
 }
@@ -8698,7 +8722,7 @@ function App() {
           <div className="data-freshness">Data refreshed {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
         )}
         <React.Suspense fallback={<PageSkeleton />}>
-        <OperationContext.Provider value={{target,navigate,draft,request:operation}}>
+        <OperationContext.Provider value={{target,navigate,draft,request:operation,finance:permissions.canManageFinance()&&!isGuestUser(user)}}>
         {employeeJourney ? (
           <EmployeeJourney key={JSON.stringify([user.id,labelScope,journey.id])} company={labelScope} id={journey.id} close={clearJourney} openAtlas={permissions.canViewPage('ATLAS') ? ()=>{
             goToPage('ATLAS');
@@ -8744,7 +8768,7 @@ function App() {
               owner={`${user.id}:${ecosystem.currentCompanyId}`} country={ecosystem.currentCompany.country} shipments={shipments}
               documents={permissions.canViewPage('Documents') ? documents : []} uploadDocument={uploadDocument} openDocument={openDocument}
               canUpload={phase2Ready && permissions.canManageDocuments()} canReadDocuments={phase2Ready && permissions.canViewPage('Documents')} guest={isGuestUser(user)} />}
-            {activePage === 'Finance' && (phase2Ready ? <Finance financeRecords={financeRecords} orders={orders} customers={customers} shipments={shipments} procurementRequests={procurementRequests} saveFinanceRecord={saveFinanceRecord} deleteFinanceRecord={deleteFinanceRecord} canEdit={permissions.canManageFinance()} onOpenTax={() => goToPage('Tax Workbench')} /> : <Phase2SetupState moduleName="Finance & Profit Center" />)}
+            {activePage === 'Finance' && (phase2Ready ? <Finance context={{customers,suppliers,vehicles,orders,requests:procurementRequests,documents:permissions.canViewPage('Documents')?documents:[],openDocument,refresh:refreshRecords}} key={operationScope} company={ecosystem.ready?ecosystem.currentCompanyId:null} guest={isGuestUser(user)} financeRecords={financeRecords} orders={orders} customers={customers} shipments={shipments} procurementRequests={procurementRequests} saveFinanceRecord={saveFinanceRecord} deleteFinanceRecord={deleteFinanceRecord} canEdit={permissions.canManageFinance()} onOpenTax={() => goToPage('Tax Workbench')} /> : <Phase2SetupState moduleName="Finance & Profit Center" />)}
             {activePage === 'Tax Workbench' && <TaxWorkbench country={ecosystem.currentCompany.country} owner={`${user.id}:${ecosystem.currentCompanyId}`} />}
             {activePage === 'Documents' && (phase2Ready ? <DocumentVault documents={documents} uploadDocument={uploadDocument} openDocument={openDocument} deleteDocument={deleteDocument} canEdit={permissions.canManageDocuments()} /> : <Phase2SetupState moduleName="Document Vault" />)}
             {activePage === 'Knowledge Hub' && <KnowledgeHub user={user} profile={profile} companyId={ecosystem.ready ? ecosystem.currentCompanyId : null} documents={documents} canEdit={permissions.canManageKnowledge()} />}

@@ -1,0 +1,17 @@
+@layer layout {
+.treasury .bk-fields {align-items:stretch}
+.treasury .bk-fields>button {align-self:end}
+.treasury summary {cursor:pointer}
+.treasury details[open]>summary {margin-bottom:var(--halo-space)}
+.treasury td {min-width:100px}
+.treasury td:first-child {min-width:130px}
+.treasury [role=alert] {color:var(--text-danger)}
+@media print {
+ @page {size:landscape}
+ body:has(.treasury) :is(nav,aside,header,button,form,details) {display:none!important}
+ body:has(.treasury) * {overflow:visible!important;max-height:none!important}
+ .treasury :is(table,td,th) {min-width:0!important;font-size:var(--type-meta)!important;padding:2pt!important;white-space:normal!important;overflow-wrap:anywhere}
+ .treasury table {width:100%;table-layout:fixed}
+ .treasury tr {break-inside:avoid}
+}
+}
