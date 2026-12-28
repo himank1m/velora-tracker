@@ -99,3 +99,11 @@ This grants those employees read access to individual asset IDs they know, inclu
 The mobile reader opens the current profile and all recorded asset events expanded. History and Asset details jump to the corresponding sections. Existing ATLAS users can open the operational workspace separately. Existing URL-based QR labels need no changes.
 
 Run node tests/atlas-employee.cjs against the production preview for simulated employee access and denial with intercepted requests. The separate PostgreSQL tests verify scope, authorization and journal replay. Check the deployed view on a physical phone with a real employee account before rollout.
+
+## Delete and restore
+
+A CEO or Company Manager can open an asset or location, select **Delete asset** or **Delete location**, and confirm. ATLAS removes the record from current lists, maps, work queues and inventory reports. Existing QR links show a deleted label and the historical journey. IDs, serial numbers and VINs stay reserved. Inventory quantities and past movements are unchanged.
+
+Finish or cancel open movements and close related audits first. Move or remove remaining assets and sub-locations before deleting a location. In **ATLAS → Deleted**, restore the parent location, then the child location, then any assets. The journal records who made each change and when.
+
+Apply **20261228043833_atlas_reversible_deletion.sql** after the Synchrony inbox migration.

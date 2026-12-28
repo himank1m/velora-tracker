@@ -112,7 +112,7 @@ function Journey({op,model,submit,employees,revision,navigate,canView,ask,back,f
         <Button key={x.key} onClick={()=>navigate(modules[x.kind],x.ref,x.kind==='transfers'||x.kind==='units'?{kind:x.kind}:null)}>{modules[x.kind]} · {x.ref}<ArrowRight/></Button>:<small key={x.key}>{x.key}</small>)}</div>
     </article>
     {op.records.some(r=>r.kind==='units')&&<article className="sy-card"><h3>Individual assets</h3>{op.records.filter(r=>r.kind==='units').map(r=><div key={r.key} className="sy-line">
-      <strong>{r.name} · {r.ref}</strong><span>Recorded location · {r.location||'Unknown'}</span><Button onClick={()=>navigate('ATLAS',r.ref,{kind:r.kind})}>Open asset</Button></div>)}</article>}
+      <strong>{r.name} · {r.ref}{r.operation==='deleteAsset'?' · Deleted':''}</strong><span>Recorded location · {r.location||'Unknown'}</span><Button onClick={()=>navigate('ATLAS',r.ref,{kind:r.kind})}>Open asset</Button></div>)}</article>}
     {op.admin&&!op.stopped&&<Plan op={op} model={model} submit={submit}/>}
     <Commitment {...{op,submit,revision}}/>
     <h2>Department readiness</h2>
@@ -148,7 +148,7 @@ function Journey({op,model,submit,employees,revision,navigate,canView,ask,back,f
     </article>)}</div>
     <article className="sy-card"><h2>Activity & impact</h2>
       <ol>{op.history.slice().reverse().map(e=><li key={e.seq}>
-        <strong>{modules[e.kind]||e.kind} · {e.ref} / {describe(e)}</strong>
+        <strong>{modules[e.kind]||e.kind} · {e.ref} / {e.kind==='units'&&e.data?.operation==='deleteAsset'?'Asset deleted':e.kind==='units'&&e.data?.operation==='restoreAsset'?'Asset restored':describe(e)}</strong>
         <small>{e.types.map(type=>type.toLowerCase().replaceAll('_',' ')).join(' · ')}{e.previousStatus&&e.data?.status&&e.previousStatus!==e.data.status?' · '+e.previousStatus+' → '+e.data.status:''}</small>
         {e.changes.length>0&&<p>Changed {e.changes.join(', ')} · {e.kind==='quotes'?'Recheck demand, terms, logistics and forecast':e.kind==='procurement_requests'?'Recheck inventory, shipment and delivery':'Reevaluate linked work'}</p>}
         <small>#{e.seq} · {new Date(e.at).toLocaleString()} · {e.actor||'System / existing record'}</small>

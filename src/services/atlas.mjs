@@ -41,7 +41,11 @@ export function project(events) {
     switch(kind) {
       case 'policy': policy={approval:p.approval,days:Number(p.days)}; break;
       case 'category': categories[id]=p; break;
-      case 'place': places[id]=p; break;
+      case 'place': places[id]={...p,deleted:null}; break;
+      case 'deletePlace': case 'restorePlace':
+        places[id].deleted=kind==='deletePlace'?event:null; break;
+      case 'deleteAsset': case 'restoreAsset':
+        a.deleted=kind==='deleteAsset'?event:null; a.events.push(event); break;
       case 'asset':
         assets[id]={id,profile:p,location,since:at,custodian:p.custodian,events:[event],active:null};
         break;
@@ -76,7 +80,7 @@ export function project(events) {
       case 'ack': a.events.push(event); break;
       case 'issue': issues.push({key:'manual-'+seq,id,at,title:p.reason,location:a.location,severity:p.severity}); a.events.push(event); break;
       case 'resolve': resolutions[p.issue]={status,reason:p.reason,at,actor}; if(a) a.events.push(event); break;
-      case 'audit': audits[id]={id,location,at,actor,expected:Object.values(assets).filter(x=>x.location===location).map(x=>x.id),checks:dict()}; break;
+      case 'audit': audits[id]={id,location,at,actor,expected:Object.values(assets).filter(x=>!x.deleted&&x.location===location).map(x=>x.id),checks:dict()}; break;
       case 'check': {
         const audit=audits[id];
         for(const key of p.ids) {
@@ -96,8 +100,9 @@ export function project(events) {
 }
 
 export function exceptions(model,now) {
-  const list=[...model.issues];
+  const list=model.issues.filter(x=>!model.assets[x.id]?.deleted);
   for(const a of Object.values(model.assets)) {
+    if(a.deleted)continue;
     const {id,location,active:m}=a;
     function add(key,title,time,severity='Medium') {
       if(time<=now) list.push({id,location,key:key+'-'+id+'-'+time,title,at:new Date(time).toISOString(),severity});
@@ -115,15 +120,36 @@ export function validate(model,p,role) {
   const {assets,places,moves,audits}=model;
   const {id,kind,location,origin,destination,ids,status}=p;
   function require(ok,message) {if(!ok) throw Error(message)}
-  const active=key=>places[key]?.status==='Active';
+  const active=key=>places[key]?.status==='Active'&&!places[key].deleted;
   require(manager || ['Inventory Manager','Logistics Manager'].includes(role),'ATLAS access denied');
   require(/^[A-Z0-9][A-Z0-9_-]{0,63}$/.test(id),'Use an ID with letters, numbers, dashes or underscores.');
+  if(['deleteAsset','restoreAsset','deletePlace','restorePlace'].includes(kind)){
+    require(manager,'Manager required');
+    require(p.confirmed===true,'Confirmation required');
+    const unit=kind.endsWith('Asset'),restore=kind.startsWith('restore');
+    const row=unit?assets[id]:places[id];
+    require(row&&!!row.deleted===restore,'Record missing or already changed');
+    if(unit){
+      require(!row.active,'Finish or cancel the active movement first');
+      require(!places[row.location].deleted,'Restore the recorded location first');
+      require(!Object.values(audits).some(a=>!a.closed&&(a.location===row.location||a.expected.includes(id)||a.checks[id])),'Close the related audit first');
+    }else{
+      require(!places[row.parent]?.deleted,'Restore the parent location first');
+      require(!Object.values(places).some(x=>!x.deleted&&x.parent===id),'Move or delete sub-locations first');
+      require(!Object.values(assets).some(x=>!x.deleted&&x.location===id),'Move or delete assets at this location first');
+      require(!Object.values(audits).some(a=>!a.closed&&a.location===id),'Close the related audit first');
+      require(!Object.values(moves).some(m=>openMove(m)&&[m.origin,m.destination].includes(id)),'Finish or cancel the active movement first');
+    }
+    return;
+  }
+  if(['edit','correct','verify','custody','issue','ack','resolve'].includes(kind))require(assets[id]&&!assets[id].deleted,'Restore this asset first');
   if(['correct','policy'].includes(kind)) require(manager,'Manager required');
   if(['asset','edit','place','category','custody'].includes(kind)) require(role!=='Logistics Manager','Inventory permission required');
   if(['asset','verify','correct','audit'].includes(kind)) require(active(location),'Select an active location');
   if(['place','asset','edit','category','custody'].includes(kind)) require(p.name?.trim(),'Name required');
   if(['move','correct','verify','custody','issue','resolve'].includes(kind)) require(p.reason?.trim(),'Reason required');
   if(kind==='place') {
+    require(!places[id]?.deleted&&!places[p.parent]?.deleted,'Restore the deleted location first');
     require(!p.parent || (places[p.parent] && !pathFor(places,p.parent).some(x=>x.id===id)),'Circular hierarchy');
     require(Boolean(p.lat)===Boolean(p.lng) && (!p.lat || (Math.abs(+p.lat)<=90 && Math.abs(+p.lng)<=180)),'Enter valid latitude and longitude together');
   }
@@ -131,7 +157,7 @@ export function validate(model,p,role) {
   if(['asset','edit'].includes(kind)) for(const k of ['serial','vin']) {
     require(!p[k] || !Object.values(assets).some(a=>a.id!==id && a.profile[k]?.toUpperCase()===p[k].toUpperCase()),'Duplicate '+k);
   }
-  if(['move','check'].includes(kind)) require(ids.length && ids.length===new Set(ids).size && ids.every(x=>assets[x]),'Select unique registered assets');
+  if(['move','check'].includes(kind)) require(ids.length && ids.length===new Set(ids).size && ids.every(x=>assets[x]&&!assets[x].deleted),'Select unique registered assets');
   if(kind==='move') {
     require(!moves[id] && active(destination) && destination!==origin,'Choose a different active destination');
     require(ids.every(x=>assets[x].location===origin && !assets[x].active),'Origin mismatch or active transfer');

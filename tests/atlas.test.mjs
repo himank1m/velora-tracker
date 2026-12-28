@@ -69,3 +69,23 @@ test('QR links carry only the company and asset ID and support legacy labels',()
   assert.equal(scannedAsset('javascript:alert(1)',origin,'company-a'),null);
   assert.equal(readJourney(new URL(origin+'/app?company=company-a&atlas=../CAR')),null);
 });
+
+test('deletion preserves history and excludes units from work until restored',()=>{
+  const del={kind:'deleteAsset',id:'CAR',confirmed:true};
+  const restore={kind:'restoreAsset',id:'CAR',confirmed:true};
+  const location={kind:'deletePlace',id:'PORT',confirmed:true};
+  assert.throws(()=>validate(state(),del,'Inventory Manager'),/Manager/);
+  assert.throws(()=>validate(state(move),del,'CEO'),/movement/);
+  assert.throws(()=>validate(state(),location,'CEO'),/assets/);
+  assert.throws(()=>validate(state(),{...location,id:'YARD'},'CEO'),/sub-locations/);
+  const model=state(del,{kind:'audit',id:'A1',location:'PORT'});
+  assert.deepEqual(model.audits.A1.expected,[]);
+  assert.deepEqual(exceptions(model,start+40*day),[]);
+  assert.throws(()=>validate(model,move,'CEO'),/registered/);
+  assert.throws(()=>validate(state(del,location),restore,'CEO'),/Restore the recorded location/);
+  assert.throws(()=>validate(state(del,location),site('NEW','PORT'),'CEO'),/Restore/);
+  const asset=state(del,restore).assets.CAR;
+  assert.equal(asset.profile.vin,'VIN1');
+  assert.equal(asset.deleted,null);
+  assert.deepEqual(asset.events.map(x=>x.data.kind),['asset','deleteAsset','restoreAsset']);
+});

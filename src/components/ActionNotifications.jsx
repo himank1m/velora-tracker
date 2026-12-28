@@ -19,7 +19,7 @@ const active=n=>!n.dismissed_at&&!n.resolved_at;
 const sort=(a,b)=>priority(a)-priority(b)||Number(!!a.read_at)-Number(!!b.read_at)||Date.parse(b.changed_at)-Date.parse(a.changed_at);
 export function guestEvents(records,company){
   const events=guestPatch(records).synchrony;
-  const atlas=storage('velora.atlas.guest.'+company,[]).filter(e=>['move','stage','asset','edit','verify','correct','custody'].includes(e.data.kind));
+  const atlas=storage('velora.atlas.guest.'+company,[]).filter(e=>['move','stage','asset','edit','verify','correct','custody','deleteAsset','restoreAsset'].includes(e.data.kind));
   return [...events,...atlas.map(e=>({...e,kind:['move','stage'].includes(e.data.kind)?'transfers':'units',ref:e.data.id,data:{...e.data,operation:e.data.kind}}))]
     .sort((a,b)=>Date.parse(a.at)-Date.parse(b.at)).map((x,i)=>({...x,seq:i+1}));
 }

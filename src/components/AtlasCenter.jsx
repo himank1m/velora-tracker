@@ -9,12 +9,13 @@ import '../atlas.css';
 
 const time = t => t ? new Date(t).toLocaleString() : '—';
 const values = Object.values;
+const current=records=>values(records).filter(row=>!row.deleted);
 const actions = {asset:'Register asset',edit:'Edit asset',place:'Save location',category:'Save category',move:'Create movement',stage:'Record stage',correct:'Correct location',verify:'Verify location',custody:'Transfer custody',ack:'Acknowledge custody',issue:'Report exception',resolve:'Update exception',audit:'Start audit',check:'Verify assets',close:'Close audit',policy:'Save workflow'};
 const evidence = ['reference:Reference','notes:Notes','documents:Document Vault IDs or evidence URLs'];
 const assetFields = ['type:Asset type','brand:Brand','model:Model','serial:Serial number','vin:VIN or chassis','registration:Registration','image:Image URL','description:Description','purchaseDate:Purchase date:date','price:Purchase price:number','supplier:Supplier','po:Purchase order','ownership:Ownership status','department:Department','employee:Responsible employee','warranty:Warranty',...evidence];
 const placeFields = ['address:Address','city:City','state:State','country:Country','lat:Latitude:number','lng:Longitude:number','contact:Contact','department:Department','manager:Location manager','capacity:Capacity:number','maxDays:Stay limit in days:number','description:Description','image:Image URL','metadata:Additional information'];
-const tabs=['Overview','Assets','Locations','Movements','Audits','Exceptions','Reports'];
-const names={asset:'Registered',edit:'Profile updated',correct:'Location corrected',move:'Movement created',check:'Audit observation',verify:'Location observed',custody:'Custody transferred',ack:'Custody acknowledged',issue:'Exception reported',resolve:'Exception reviewed'};
+const tabs=['Overview','Assets','Locations','Movements','Audits','Exceptions','Reports','Deleted'];
+const names={deleteAsset:'Asset deleted',restoreAsset:'Asset restored',deletePlace:'Location deleted',restorePlace:'Location restored',asset:'Registered',edit:'Profile updated',correct:'Location corrected',move:'Movement created',check:'Audit observation',verify:'Location observed',custody:'Custody transferred',ack:'Custody acknowledged',issue:'Exception reported',resolve:'Exception reviewed'};
 const csvSafe = x => /^[\s]*[=+@-]/.test(String(x)) ? "'"+x : x;
 const titleCase = k => k.replace(/([A-Z])/g,' $1').replace(/^./,x=>x.toUpperCase());
 function Details({data}) {
@@ -133,6 +134,7 @@ function AssetRecord({model,id,children}) {
     <article className="atlas-box">
       <p className="eyebrow">ATLAS / {asset.profile.category} / Read only</p>
       <h2>{asset.profile.name} · {id}</h2>
+      {asset.deleted&&<p role="status">Deleted {time(asset.deleted.at)} · Historical record</p>}
       <p><MapPin size={16}/> {place(asset.location)}</p>
       <Details data={{status:asset.profile.status,custodian:asset.custodian||'Unassigned',hereSince:time(asset.since),
         lastVerifiedHere:time(asset.verified?.at),lastObservation:asset.observed && place(asset.observed.location)+' · '+time(asset.observed.at),
@@ -210,7 +212,7 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,r
   const manage=manager || role==='Inventory Manager';
   const model=useMemo(()=>project(events),[events]);
   const {assets,places,moves,audits,categories,policy}=model;
-  const list=values(assets), sites=values(places), transfers=values(moves).reverse(), active=transfers.filter(openMove);
+  const list=current(assets), sites=current(places), transfers=values(moves).reverse(), active=transfers.filter(openMove);
   const alerts=exceptions(model,now);
   const pending=alerts.filter(x=>x.status!=='Resolved');
   const site=places[id],asset=assets[id],movement=moves[id],audit=audits[id];
@@ -243,6 +245,22 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,r
   }
   useEffect(()=>{if(guest||ready)sync()},[ready,guest]);
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),60000);return ()=>clearInterval(timer)},[]);
+  function deletionButton(unit,row){
+    if(!manager)return null;
+    const restore=!!row.deleted;
+    const label=(restore?'Restore ':'Delete ')+(unit?'asset':'location');
+    const command={kind:(restore?'restore':'delete')+(unit?'Asset':'Place'),id:row.id,confirmed:true};
+    async function change(){
+      try{validate(model,command,role)}catch(e){setError(e.message);window.scrollTo(0,0);return}
+      const name=unit?row.profile.name:row.name;
+      const message=name+' ('+row.id+') · '+(restore?'Return this record to ATLAS with its previous details?':
+        'Remove from active ATLAS views? History and IDs are preserved. You can restore it from Deleted.'+(unit?' Inventory quantities will stay unchanged.':''));
+      if(await confirm({title:label+'?',message,confirmLabel:label})){
+        await sync(command,()=>go(unit?'Assets':'Locations',restore?row.id:''));
+      }
+    }
+    return <Button variant={restore?'secondary':'destructive'} disabled={busy} onClick={change}>{label}</Button>;
+  }
   async function submit(p) {
     const {kind,id}=p;
     if(kind==='correct' || (kind==='stage' && p.status==='Completed')){
@@ -315,7 +333,7 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,r
   function assetTable(rows) {
     return rows.length?<div className="table-shell"><table><thead><tr>{['Asset','Recorded location','Status','Latest movement','Last verified here','Custodian'].map(x=><th key={x}>{x}</th>)}</tr></thead>
       <tbody>{rows.map(a=><tr key={a.id}><td>{link('Assets',a.id,a.profile.name)}<small>{a.id} · {a.profile.category}</small></td>
-        <td>{link('Locations',a.location,places[a.location].name)}</td><td>{a.profile.status}</td>
+        <td>{link('Locations',a.location,places[a.location].name)}</td><td>{a.deleted?'Deleted':a.profile.status}</td>
         <td>{a.last?link('Movements',a.last.id,a.last.status+' · '+a.last.id):'—'}</td><td>{time(a.verified?.at)}</td><td>{a.custodian||'—'}</td></tr>)}</tbody></table></div>
       :<p className="atlas-note">No matching assets.</p>;
   }
@@ -376,6 +394,20 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,r
     {loaded && <>
       <nav className="atlas-tabs" aria-label="ATLAS views">{tabs.map(t=><button key={t} aria-current={t===tab?'page':undefined} onClick={()=>go(t)}>{t}{t==='Exceptions'?' · '+pending.length:''}</button>)}</nav>
       {form ? <Editor decode={decode} key={JSON.stringify([form.kind,form.initial.id])} {...form} model={model} submit={submit} busy={busy} vehicles={vehicles} shipments={shipments} cancel={()=>go(tab,id)}/> : <>
+      {tab==='Deleted' && <article className="atlas-box">
+        <h2>Deleted records</h2>
+        <p>History and IDs are preserved. Restore parent locations before their sub-locations and assets.</p>
+        {[[true,assets],[false,places]].map(([unit,records])=>{
+          const rows=values(records).filter(x=>x.deleted).sort((a,b)=>b.deleted.seq-a.deleted.seq);
+          return <React.Fragment key={String(unit)}><h3>{unit?'Assets':'Locations'} · {rows.length}</h3>
+            {rows.map(row=><div key={row.id} className="atlas-row">
+              <span>{link(unit?'Assets':'Locations',row.id,unit?row.profile.name:row.name)}<small>{row.id} · {time(row.deleted.at)}</small></span>
+              <span>{unit?'Last location · '+row.location:row.parent?'Parent · '+row.parent:'Top level'}</span>
+              {deletionButton(unit,row)}
+            </div>)}
+          </React.Fragment>
+        })}
+      </article>}
       {tab==='Overview' && <>
         {!sites.length && <article className="atlas-box"><Network/><h2>Start your location network</h2><p>{manage?'Create a site, register each physical item, then dispatch your first movement.':'Ask an inventory manager to create the first location.'}</p></article>}
         <div className="atlas-metrics">{metrics.map(([text,count,click])=><button key={text} onClick={click}><small>{text}</small><strong>{count}</strong></button>)}</div>
@@ -393,13 +425,15 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,r
           <p>Recorded location · {pathFor(places,asset.location).map(x=>x.name).join(' / ')}</p>{historyPanel}</>}
         <article className="atlas-box">
           <div className="atlas-actions"><Button onClick={()=>go('Assets')}>All assets</Button>
+            {asset.deleted?<p>Deleted {time(asset.deleted.at)} · Historical record</p>:<>
             {manage && <Button onClick={()=>edit('edit',asset.profile)}>Edit asset</Button>}
             <Button onClick={()=>edit('verify',{id,location:asset.location})}>Verify location</Button>
             <Button disabled={!!asset.active} onClick={()=>edit('move',{origin:asset.location,ids:[id]})}>Transfer</Button>
             {manager && <Button disabled={!!asset.active} onClick={()=>edit('correct',{id,origin:asset.location})}>Correct location</Button>}
             {manage && <Button onClick={()=>edit('custody',{id})}>Transfer custody</Button>}
             {asset.custodian && <Button onClick={()=>submit({kind:'ack',id,name:asset.custodian})}>Acknowledge custody</Button>}
-            <Button onClick={()=>edit('issue',{id})}>Report exception</Button>
+            <Button onClick={()=>edit('issue',{id})}>Report exception</Button></>}
+            {deletionButton(true,asset)}
           </div>
           <div className="atlas-columns"><div><p className="eyebrow">{asset.id} / {asset.profile.category}</p><h2>{asset.profile.name}</h2>
             <h3><MapPin/>{link('Locations',asset.location,pathFor(places,asset.location).map(x=>x.name).join(' / '))}</h3>
@@ -409,7 +443,7 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,r
             {asset.active && <p>Expected destination {link('Locations',asset.active.destination)} · {link('Movements',asset.active.id,asset.active.status)} · ETA {time(asset.active.eta)}</p>}</div>
             <CodeLabel id={id} labelScope={labelScope} guest={guest}/></div>
           {asset.profile.image && /^https:\/\//i.test(asset.profile.image) && <a href={asset.profile.image} target="_blank" rel="noreferrer">View asset image</a>}
-          <Evidence key={id} vault={vault} guest={guest} kind="asset" record={id}/>
+          {!asset.deleted&&<Evidence key={id} vault={vault} guest={guest} kind="asset" record={id}/>}
           <details><summary>Identity and business details</summary><Details data={{...asset.profile,custodian:asset.custodian,location:asset.location}}/></details>
         </article>
         {!screen.historyFirst && historyPanel}
@@ -428,9 +462,10 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,r
         <div className="atlas-split"><article className="atlas-box atlas-tree"><h3>Network · {sites.length} locations</h3>{tree()}</article>
           <article className="atlas-box">{site ? <>
             <p className="eyebrow">{pathFor(places,id).map(p=>p.name).join(' / ')}</p><h2>{site.name}</h2>
-            <div className="atlas-actions">{manage && <Button onClick={()=>edit('place',site)}>Edit location</Button>}
+            <div className="atlas-actions">{site.deleted?<p>Deleted {time(site.deleted.at)} · Historical record</p>:<>
+              {manage && <Button onClick={()=>edit('place',site)}>Edit location</Button>}
               {manage && <Button onClick={()=>edit('place',{parent:id})}>Add sub-location</Button>}
-              <Button disabled={site.status!=='Active'} onClick={()=>edit('audit',{location:id})}>Start audit</Button></div>
+              <Button disabled={site.status!=='Active'} onClick={()=>edit('audit',{location:id})}>Start audit</Button></>}{deletionButton(false,site)}</div>
             {site.image && /^https:\/\//i.test(site.image) && <a href={site.image} target="_blank" rel="noreferrer">View site image</a>}
             <Details data={site}/>
             <h3>On site · {atSite(id).length}{site.capacity?' / '+site.capacity+' ('+Math.round(100*atSite(id).length/site.capacity)+'%)':''}</h3>
@@ -439,7 +474,7 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,r
             <h3>Incoming</h3>{moveList(active.filter(m=>m.destination===id))}
             <h3>Outgoing</h3>{moveList(active.filter(m=>m.origin===id))}
             <h3>Open exceptions</h3>{pending.filter(x=>x.location===id).map(x=><p key={x.key}>{link('Assets',x.id)} · {x.title}</p>)}
-            <h3>Recent activity</h3>{timeline(events.filter(e=>[e.data.location,e.data.origin,e.data.destination,moves[e.data.id]?.destination,moves[e.data.id]?.origin].includes(id)).slice(-6))}
+            <h3>Recent activity</h3>{timeline(events.filter(e=>['place','deletePlace','restorePlace'].includes(e.data.kind)&&e.data.id===id||[e.data.location,e.data.origin,e.data.destination,moves[e.data.id]?.destination,moves[e.data.id]?.origin].includes(id)).slice(-6))}
           </>:<p>Select a location to see assets, capacity and movement activity.</p>}</article></div>
       </>}
       {tab==='Movements' && <article className="atlas-box">{movement ? <>
@@ -480,14 +515,14 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,r
 }
 function Editor({decode,kind,initial,model,submit,busy,vehicles,shipments,cancel}) {
   const {assets,places,categories,moves,policy}=model;
-  const [origin,setOrigin]=useState(initial.origin||values(places)[0]?.id||'');
+  const [origin,setOrigin]=useState(initial.origin||current(places)[0]?.id||'');
   const [chosen,setChosen]=useState(initial.ids||[]);
   const [category,setCategory]=useState(initial.category||'');
   const [code]=useState(()=>initial.id||identifier(kind[0].toUpperCase()));
   const [scanError,setScanError]=useState('');
   const [stock,setStock]=useState(null);
-  const active=values(places).filter(p=>p.status==='Active');
-  const eligible=values(assets).filter(a=>kind==='check'||(a.location===origin && !a.active));
+  const active=current(places).filter(p=>p.status==='Active');
+  const eligible=current(assets).filter(a=>kind==='check'||(a.location===origin && !a.active));
   const categoryDef=values(categories).find(c=>c.name===category);
   const forAsset=['asset','edit'].includes(kind);
   const fields={...initial,...(stock?{brand:stock.brand,model:stock.model,price:stock.purchasePrice,vin:stock.vin}: {})};
@@ -496,6 +531,7 @@ function Editor({decode,kind,initial,model,submit,busy,vehicles,shipments,cancel
     e.preventDefault();
     const form=Object.fromEntries([...new FormData(e.currentTarget)].map(([k,v])=>[k,v.trim()]));
     const p={...initial,...form,kind,id:(form.id||code).toUpperCase()};
+    if(kind==='place')delete p.deleted;
     if(kind==='place' && !initial.id && places[p.id]){e.currentTarget.elements.id.setCustomValidity('Location ID already exists');e.currentTarget.reportValidity();return}
     if(kind==='policy'){p.approval=form.approval==='on';p.id='RULES'}
     if(kind==='move'){p.approval=policy.approval;if(p.eta)p.eta=new Date(p.eta).toISOString()}
@@ -514,8 +550,8 @@ function Editor({decode,kind,initial,model,submit,busy,vehicles,shipments,cancel
       </>}
       {kind==='place' && <>
         <label>Location type<input name="type" list="atlas-types" required defaultValue={initial.type}/></label>
-        <datalist id="atlas-types">{[...new Set(values(places).map(x=>x.type))].map(t=><option key={t}>{t}</option>)}</datalist>
-        <Select optional name="parent" label="Parent location" defaultValue={initial.parent} options={values(places).filter(x=>x.id!==initial.id)}/>
+        <datalist id="atlas-types">{[...new Set(current(places).map(x=>x.type))].map(t=><option key={t}>{t}</option>)}</datalist>
+        <Select optional name="parent" label="Parent location" defaultValue={initial.parent} options={current(places).filter(x=>x.id!==initial.id)}/>
         <Select name="status" label="Operating status" defaultValue={initial.status} options={['Active','Inactive','Archived']}/>
         <Fields list={placeFields} initial={initial}/>
       </>}
@@ -532,7 +568,7 @@ function Editor({decode,kind,initial,model,submit,busy,vehicles,shipments,cancel
       </>}
       {['asset','verify','audit','correct'].includes(kind)&&<Select name="location" label="Location" options={active} defaultValue={initial.location}/>}
       {kind==='move' && <>
-        <Select name="origin" label="Origin" options={values(places)} value={origin} onChange={e=>{setOrigin(e.target.value);setChosen([])}}/>
+        <Select name="origin" label="Origin" options={current(places)} value={origin} onChange={e=>{setOrigin(e.target.value);setChosen([])}}/>
         <Select name="destination" label="Destination" options={active.filter(p=>p.id!==origin)}/>
         <Select name="status" label="Initial stage" options={['Requested','Draft','Awaiting approval']}/>
         <label>Expected arrival<input name="eta" type="datetime-local"/></label>
@@ -574,9 +610,9 @@ function Reports({events,model,alerts,dates,filters,setFilter,inRange,exportCsv,
   const modes=['Asset register','Location inventory','Movement history','Movement duration','Delayed transfers','Verification','Discrepancies','Custody history','Asset journey','Asset activity','Audit results'];
   const mode=filters.mode||modes[0];
   let rows;
-  const assets=values(model.assets), moves=values(model.moves);
+  const assets=current(model.assets), moves=values(model.moves);
   if(mode==='Asset register')rows=assets.map(a=>({id:a.id,name:a.profile.name,category:a.profile.category,location:a.location,since:a.since,status:a.profile.status,custodian:a.custodian}));
-  else if(mode==='Location inventory')rows=values(model.places).map(p=>{
+  else if(mode==='Location inventory')rows=current(model.places).map(p=>{
     const n=assets.filter(a=>a.location===p.id).length;
     return {site:p.name,id:p.id,assets:n,capacity:p.capacity,utilization:p.capacity?Math.round(n*100/p.capacity)+'%':'—',incoming:moves.filter(m=>openMove(m)&&m.destination===p.id).length,outgoing:moves.filter(m=>openMove(m)&&m.origin===p.id).length,issues:alerts.filter(x=>x.location===p.id&&x.status!=='Resolved').length};
   });
