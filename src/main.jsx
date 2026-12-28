@@ -1,3 +1,4 @@
+import { guestPatch } from './services/synchronyGuest.mjs';
 import { readJourney, journeyUrl } from './services/atlasLinks.mjs';
 import Button from './components/Button';
 import React, {
@@ -69,6 +70,13 @@ import {
 import { isSupabaseConfigured, supabase, supabaseConfigError } from './supabaseClient';
 import AppErrorBoundary from './components/AppErrorBoundary';
 const EmployeeJourney = React.lazy(() => import('./components/AtlasCenter').then(m=>({default:m.EmployeeJourney})));
+const Synchrony = React.lazy(()=>import('./components/Synchrony'));
+const OperationContext=createContext(null);
+function JourneyLink({source}) {
+  const connection=useContext(OperationContext);
+  if(!connection)return null;
+  return <Button type="button" size="sm" onClick={()=>connection.navigate('Synchrony',source)}>Journey</Button>;
+}
 const AtlasCenter = React.lazy(() => import('./components/AtlasCenter'));
 const AiCooCommandCenter = React.lazy(() => import('./components/AiCooCommandCenter'));
 const AiOperatingSystemCenter = React.lazy(() => import('./components/AiOperatingSystemCenter'));
@@ -392,9 +400,9 @@ const pendingOAuthRoleKey = 'velora-pending-oauth-role';
 const pendingAuthErrorKey = 'velora-pending-auth-error';
 const guestSessionKey = 'velora-guest-session';
 const guestRecordsKey = 'velora-guest-records';
-const pages = ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Procurement', 'Inventory', 'ATLAS', 'Orders', 'Quotes', 'Customers', 'Portals', 'Employees', 'Payroll', 'Communication', 'Shipments', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Finance', 'Tax Workbench', 'Documents', 'Knowledge Hub', 'Timeline', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'User Management', 'Release Notes', 'Launch Readiness', 'Audit Logs'];
+const pages = ['Command Center', 'Synchrony', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Procurement', 'Inventory', 'ATLAS', 'Orders', 'Quotes', 'Customers', 'Portals', 'Employees', 'Payroll', 'Communication', 'Shipments', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Finance', 'Tax Workbench', 'Documents', 'Knowledge Hub', 'Timeline', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'User Management', 'Release Notes', 'Launch Readiness', 'Audit Logs'];
 const navGroups = [
-  { label: 'Workspace', pages: ['Command Center', 'Alerts Center', 'Notifications', 'Projects'] },
+  { label: 'Workspace', pages: ['Command Center', 'Synchrony', 'Alerts Center', 'Notifications', 'Projects'] },
   { label: 'Commercial', pages: ['Orders', 'Quotes', 'Customers', 'Portals', 'Ecosystem', 'Marketplace'] },
   { label: 'Supply chain', pages: ['Procurement', 'Inventory', 'ATLAS', 'Shipments', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Timeline'] },
   { label: 'People', pages: ['Employees', 'Payroll', 'Communication'] },
@@ -418,6 +426,7 @@ const navIcons = {
   Procurement: ClipboardList,
   Inventory: Boxes,
   ATLAS: Network,
+  Synchrony: Network,
   Orders: ClipboardList,
   Quotes: FileText,
   Customers: Users,
@@ -1678,7 +1687,7 @@ function fromShipmentRow(row) {
     shippingCompany: row.shipping_company,
     carrierId: row.carrier_id || '',
     shippingMode: row.shipping_mode || 'Sea',
-    freightCost: Number(row.freight_cost),
+    freightCost: Number(row.freight_cost||0),
     eta: row.eta,
     actualDeliveryDate: row.actual_delivery_date || '',
     customsStatus: row.customs_status || 'Not Started',
@@ -1871,15 +1880,17 @@ function toProcurementTimelineRow(event, userId) {
 function fromFinanceRow(row) {
   return calculateFinanceRecord({
     id: row.id,
-    orderId: row.order_id || '',
-    customerId: row.customer_id || '',
-    totalSaleAmount: Number(row.total_sale_amount),
-    vehicleCost: Number(row.vehicle_cost),
-    procurementCost: Number(row.procurement_cost),
-    freightCost: Number(row.freight_cost),
-    taxDutyCost: Number(row.tax_duty_cost),
-    otherCost: Number(row.other_cost),
-    amountPaid: Number(row.amount_paid),
+    orderId: row.order_id || row.order_ref || '',
+    customerId: row.customer_id || row.customer_ref || '',
+    transaction:row.record_type && row.record_type!=='Sale summary' && row.total_sale_amount==null
+      ? {type:row.record_type,amount:row.amount,currency:row.currency} : null,
+    totalSaleAmount: Number(row.total_sale_amount||0),
+    vehicleCost: Number(row.vehicle_cost||0),
+    procurementCost: Number(row.procurement_cost||0),
+    freightCost: Number(row.freight_cost||0),
+    taxDutyCost: Number(row.tax_duty_cost||0),
+    otherCost: Number(row.other_cost||0),
+    amountPaid: Number(row.amount_paid||0),
     paymentStatus: row.payment_status || 'Unpaid',
     invoiceStatus: row.invoice_status || 'Not Generated',
     dueDate: row.due_date || '',
@@ -1889,10 +1900,14 @@ function fromFinanceRow(row) {
   });
 }
 
-function toFinanceRow(record, userId) {
+function toFinanceRow(record, userId, ledger=false) {
+  const order=record.orderId||null, customer=record.customerId||null;
   return {
-    order_id: record.orderId || null,
-    customer_id: record.customerId || null,
+    ...(ledger?{
+      record_type:'Sale summary',
+      order_id:isUuid(order)?order:null, order_ref:isUuid(order)?null:order,
+      customer_id:isUuid(customer)?customer:null, customer_ref:isUuid(customer)?null:customer,
+    }:{order_id:order,customer_id:customer}),
     total_sale_amount: numberValue(record.totalSaleAmount),
     vehicle_cost: numberValue(record.vehicleCost),
     procurement_cost: numberValue(record.procurementCost),
@@ -1973,9 +1988,9 @@ function createPermissions(role) {
   const allowedPagesByRole = {
     CEO: pages,
     'Company Manager': pages.filter((page) => page !== 'User Management'),
-    'Logistics Manager': ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'ATLAS', 'Shipments', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Documents', 'Knowledge Hub', 'Timeline', 'Alerts Center', 'Notifications', 'Settings', 'Release Notes'],
-    'Inventory Manager': ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Procurement', 'Inventory', 'ATLAS', 'Documents', 'Knowledge Hub', 'Alerts Center', 'Notifications', 'Settings', 'Release Notes'],
-    'Finance Manager': ['Command Center', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Procurement', 'Quotes', 'Payroll', 'Finance', 'Tax Workbench', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Documents', 'Knowledge Hub', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'Release Notes'],
+    'Logistics Manager': ['Command Center', 'Synchrony', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'ATLAS', 'Shipments', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Documents', 'Knowledge Hub', 'Timeline', 'Alerts Center', 'Notifications', 'Settings', 'Release Notes'],
+    'Inventory Manager': ['Command Center', 'Synchrony', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Procurement', 'Inventory', 'ATLAS', 'Documents', 'Knowledge Hub', 'Alerts Center', 'Notifications', 'Settings', 'Release Notes'],
+    'Finance Manager': ['Command Center', 'Synchrony', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Procurement', 'Quotes', 'Payroll', 'Finance', 'Tax Workbench', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Documents', 'Knowledge Hub', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'Release Notes'],
   };
   const allowedPages = allowedPagesByRole[normalizedRole] || [];
 
@@ -2838,7 +2853,7 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
 
   function persistGuestPatch(patch) {
     if (!guestMode) return;
-    saveGuestRecords({ ...loadGuestRecords(), ...patch });
+    saveGuestRecords(guestPatch(loadGuestRecords(),patch));
     setLastUpdated(new Date());
   }
 
@@ -3379,9 +3394,12 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
       persistGuestPatch({ financeRecords: next });
       return saved;
     }
+    const probe=await supabase.from('finance_records').select('record_type,customer_ref,order_ref').limit(0);
+    if(probe.error&&!isOptionalSchemaError(probe.error))throw probe.error;
+    const row=toFinanceRow(record,editingId?null:user.id,!probe.error);
     const query = editingId
-      ? scopeQuery(supabase.from('finance_records').update(toFinanceRow(record)).eq('id', editingId)).select().single()
-      : supabase.from('finance_records').insert(scopeRow(toFinanceRow(record, user.id))).select().single();
+      ? scopeQuery(supabase.from('finance_records').update(row).eq('id',editingId)).select().single()
+      : supabase.from('finance_records').insert(scopeRow(row)).select().single();
     const saved = fromFinanceRow(await runRequest(query, 'save finance record'));
     setFinanceRecords((current) => editingId
       ? current.map((item) => item.id === editingId ? saved : item)
@@ -4619,7 +4637,7 @@ function QuoteForm({ value, onChange, onSubmit, editingId, onCancel, vehicleOpti
   return (
     <form className="entry-form" onSubmit={onSubmit}>
       <Field label="Quote ID">
-        <input value={value.quoteId} onChange={(e) => onChange({ ...value, quoteId: e.target.value })} placeholder="Auto, e.g. QT-0001" />
+        <input readOnly={!!editingId} value={value.quoteId} onChange={(e) => onChange({ ...value, quoteId: e.target.value })} placeholder="Auto, e.g. QT-0001" />
       </Field>
       <Field label="Customer Name">
         <input list="quote-customer-list" value={value.customerName} onChange={(e) => onChange({ ...value, customerName: e.target.value })} placeholder="Select existing or type new" required />
@@ -4695,7 +4713,7 @@ function ShipmentForm({ value, onChange, onSubmit, editingId, onCancel, orderOpt
   return (
     <form className="entry-form shipment-form" onSubmit={onSubmit}>
       <Field label="Shipment ID">
-        <input value={value.shipmentId} onChange={(e) => onChange({ ...value, shipmentId: e.target.value })} required />
+        <input readOnly={!!editingId} value={value.shipmentId} onChange={(e) => onChange({ ...value, shipmentId: e.target.value })} required />
       </Field>
       <Field label="Linked Order">
         <select value={value.linkedOrderId} onChange={(e) => applyLinkedOrder(e.target.value)}>
@@ -4799,7 +4817,7 @@ function ProcurementRequestForm({ value, onChange, onSubmit, editingId, onCancel
   return (
     <form className="entry-form procurement-form" onSubmit={onSubmit}>
       <Field label="Procurement ID">
-        <input value={value.procurementId} onChange={(e) => onChange({ ...value, procurementId: e.target.value })} required />
+        <input readOnly={!!editingId} value={value.procurementId} onChange={(e) => onChange({ ...value, procurementId: e.target.value })} required />
       </Field>
       <Field label="Vehicle Brand">
         <input value={value.vehicleBrand} onChange={(e) => onChange({ ...value, vehicleBrand: e.target.value })} required />
@@ -5644,7 +5662,8 @@ function Dashboard({ workspaceId, workspaceName, vehicles, orders, customers, sh
 }
 function Inventory({ onAtlas, vehicles, vehicleEvents = {}, saveVehicle, deleteVehicle, canEdit, canDelete }) {
   const confirm = useConfirm();
-  const [query, setQuery] = useState('');
+  const destination=useContext(OperationContext);
+  const [query, setQuery] = useState(destination?.target||'');
   const [locationFilter, setLocationFilter] = useState('All');
   const nextVehicleId = useMemo(() => nextDisplayId(vehicles, 'id'), [vehicles]);
   const newVehicleForm = useMemo(() => ({ ...blankVehicle, id: nextVehicleId }), [nextVehicleId]);
@@ -5777,7 +5796,7 @@ function Inventory({ onAtlas, vehicles, vehicleEvents = {}, saveVehicle, deleteV
             {table.rows.map((vehicle) => (
               <React.Fragment key={vehicle.id}>
                 <tr>
-                  <td>{vehicle.id}</td>
+                  <td>{vehicle.id} <JourneyLink source={'vehicles:'+vehicle.id}/></td>
                   <td>{vehicle.brand}</td>
                   <td>{vehicle.model}</td>
                   <td>{vehicle.category}</td>
@@ -5833,13 +5852,15 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
   const confirm = useConfirm();
   const nextId = useMemo(() => nextProcurementId(procurementRequests), [procurementRequests]);
   const newRequestForm = useMemo(() => ({ ...blankProcurementRequest, procurementId: nextId }), [nextId]);
-  const [query, setQuery] = useState('');
+  const destination=useContext(OperationContext);
+  const [query, setQuery] = useState(destination?.target||'');
   const [statusFilter, setStatusFilter] = useState('All');
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [supplierFilter, setSupplierFilter] = useState('All');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [requestForm, setRequestForm] = useState(newRequestForm);
+  const pendingDraft=useRef(destination?.draft);
   const [editingRequestId, setEditingRequestId] = useState('');
   const [supplierForm, setSupplierForm] = useState(blankSupplier);
   const [editingSupplierId, setEditingSupplierId] = useState('');
@@ -5847,7 +5868,10 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
   const [timelineNote, setTimelineNote] = useState('');
 
   useEffect(() => {
-    if (!editingRequestId) setRequestForm(newRequestForm);
+    if (!editingRequestId) {
+      setRequestForm({...newRequestForm,...pendingDraft.current});
+      pendingDraft.current=null;
+    }
   }, [newRequestForm, editingRequestId]);
 
   const filtered = procurementRequests.filter((request) => {
@@ -6002,7 +6026,7 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
         <Metric label="Pending approvals" value={totals.pendingApprovals} tone="danger" icon={ShieldCheck} />
         <Metric label="Incoming inventory" value={totals.incomingInventory} tone="success" icon={Warehouse} />
       </div>
-      {canEdit && <RecordEntry label="procurement request" editingId={editingRequestId}><ProcurementRequestForm value={requestForm} onChange={setRequestForm} onSubmit={submitRequest} editingId={editingRequestId} suppliers={suppliers} orders={orders} onCancel={() => { setRequestForm(newRequestForm); setEditingRequestId(''); }} /></RecordEntry>}
+      {canEdit && <RecordEntry prepared={!!destination?.draft} label="procurement request" editingId={editingRequestId}><ProcurementRequestForm value={requestForm} onChange={setRequestForm} onSubmit={submitRequest} editingId={editingRequestId} suppliers={suppliers} orders={orders} onCancel={() => { setRequestForm(newRequestForm); setEditingRequestId(''); }} /></RecordEntry>}
       {canEdit && (
         <CsvImportPanel
           title="Import procurement"
@@ -6034,7 +6058,7 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
             {requestTable.rows.map((request) => (
               <React.Fragment key={request.procurementId}>
                 <tr>
-                  <td>{request.procurementId}</td>
+                  <td>{request.procurementId} <JourneyLink source={'procurement_requests:'+request.procurementId}/></td>
                   <td>{request.vehicleBrand} {request.vehicleModel}</td>
                   <td>{request.quantity}</td>
                   <td>{request.supplierName}</td>
@@ -6158,7 +6182,8 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
 function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, customers, orderTimelines, addOrderTimelineNote, canEdit, canDelete }) {
   const openPdf = usePdfExport();
   const confirm = useConfirm();
-  const [query, setQuery] = useState('');
+  const destination=useContext(OperationContext);
+  const [query, setQuery] = useState(destination?.target||'');
   const [locationFilter, setLocationFilter] = useState('All');
   const nextNumber = useMemo(() => nextOrderNumber(orders), [orders]);
   const newOrderForm = useMemo(() => ({ ...blankOrder, orderNumber: nextNumber }), [nextNumber]);
@@ -6284,7 +6309,7 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
             {table.rows.map((order) => (
               <React.Fragment key={order.id}>
                 <tr>
-                  <td>{order.orderNumber}</td>
+                  <td>{order.orderNumber} <JourneyLink source={'orders:'+order.id}/></td>
                   <td>{order.customerName}</td>
                   <td>{order.vehicle}</td>
                   <td>{order.quantity}</td>
@@ -6332,7 +6357,8 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
 function Quotes({ quotes, saveQuote, deleteQuote, vehicles, customers, canEdit, canDelete }) {
   const openPdf = usePdfExport();
   const confirm = useConfirm();
-  const [query, setQuery] = useState('');
+  const destination=useContext(OperationContext);
+  const [query, setQuery] = useState(destination?.target||'');
   const [statusFilter, setStatusFilter] = useState('All');
   const [locationFilter, setLocationFilter] = useState('All');
   const nextId = useMemo(() => nextQuoteId(quotes), [quotes]);
@@ -6462,7 +6488,7 @@ function Quotes({ quotes, saveQuote, deleteQuote, vehicles, customers, canEdit, 
           <tbody>
             {table.rows.map((quote) => (
               <tr key={quote.quoteId}>
-                <td>{quote.quoteId}</td>
+                <td>{quote.quoteId} <JourneyLink source={'quotes:'+quote.quoteId}/></td>
                 <td>{quote.customerName}</td>
                 <td>{quote.vehicle}</td>
                 <td>{quote.quantity}</td>
@@ -6512,7 +6538,8 @@ function Customers({
 }) {
   const confirm = useConfirm();
   const openPdf = usePdfExport();
-  const [query, setQuery] = useState('');
+  const destination=useContext(OperationContext);
+  const [query, setQuery] = useState(destination?.target||'');
   const [accountStatus, setAccountStatus] = useState('All');
   const [stage, setStage] = useState('All');
   const [followUp, setFollowUp] = useState('All');
@@ -6757,7 +6784,7 @@ function Customers({
               return (
                 <React.Fragment key={customer.id}>
                   <tr>
-                    <td>{customer.name}{customer.account?.followUp && <small className="customer-follow-up">{followUpState(customer.account)} / {customer.account.followUp}</small>}</td>
+                    <td>{customer.name} <JourneyLink source={'customers:'+customer.id}/>{customer.account?.followUp && <small className="customer-follow-up">{followUpState(customer.account)} / {customer.account.followUp}</small>}</td>
                     <td>{customer.customerType}</td>
                     <td>{customer.phone}</td>
                     <td>{customer.email}</td>
@@ -6864,13 +6891,14 @@ function Customers({
 
 function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipment, orders, logisticsPartners = [], saveLogisticsPartner, deleteLogisticsPartner, canEdit, canDelete, onOpenCustoms, onOpenFreight }) {
   const confirm = useConfirm();
-  const [query, setQuery] = useState('');
+  const destination=useContext(OperationContext);
+  const [query, setQuery] = useState(destination?.target||'');
   const [statusFilter, setStatusFilter] = useState('All');
   const [locationFilter, setLocationFilter] = useState('All');
   const [carrierFilter, setCarrierFilter] = useState('All');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [form, setForm] = useState(blankShipment);
+  const [form, setForm] = useState(()=>({...blankShipment,...destination?.draft}));
   const [editingId, setEditingId] = useState('');
   const [partnerForm, setPartnerForm] = useState(blankLogisticsPartner);
   const [editingPartnerId, setEditingPartnerId] = useState('');
@@ -7037,7 +7065,7 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
         <Metric label="Delivered this month" value={shipmentMetrics.deliveredThisMonth} tone="success" icon={PackageCheck} />
         <Metric label="Total freight cost" value={money.format(shipmentMetrics.freight)} tone="accent" icon={CircleDollarSign} />
       </div>
-      {canEdit && <RecordEntry label="shipment" editingId={editingId}><ShipmentForm value={form} onChange={setForm} onSubmit={submitShipment} editingId={editingId} orderOptions={orders} logisticsPartners={logisticsPartners} onCancel={() => { setForm(blankShipment); setEditingId(''); }} /></RecordEntry>}
+      {canEdit && <RecordEntry prepared={!!destination?.draft} label="shipment" editingId={editingId}><ShipmentForm value={form} onChange={setForm} onSubmit={submitShipment} editingId={editingId} orderOptions={orders} logisticsPartners={logisticsPartners} onCancel={() => { setForm(blankShipment); setEditingId(''); }} /></RecordEntry>}
       {canEdit && (
         <CsvImportPanel
           title="Import shipments"
@@ -7072,7 +7100,7 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
             {table.rows.map((shipment) => (
               <React.Fragment key={shipment.shipmentId}>
                 <tr className={shipment.status === 'Delayed' ? 'row-attention' : ''}>
-                  <td>{shipment.shipmentId}</td>
+                  <td>{shipment.shipmentId} <JourneyLink source={'shipments:'+shipment.shipmentId}/></td>
                   <td>{orderNumberById[shipment.linkedOrderId] || shipment.linkedOrderId}</td>
                   <td>{shipment.customerName}</td>
                   <td>{shipment.vehicle}</td>
@@ -7225,14 +7253,16 @@ function OrderTimeline({ order, events, addOrderTimelineNote }) {
 
 function Finance({ financeRecords, orders, customers, shipments, procurementRequests, saveFinanceRecord, deleteFinanceRecord, canEdit, onOpenTax }) {
   const confirm = useConfirm();
-  const [query, setQuery] = useState('');
+  const destination=useContext(OperationContext);
+  const [query, setQuery] = useState(destination?.target||'');
   const [paymentFilter, setPaymentFilter] = useState('All');
   const [customerFilter, setCustomerFilter] = useState('All');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [form, setForm] = useState(blankFinanceRecord);
   const [editingId, setEditingId] = useState('');
-  const records = financeRecords.map(calculateFinanceRecord);
+  const ledger=financeRecords.filter(x=>x.transaction&&matchesSearch(x,query));
+  const records = financeRecords.filter(x=>!x.transaction).map(calculateFinanceRecord);
   const filtered = records.filter((record) => {
     const paymentMatches = paymentFilter === 'All' || record.paymentStatus === paymentFilter;
     const order = orders.find((item) => item.id === record.orderId);
@@ -7321,6 +7351,9 @@ function Finance({ financeRecords, orders, customers, shipments, procurementRequ
 
   return (
     <section className="page-stack">
+      {ledger.length>0&&<details className="record-entry" open={!!query}><summary>Ledger transactions · {ledger.length}</summary>
+        {ledger.map(x=><p key={x.id}>{x.transaction.type} · {x.transaction.currency} {x.transaction.amount} · {x.paymentStatus} <JourneyLink source={'finance_records:'+x.id}/></p>)}
+      </details>}
       <PageHeader eyebrow="Finance" title="Profit center" description="Consolidate real revenue, acquisition cost, freight, duties, payments, invoices, and net margin.">
         <div className="toolbar">
           <Button variant="secondary" type="button" onClick={onOpenTax}><FileText size={16} /> Tax Workbench</Button>
@@ -7415,7 +7448,7 @@ function Finance({ financeRecords, orders, customers, shipments, procurementRequ
               const customer = customers.find((item) => item.id === record.customerId);
               return (
                 <tr key={record.id} className={record.netProfit < 0 ? 'row-attention' : ''}>
-                  <td>{order?.orderNumber || 'Unlinked'}</td>
+                  <td>{order?.orderNumber || 'Unlinked'} <JourneyLink source={'finance_records:'+record.id}/></td>
                   <td>{customer?.name || order?.customerName || 'Unlinked'}</td>
                   <td className="numeric">{money.format(record.totalSaleAmount)}</td>
                   <td className="numeric">{money.format(record.totalCost)}</td>
@@ -7905,6 +7938,7 @@ function AuditLogs({ orders, shipments, customers, vehicles }) {
 }
 
 function AiAssistant({
+  briefing,
   open,
   onClose,
   onNavigate,
@@ -7946,6 +7980,9 @@ function AiAssistant({
       text: 'I am your Velora AI COO. Ask what management should focus on, which risks are emerging, where opportunities exist, or why a recommendation was generated.',
     },
   ]);
+  useEffect(()=>{
+    if(briefing)setMessages(current=>[...current,{role:'assistant',text:'Synchrony · Suggested actions from recorded dependencies\n'+briefing.text}]);
+  },[briefing]);
   const [suggestedActions, setSuggestedActions] = useState([]);
   const [loading, setLoading] = useState(false);
 
@@ -8133,7 +8170,7 @@ function AiAssistant({
       const { data, error: invokeError } = await supabase.functions.invoke('ai-assistant', {
         body: {
           question: nextQuestion,
-          context,
+          context: briefing?{...context,synchrony:briefing.text}:context,
         },
       });
 
@@ -8312,6 +8349,8 @@ function App() {
     window.history.replaceState(window.history.state,'',url);
     setJourney(null);
   }
+  const [operation,setOperation]=useState(null);
+  const [briefing,setBriefing]=useState(null);
   const [atlasSearch,setAtlasSearch] = useState(null);
   const [activePage, setActivePage] = useState('Command Center');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -8535,6 +8574,7 @@ function App() {
   }
 
   function goToPage(page) {
+    setOperation(null);
     clearJourney();
     setAtlasSearch(null);
     const next = permissions.canViewPage(page) ? page : permissions.allowedPages[0];
@@ -8544,6 +8584,17 @@ function App() {
     setMobileNavOpen(false);
   }
 
+  const operationScope=JSON.stringify([user.id,ecosystem.currentCompanyId,permissions.role]);
+  const target=operation?.scope===operationScope?operation.ref:'';
+  const draft=operation?.scope===operationScope?operation.draft:null;
+  function navigate(page,ref='',draft=null){
+    goToPage(page);
+    setOperation({scope:operationScope,ref,draft});
+  }
+  function askSynchrony(text){
+    setBriefing({scope:operationScope,text});
+    setAiOpen(true);
+  }
   const workspaceDisplayName = appearance.displayName?.trim() || ecosystem.currentCompany.name || 'Velora';
   const workspaceLogoUrl = appearance.logoUrl || '';
   const showWorkspaceLogo = Boolean(workspaceLogoUrl && ['Custom logo', 'Branded workspace'].includes(appearance.brandMode));
@@ -8634,6 +8685,7 @@ function App() {
           <div className="data-freshness">Data refreshed {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
         )}
         <React.Suspense fallback={<PageSkeleton />}>
+        <OperationContext.Provider value={{target,navigate,draft}}>
         {employeeJourney ? (
           <EmployeeJourney key={JSON.stringify([user.id,labelScope,journey.id])} company={labelScope} id={journey.id} close={clearJourney} openAtlas={permissions.canViewPage('ATLAS') ? ()=>{
             goToPage('ATLAS');
@@ -8641,6 +8693,12 @@ function App() {
           } : null}/>
         ) : permissions.canViewPage(activePage) ? (
           <>
+            {['Synchrony','Reports','Notifications'].includes(activePage) && <Synchrony
+              key={operationScope+activePage+target} company={isGuestUser(user)||ecosystem.ready?ecosystem.currentCompanyId:null}
+              guest={isGuestUser(user)} role={permissions.role} employees={employees} start={target}
+              navigate={navigate} canView={permissions.canViewPage} ask={askSynchrony}
+              loadGuest={loadGuestRecords} saveGuest={saveGuestRecords} refresh={refreshRecords}
+              compact={activePage==='Synchrony'?'':activePage}/>}
             {activePage === 'Command Center' && <Dashboard workspaceId={`${user.id}:${ecosystem.currentCompanyId}`} workspaceName={workspaceDisplayName} vehicles={vehicles} orders={orders} customers={customers} shipments={shipments} procurementRequests={procurementRequests} suppliers={suppliers} financeRecords={financeRecords} documents={documents} orderTimelines={orderTimelines} setActivePage={goToPage} error={error} authError={authError} healthEvents={healthEvents} canViewFinancials={permissions.canViewFinancials()} />}
             {activePage === 'Onboarding' && <OnboardingCenter company={ecosystem.currentCompany} profile={profile} hasData={Boolean(vehicles.length || orders.length || customers.length || shipments.length)} onNavigate={goToPage} />}
             {activePage === 'Product Tour' && <ProductTourCenter activePage={activePage} onNavigate={goToPage} />}
@@ -8667,8 +8725,8 @@ function App() {
             {activePage === 'Payroll' && <PayrollCompensationCenter employees={employees} hrDepartments={hrDepartments} payrollRecords={payrollRecords} payrollCycles={payrollCycles} salaryHistory={salaryHistory} bonuses={bonuses} deductions={deductions} performanceNotes={performanceNotes} savePayrollCycle={savePayrollCycle} updatePayrollCycleStatus={updatePayrollCycleStatus} saveSalaryHistory={saveSalaryHistory} saveBonus={saveBonus} saveDeduction={saveDeduction} canEdit={permissions.canManagePayroll()} canApprove={permissions.canManagePayroll()} canViewFinancials={permissions.canViewFinancials()} />}
             {activePage === 'Communication' && <CommunicationCenter user={user} profile={profile} role={permissions.role} companyId={ecosystem.ready ? ecosystem.currentCompanyId : null} alerts={alerts} financeRecords={permissions.canViewFinancials() ? financeRecords : []} procurementRequests={procurementRequests} payrollRecords={permissions.canViewFinancials() ? payrollRecords : []} documents={documents} employees={employees} canManage={permissions.canManageCommunication()} />}
             {activePage === 'Shipments' && <Shipments shipments={shipments} shipmentEvents={shipmentEvents} saveShipment={saveShipment} deleteShipment={deleteShipment} orders={orders} logisticsPartners={logisticsPartners} saveLogisticsPartner={saveLogisticsPartner} deleteLogisticsPartner={deleteLogisticsPartner} canEdit={permissions.canManageShipments()} onOpenFreight={() => goToPage('Freight Planner')} onOpenCustoms={() => goToPage('Customs Workbench')} canDelete={permissions.canDeleteRecords('Shipments')} />}
-            {activePage === 'Customs Workbench' && <CustomsWorkbench onOpenVehicles={() => goToPage('Vehicle Import Desk')} country={ecosystem.currentCompany.country} />}
-            {activePage === 'Freight Planner' && <FreightPlanner country={ecosystem.currentCompany.country} />}
+            {activePage === 'Customs Workbench' && <CustomsWorkbench draft={draft} onOpenVehicles={() => goToPage('Vehicle Import Desk')} country={ecosystem.currentCompany.country} />}
+            {activePage === 'Freight Planner' && <FreightPlanner draft={draft} country={ecosystem.currentCompany.country} />}
             {activePage === 'Vehicle Import Desk' && <VehicleImportDesk key={`${user.id}:${ecosystem.currentCompanyId}`}
               owner={`${user.id}:${ecosystem.currentCompanyId}`} country={ecosystem.currentCompany.country} shipments={shipments}
               documents={permissions.canViewPage('Documents') ? documents : []} uploadDocument={uploadDocument} openDocument={openDocument}
@@ -8691,12 +8749,13 @@ function App() {
         ) : (
           <div className="app-message error">This area is locked for {permissions.role}.</div>
         )}
+        </OperationContext.Provider>
         </React.Suspense>
         <CommandPalette onAtlasSearch={query=>setAtlasSearch({query,company:ecosystem.currentCompanyId,user:user.id})} open={commandOpen} onClose={() => setCommandOpen(false)} setActivePage={goToPage} allowedPages={permissions.allowedPages} index={searchIndexData} />
       </main>
-      <AiAssistant
+      <AiAssistant key={operationScope} briefing={briefing?.scope===operationScope?briefing:null}
         open={aiOpen}
-        onClose={() => setAiOpen(false)}
+        onClose={() => { setAiOpen(false);setBriefing(null); }}
         onNavigate={goToPage}
         permissions={permissions}
         vehicles={vehicles}

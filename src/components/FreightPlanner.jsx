@@ -17,9 +17,9 @@ const options = (values) => values.map((value) => [value, value]);
 const modeOptions = Object.entries(freightModes).map(([key, value]) => [key, value.label]);
 const makeQuote = (currency, mode) => ({ ...newFreightQuote(currency, mode), id: crypto.randomUUID() });
 
-export default function FreightPlanner({ country }) {
+export default function FreightPlanner({ country,draft }) {
   const currency = customsMarkets[marketForCountry(country)].currency;
-  const [plan, setPlan] = useState(() => newFreightPlan(currency));
+  const [plan, setPlan] = useState(() => ({...newFreightPlan(currency),...draft}));
   const [quotes, setQuotes] = useState(() => [makeQuote(currency)]);
   const [selected, setSelected] = useState(null);
   const [dimensions, setDimensions] = useState({ count: '1', length: '', width: '', height: '' });

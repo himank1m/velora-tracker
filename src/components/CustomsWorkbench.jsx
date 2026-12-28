@@ -17,9 +17,9 @@ const blankSharedCosts = () => Object.fromEntries(Object.keys(sharedCosts).map((
 const keyed = (data) => ({ ...data, id: crypto.randomUUID() });
 const createLine = () => keyed({ ...newCargo(), charges: [keyed(newCharge())] });
 
-export default function CustomsWorkbench({ country, onOpenVehicles }) {
+export default function CustomsWorkbench({ country, onOpenVehicles,draft }) {
   const makeDraft = () => ({ market: marketForCountry(country), date: todayCustoms(), costs: blankSharedCosts(), items: [createLine()] });
-  const [scenario, setScenario] = useState(makeDraft);
+  const [scenario, setScenario] = useState(()=>{const initial=makeDraft(); return {...initial,items:[{...initial.items[0],...draft}]}});
   const [selected, setSelected] = useState(null);
   const [review, setReview] = useState(false);
   const openPdf = usePdfExport();

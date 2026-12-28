@@ -18,14 +18,14 @@ export function WorkspaceMark({ mode, name, logo, preview = false }) {
     ? initials || <VeloraMark /> : <VeloraMark />}</span>;
 }
 
-export function RecordEntry({ label, editingId, children }) {
+export function RecordEntry({ label, editingId, children, prepared=false }) {
   const ref = useRef(null);
   useEffect(() => {
-    if (!editingId || !ref.current) return;
+    if ((!editingId && !prepared) || !ref.current) return;
     ref.current.open = true;
     ref.current.scrollIntoView({ block: 'start' });
     ref.current.querySelector('input:not(:disabled):not([readonly]), select, textarea')?.focus({ preventScroll: true });
-  }, [editingId]);
+  }, [editingId,prepared]);
   return <details className="record-entry" ref={ref}>
     <summary><Plus size={16} /><span>{editingId ? 'Edit' : 'Add'} {label}</span><ChevronDown size={16} /></summary>
     {children}
