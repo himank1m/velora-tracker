@@ -1,3 +1,4 @@
+import {NotificationList,useInbox} from './ActionNotifications';
 import { CalculatorSettings } from './Calculator';
 import { WorkspaceMark } from './WorkspacePrimitives';
 import Button from './Button';
@@ -33,7 +34,6 @@ import { supabase } from '../supabaseClient';
 import {
   buildBackupPayload,
   buildLaunchReadiness,
-  buildNotificationFeed,
   buildSecurityChecklist,
   downloadCsv,
   downloadJson,
@@ -1363,56 +1363,14 @@ export function SettingsCenter({
   );
 }
 
-export function NotificationCenter({
-  alerts,
-  orders,
-  shipments,
-  procurementRequests,
-  financeRecords,
-  healthEvents,
-  onNavigate,
-}) {
-  const notifications = useMemo(() => buildNotificationFeed({
-    alerts,
-    orders,
-    shipments,
-    procurementRequests,
-    financeRecords,
-    healthEvents,
-  }), [alerts, financeRecords, healthEvents, orders, procurementRequests, shipments]);
-
-  return (
-    <div className="launch-page">
-      <header className="launch-hero">
-        <p className="eyebrow">Notifications</p>
-        <h1>Operational notification center</h1>
-        <p>Role-aware alerts for AI COO risks, shipment delays, payment reminders, procurement issues, and system events.</p>
-      </header>
-      <div className="launch-grid three">
-        <Metric icon={Bell} label="Open notifications" value={notifications.length} detail="Generated from authorized data" />
-        <Metric icon={AlertTriangle} label="High priority" value={notifications.filter((item) => ['High', 'Critical'].includes(item.severity)).length} detail="Needs management review" tone="warning" />
-        <Metric icon={CheckCircle2} label="Delivery mode" value="In-app" detail="Email and push foundation ready" tone="success" />
-      </div>
-      <Panel eyebrow="Priority inbox" title="What needs attention">
-        {notifications.length ? (
-          <div className="notification-list">
-            {notifications.map((item) => (
-              <button key={item.id} onClick={() => item.action && onNavigate(item.action)}>
-                <span className={`severity-pill ${String(item.severity).toLowerCase()}`}>{item.severity}</span>
-                <div>
-                  <strong>{item.title}</strong>
-                  <p>{item.message}</p>
-                  <small>{item.type} - {item.displayTime}</small>
-                </div>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <EmptyState title="No notifications right now" text="Velora OS will surface shipment, payment, procurement, and system events here." />
-        )}
-      </Panel>
-    </div>
-  );
+export function NotificationCenter(){
+  const {current,unread}=useInbox();
+  return <section className="launch-page">
+    <header><p className="eyebrow">Workspace / Notifications</p><h2>What needs attention</h2>
+      <p>{unread} unread · {current.filter(n=>n.action_info?.strength==='Required').length} required · {current.filter(n=>n.action_info?.state==='Blocked').length} blocked</p>
+    </header>
+    <NotificationList/>
+  </section>;
 }
 
 export function UserRoleManagement({ currentUser, permissions }) {

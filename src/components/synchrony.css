@@ -1,4 +1,5 @@
 @layer layout {
+td button.sy-journey-link {min-width:max-content;white-space:nowrap}
 .sy,.sy fieldset,.sy-card,.sy form,.sy label,.sy details[open] form {display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:var(--halo-space)}
 .sy fieldset {border:0;padding:0;margin:0}
 .sy .sy-line {display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-12)}
@@ -32,4 +33,14 @@
 .sy .sy-filters,.sy-stats {grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(min-width:1500px){.sy .sy-filters,.sy-stats{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(max-width:740px){.sy .sy-filters,.sy-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+}
+@layer layout {
+.sy-pulses {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));gap:var(--space-12)}
+.sy .sy-pulses button {height:auto;display:grid;justify-items:start;text-align:left;padding:var(--space-16);background:var(--surface-card);border-radius:var(--radius-card);border:var(--stroke) solid var(--border-standard);color:var(--ink)}
+.sy .sy-pulses button:is(:hover,[aria-pressed=true]) {background:var(--accent-soft);border-color:var(--accent-ink)}
+.sy-pulses strong {font-size:var(--type-page);color:var(--accent-ink)}
+.sy .sy-next {display:grid;grid-template-columns:1fr 2fr 1fr auto;align-items:center;gap:var(--space-12);height:auto;white-space:normal;text-align:left;padding:var(--space-12);border:0;border-bottom:var(--stroke) solid var(--border-standard);background:transparent;color:inherit}
+.sy .sy-next:hover {background:var(--accent-soft)}
+.sy-card[data-selected=true] {outline:2px solid var(--accent-ink);outline-offset:2px}
+@media(max-width:740px){.sy .sy-next,.sy .sy-pulses {grid-template-columns:repeat(2,minmax(0,1fr))}}
 }

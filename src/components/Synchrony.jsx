@@ -1,3 +1,5 @@
+import {actionState,impact} from '../../supabase/functions/_shared/actions.mjs';
+import {requestDelivery,useInbox,guestEvents} from './ActionNotifications';
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {ArrowLeft,ArrowRight,RefreshCw,Network} from 'lucide-react';
 import Button from './Button';
@@ -76,7 +78,14 @@ function Commitment({op,submit,revision}){
     </div>
   </form>
 }
-function Journey({op,model,submit,employees,revision,navigate,canView,ask,back}){
+function Journey({op,model,submit,employees,revision,navigate,canView,ask,back,focusTask,guest}){
+  const {staff:access,employee}=useInbox();
+  const target=useRef(null);
+  useEffect(()=>{target.current?.scrollIntoView({block:'center'})},[focusTask]);
+  const eligible=(e,t)=>e.status==='Active'&&(guest||[t.role,'CEO','Company Manager'].includes(access?.[e.id]));
+  const focused=op.rows.find(t=>t.taskId===focusTask);
+  const progress=op.open.filter(t=>!t.blocked&&t.state!=='Reviewed');
+  const first=focused||progress[0]||op.open[0];
   const staff=id=>employees.find(x=>x.id===id)?.fullName;
   const leg=op.records.find(x=>x.kind==='shipments'&&!['Delivered','Cancelled'].includes(x.status));
   const quantity=String(leg?.quantity||op.demand||1);
@@ -94,13 +103,16 @@ function Journey({op,model,submit,employees,revision,navigate,canView,ask,back})
       <div className="sy-line"><span>{op.source.customer_name||op.customer?.name||op.source.supplier_name||'No linked party'}</span><span>{op.source.status}</span>
         <span>{op.due?'Target '+op.due:'Date pending'}</span>
         {op.financial&&!op.stopped&&(op.sale||op.quote)&&<strong>{op.confirmed?'Order value':'Forecast'} {rupees(op.committed||op.pipeline)} · Estimated cost {rupees(op.exposure)}</strong>}</div>
+      {first&&<div className="sy-gate"><strong>{first.department} · {actionState(op,first)}</strong><p>{first.action||first.fact}</p>{first.blocked&&<small>Waiting for {first.requires.join(', ')}</small>}</div>}
       {op.quote?.notes&&<p>{op.quote.notes}</p>}
       {op.lock&&<p>Confirmed at revision {op.lock.version} · {op.lock.payment||'Terms on file'}</p>}
       {op.stopped&&<p>Preparation closed. Existing commitments remain unchanged.</p>}
       {op.records.some(x=>x.kind==='transfers')&&<p>ATLAS assets · {unique(op.records.filter(x=>x.kind==='transfers').flatMap(x=>x.ids||[])).join(', ')||'Details restricted'}</p>}
-      <div className="sy-line">{op.records.map(x=>canView(modules[x.kind])&&x.kind!=='procurement_orders'&&x.kind!=='transfers'?
-        <Button key={x.key} onClick={()=>navigate(modules[x.kind],x.ref)}>{modules[x.kind]} · {x.ref}<ArrowRight/></Button>:<small key={x.key}>{x.key}</small>)}</div>
+      <div className="sy-line">{op.records.map(x=>canView(modules[x.kind])&&x.kind!=='procurement_orders'?
+        <Button key={x.key} onClick={()=>navigate(modules[x.kind],x.ref,x.kind==='transfers'||x.kind==='units'?{kind:x.kind}:null)}>{modules[x.kind]} · {x.ref}<ArrowRight/></Button>:<small key={x.key}>{x.key}</small>)}</div>
     </article>
+    {op.records.some(r=>r.kind==='units')&&<article className="sy-card"><h3>Individual assets</h3>{op.records.filter(r=>r.kind==='units').map(r=><div key={r.key} className="sy-line">
+      <strong>{r.name} · {r.ref}</strong><span>Recorded location · {r.location||'Unknown'}</span><Button onClick={()=>navigate('ATLAS',r.ref,{kind:r.kind})}>Open asset</Button></div>)}</article>}
     {op.admin&&!op.stopped&&<Plan op={op} model={model} submit={submit}/>}
     <Commitment {...{op,submit,revision}}/>
     <h2>Department readiness</h2>
@@ -111,21 +123,23 @@ function Journey({op,model,submit,employees,revision,navigate,canView,ask,back})
           {unique(tasks.flatMap(x=>x.requires)).map(req=><small key={req}>← {req}</small>)}</div>
       })}
     </div>
-    <div className="sy-branches">{op.rows.map(row=><article className="sy-card" data-alert={row.blocked||row.late||row.missing} key={row.taskId}>
-      <div className="sy-line"><strong>{row.department}</strong><small>{row.state}{row.late?' · Overdue':''}</small></div>
+    <div className="sy-branches">{op.rows.map(row=><article ref={row.taskId===focusTask?target:null} className="sy-card" data-selected={row.taskId===focusTask} data-alert={row.blocked||row.late||row.missing} key={row.taskId}>
+      <div className="sy-line"><strong>{row.department}</strong><small>{actionState(op,row)}{row.late?' · Overdue':''}</small></div>
       <h3>{row.fact}</h3>
       {row.id==='source'&&<small>{op.suppliers.length?'Previous suppliers · '+op.suppliers.join(', '):'No matching supplier history'}</small>}
-      {row.department==='Inventory'&&row.id==='stock'&&<div>{op.candidates.map(x=><small key={x.ref}>{x.ref} · {x.location_name||'Location missing'} · {x.status} · {x.free} free / {x.held} held</small>)}</div>}
+      {row.department==='Inventory'&&row.id==='stock'&&<div>{op.candidates.map(x=><small key={x.ref}>{x.ref} · {x.location_name||'Location missing'} · {x.status} · {x.free} free / {x.held} held {canView('Inventory')&&<Button size="sm" onClick={()=>navigate('Inventory',x.ref)}>Inventory · {x.ref}</Button>}</small>)}</div>}
       {row.requires.map(x=><span className="sy-gate" key={x}>↳ {x}</span>)}
       {row.action&&<><p>{row.action}</p>
         {row.id==='source'&&final&&toSource>0&&row.writable&&<Button onClick={()=>navigate('Procurement','',{linkedOrderId:op.sale.ref,quantity:toSource,vehicleBrand:op.candidates[0]?.brand||'',vehicleModel:op.candidates[0]?.model||op.model,notes:'From '+op.key})}>Prepare purchase request</Button>}
         {row.id==='plan'&&final&&toShip>0&&row.writable&&<Button onClick={()=>navigate('Shipments','',{linkedOrderId:op.sale.ref,customerName:op.sale.customer_name||'',vehicle:op.model,quantity:toShip,eta:op.plan.due||'',status:'Planning'})}>Prepare shipment</Button>}
         {row.department==='Freight'&&canView('Freight Planner')&&<Button onClick={()=>{const s=op.records.find(x=>x.key===row.id)||leg;navigate('Freight Planner','',{quantity:String(s?.quantity||quantity),origin:s?.origin_country||origin,destination:s?.destination_country||''})}}>Compare rates</Button>}
         {row.department==='Customs'&&canView('Customs Workbench')&&<Button onClick={()=>{const s=op.records.find(x=>x.key===row.id)||leg;navigate('Customs Workbench','',{description:op.model,quantity:String(s?.quantity||quantity),origin:s?.origin_country||origin,reference:s?.ref||op.root.ref})}}>Prepare documentation</Button>}<small>{staff(row.owner)||row.role}{row.deadline?' · '+row.deadline:''}</small>
-      {row.writable&&<details><summary>Manage task</summary>
+      <small>{impact(row)}</small>
+      {row.owner&&op.admin&&!employees.some(x=>x.id===row.owner&&eligible(x,row))&&<strong>Unassigned · Check employee access</strong>}
+      {row.writable&&(op.admin||!row.owner||row.owner===employee)&&<details><summary>Manage task</summary>
         <form onSubmit={e=>{e.preventDefault();submit('task',{department:row.department,step:row.id,input:row.input,...fields(e.currentTarget)})}}>
           {op.admin&&<label>Assignee<select name="owner" defaultValue={row.owner||''}><option value="">{row.role}</option>
-            {employees.filter(x=>x.status==='Active').map(x=><option key={x.id} value={x.id}>{x.fullName}</option>)}</select></label>}
+            {employees.filter(x=>eligible(x,row)).map(x=><option key={x.id} value={x.id}>{x.fullName}</option>)}</select></label>}
           <label>Review status<select name="state" defaultValue={row.state==='Blocked'?'Open':row.state}>{options(['Open','In progress','Reviewed'])}</select></label>
           <small>Review does not clear a source dependency.</small>
           <Button type="submit">Save task</Button>
@@ -135,6 +149,7 @@ function Journey({op,model,submit,employees,revision,navigate,canView,ask,back})
     <article className="sy-card"><h2>Activity & impact</h2>
       <ol>{op.history.slice().reverse().map(e=><li key={e.seq}>
         <strong>{modules[e.kind]||e.kind} · {e.ref} / {describe(e)}</strong>
+        <small>{e.types.map(type=>type.toLowerCase().replaceAll('_',' ')).join(' · ')}{e.previousStatus&&e.data?.status&&e.previousStatus!==e.data.status?' · '+e.previousStatus+' → '+e.data.status:''}</small>
         {e.changes.length>0&&<p>Changed {e.changes.join(', ')} · {e.kind==='quotes'?'Recheck demand, terms, logistics and forecast':e.kind==='procurement_requests'?'Recheck inventory, shipment and delivery':'Reevaluate linked work'}</p>}
         <small>#{e.seq} · {new Date(e.at).toLocaleString()} · {e.actor||'System / existing record'}</small>
         {e.data&&<details><summary>Record snapshot</summary><dl>{Object.entries(e.data).filter(([,v])=>v!=null&&v!=='').map(([k,v])=><div key={k}><dt>{k.replaceAll('_',' ')}</dt><dd>{String(v)}</dd></div>)}</dl></details>}
@@ -142,9 +157,38 @@ function Journey({op,model,submit,employees,revision,navigate,canView,ask,back})
     </article>
   </>;
 }
-export default function Synchrony({company,guest,role,start,navigate,canView,ask,employees,loadGuest,saveGuest,refresh,compact}){
+function RadarFocus({ops,focus,setFocus,open,filterTeam}){
+  const pairs=ops.flatMap(op=>op.open.map(t=>({op,t})));
+  const groups=[
+    ['Overdue',({t})=>t.late],
+    ['Awaiting approval',({op,t})=>actionState(op,t)==='Awaiting approval'],
+    ['Blocked',({t})=>t.blocked],
+    ['Ready to act',({op,t})=>!t.blocked&&actionState(op,t)!=='Recommended'&&t.state!=='Reviewed'],
+    ['Prepare',({op,t})=>actionState(op,t)==='Recommended'&&t.state!=='Reviewed']
+  ];
+  const match=groups.find(([name])=>name===focus)?.[1]||(()=>true);
+  const selected=pairs.filter(match).filter(x=>!filterTeam||x.t.department===filterTeam)
+    .sort((a,b)=>Number(b.t.late)-Number(a.t.late)||Number(b.t.blocked)-Number(a.t.blocked)||(a.t.deadline||'9999').localeCompare(b.t.deadline||'9999'));
+  return <>
+    <div className="sy-pulses">{groups.map(([name,test])=><button key={name} aria-pressed={name===focus} onClick={()=>setFocus(name===focus?'':name)}>
+      <strong>{pairs.filter(x=>test(x)&&(!filterTeam||x.t.department===filterTeam)).length}</strong>{name}
+    </button>)}</div>
+    <article className="sy-card">
+      <div className="sy-line"><h3>{focus||'Next actions'}</h3><small>{selected.length} matching · Select a row to act</small></div>
+      {!selected.length&&<p>No outstanding actions in this view.</p>}
+      {selected.slice(0,focus?50:4).map(({op,t})=><button key={t.taskId} className="sy-next" onClick={()=>open(op,t.taskId)}>
+        <span><strong>{t.department}</strong><small>{op.root.ref} · {op.model}</small></span>
+        <span>{t.action}<small>{t.requires.length?'Waiting for '+t.requires.join(', '):t.fact}</small></span>
+        <span>{t.late?'Overdue':actionState(op,t)}<small>{t.deadline||t.role}</small></span><ArrowRight/>
+      </button>)}
+      {selected.length>4&&!focus&&<small>Showing the first four. Choose a category or department to narrow the list.</small>}
+    </article>
+  </>;
+}
+export default function Synchrony({company,guest,role,start,focusTask,navigate,canView,ask,employees,loadGuest,saveGuest,refresh,compact}){
   const [journal,setJournal]=useState(blank),cache=useRef(blank),lock=useRef(false);
   const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const [focus,setFocus]=useState(''),[highlight,setHighlight]=useState(focusTask);
   const [selection,setSelection]=useState(start||''),[filters,setFilters]=useState({});
   const [day,setDay]=useState(date);
   const pref='velora.synchrony.'+company+'.'+role;
@@ -158,10 +202,7 @@ export default function Synchrony({company,guest,role,start,navigate,canView,ask
         const records=loadGuest();
         const result=command?guestCommand(records,cache.current.revision,command,date()):guestPatch(records);
         if(command||!records.synchrony)saveGuest(result);
-        const moves=JSON.parse(localStorage.getItem('velora.atlas.guest.'+company)||'[]')
-          .filter(x=>['move','stage'].includes(x.data.kind))
-          .map(x=>({...x,kind:'transfers',ref:x.data.id,seq:result.synchrony.length+x.seq}));
-        next={revision:result.synchrony.length,events:[...result.synchrony,...moves]};
+        next={revision:result.synchrony.length,events:guestEvents(result,company)};
         if(command&&['lock','settle'].includes(command.kind))refresh();
       }else{
         next=cache.current;
@@ -175,6 +216,7 @@ export default function Synchrony({company,guest,role,start,navigate,canView,ask
         }
         if(command&&['lock','settle'].includes(command.kind))refresh();
       }
+      if(command)requestDelivery();
       cache.current=next;setJournal(next);setDay(date());setError('');setReady(true);
     }catch(e){setError(e.message||'Unable to refresh. Retry to resume.')}
     finally{setBusy(false);lock.current=false}
@@ -200,8 +242,7 @@ export default function Synchrony({company,guest,role,start,navigate,canView,ask
     &&(!filters.owner||x.open.some(r=>r.role===filters.owner||employees.some(e=>e.id===r.owner&&e.fullName===filters.owner)))
   );
   const stats=metrics(visible);
-  const inbox=visible.flatMap(o=>o.open.filter(t=>t.writable&&(!team||t.department===team)&&t.state!=='Reviewed').map(t=>({o,t})));
-  const open=x=>{if(compact)navigate('Synchrony',x.key);else {setSelection(x.key);window.scrollTo(0,0)}};
+  const open=(x,task)=>{setHighlight(task);setSelection(x.key);window.scrollTo(0,0)};
   const retry=<Button disabled={busy} onClick={()=>sync()}><RefreshCw/>Refresh</Button>;
   if(!company)return <p role="status">Waiting for an active company.</p>;
   if(!ready)return <section className="sy sy-card">{error||'Loading enterprise radar…'}{retry}</section>;
@@ -212,18 +253,16 @@ export default function Synchrony({company,guest,role,start,navigate,canView,ask
     <div>Quote to lock · avg<strong>{span(stats.conversionDays)}</strong></div><div>Lock to delivery · avg<strong>{span(stats.deliveryDays)}</strong></div>
   </div>;
   const chooseTeam=<Pick label="Department" items={Object.keys(teams)} value={team} onChange={v=>{setTeam(v);localStorage.setItem(pref,v)}}/>;
-  const notifications=<details className="sy-card" open={compact==='Notifications'}><summary>Department inbox · {inbox.length}</summary>
-    {inbox.slice(0,50).map(({o,t})=><button key={t.taskId} className="sy-row" onClick={()=>open(o)}><strong>{o.root.ref} / {t.department}</strong><span>{t.action}</span><small>{t.state}</small><ArrowRight/></button>)}
-    {inbox.length>50&&<small>First 50 actions. Use the radar filters to narrow the list.</small>}</details>;
-  if(compact)return <section className="sy"><div className="sy-line"><h2>Synchrony</h2>{chooseTeam}<Button onClick={()=>navigate('Synchrony')}>Enterprise Radar</Button></div>{error||null}{compact==='Reports'?numbers:notifications}</section>;
+  if(compact)return <section className="sy"><div className="sy-line"><h2>Synchrony</h2>{chooseTeam}<Button onClick={()=>navigate('Synchrony')}>Enterprise Radar</Button></div>{error||null}{numbers}</section>;
   return <section className="sy">
     <div className="sy-line"><p className="eyebrow">Synchrony / {guest?'Guest workspace':'Company'} / Revision {journal.revision}</p>{retry}</div>
     {error&&<p role="alert" className="app-message error">{error} · Last loaded data shown. Refresh before acting.</p>}
     <fieldset disabled={busy||!!error}>
-    {op?<Journey key={op.key+':'+journal.revision} {...{op,submit,model,employees,navigate,canView,ask}} revision={journal.revision} back={()=>setSelection('')}/>:<>
+    {op?<Journey key={op.key+':'+journal.revision} {...{op,submit,model,employees,navigate,canView,ask,guest}} focusTask={highlight} revision={journal.revision} back={()=>setSelection('')}/>:<>
       <div className="sy-line"><h2><Network/> Enterprise Radar</h2><small>{visible.length} operations · {day} UTC</small></div>
       {selection&&<Button onClick={()=>setSelection('')}>Clear record filter · {selection}</Button>}
-      {numbers}
+      <RadarFocus ops={visible} focus={focus} setFocus={setFocus} open={open} filterTeam={team}/>
+      <details className="sy-card"><summary>Pipeline, commitments & cycle times</summary>{numbers}</details>
       <div className="sy-grid sy-card sy-filters">
         <label>Search<input placeholder="ID, model, customer or supplier" value={filters.q||''} onChange={e=>filter('q',e.target.value)}/></label>
         {model.financial&&<label>Minimum forecast (₹)<input type="number" min="0" placeholder="Any value" value={filters.minimum||''} onChange={e=>filter('minimum',e.target.value)}/></label>}
@@ -242,7 +281,6 @@ export default function Synchrony({company,guest,role,start,navigate,canView,ask
           <ArrowRight/>
         </button>)}
       </article>
-      {notifications}
       {model.admin&&<><Plan key={journal.revision} model={model} submit={submit}/><Rules key={"rules"+journal.revision} model={model} submit={submit}/></>}
     </>}
     </fieldset>

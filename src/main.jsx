@@ -1,3 +1,4 @@
+import {NotificationBell,NotificationProvider} from './components/ActionNotifications';
 import { guestPatch } from './services/synchronyGuest.mjs';
 import { readJourney, journeyUrl } from './services/atlasLinks.mjs';
 import Button from './components/Button';
@@ -75,7 +76,7 @@ const OperationContext=createContext(null);
 function JourneyLink({source}) {
   const connection=useContext(OperationContext);
   if(!connection)return null;
-  return <Button type="button" size="sm" onClick={()=>connection.navigate('Synchrony',source)}>Journey</Button>;
+  return <Button type="button" className="sy-journey-link" size="sm" onClick={()=>connection.navigate('Synchrony',source)}>Journey</Button>;
 }
 const AtlasCenter = React.lazy(() => import('./components/AtlasCenter'));
 const AiCooCommandCenter = React.lazy(() => import('./components/AiCooCommandCenter'));
@@ -5664,6 +5665,7 @@ function Inventory({ onAtlas, vehicles, vehicleEvents = {}, saveVehicle, deleteV
   const confirm = useConfirm();
   const destination=useContext(OperationContext);
   const [query, setQuery] = useState(destination?.target||'');
+  useEffect(()=>{if(destination?.target)setQuery(destination.target)},[destination?.target,destination?.request]);
   const [locationFilter, setLocationFilter] = useState('All');
   const nextVehicleId = useMemo(() => nextDisplayId(vehicles, 'id'), [vehicles]);
   const newVehicleForm = useMemo(() => ({ ...blankVehicle, id: nextVehicleId }), [nextVehicleId]);
@@ -5854,6 +5856,7 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
   const newRequestForm = useMemo(() => ({ ...blankProcurementRequest, procurementId: nextId }), [nextId]);
   const destination=useContext(OperationContext);
   const [query, setQuery] = useState(destination?.target||'');
+  useEffect(()=>{if(destination?.target)setQuery(destination.target)},[destination?.target,destination?.request]);
   const [statusFilter, setStatusFilter] = useState('All');
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [supplierFilter, setSupplierFilter] = useState('All');
@@ -6184,6 +6187,7 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
   const confirm = useConfirm();
   const destination=useContext(OperationContext);
   const [query, setQuery] = useState(destination?.target||'');
+  useEffect(()=>{if(destination?.target)setQuery(destination.target)},[destination?.target,destination?.request]);
   const [locationFilter, setLocationFilter] = useState('All');
   const nextNumber = useMemo(() => nextOrderNumber(orders), [orders]);
   const newOrderForm = useMemo(() => ({ ...blankOrder, orderNumber: nextNumber }), [nextNumber]);
@@ -6359,6 +6363,7 @@ function Quotes({ quotes, saveQuote, deleteQuote, vehicles, customers, canEdit, 
   const confirm = useConfirm();
   const destination=useContext(OperationContext);
   const [query, setQuery] = useState(destination?.target||'');
+  useEffect(()=>{if(destination?.target)setQuery(destination.target)},[destination?.target,destination?.request]);
   const [statusFilter, setStatusFilter] = useState('All');
   const [locationFilter, setLocationFilter] = useState('All');
   const nextId = useMemo(() => nextQuoteId(quotes), [quotes]);
@@ -6540,6 +6545,7 @@ function Customers({
   const openPdf = usePdfExport();
   const destination=useContext(OperationContext);
   const [query, setQuery] = useState(destination?.target||'');
+  useEffect(()=>{if(destination?.target)setQuery(destination.target)},[destination?.target,destination?.request]);
   const [accountStatus, setAccountStatus] = useState('All');
   const [stage, setStage] = useState('All');
   const [followUp, setFollowUp] = useState('All');
@@ -6893,6 +6899,7 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
   const confirm = useConfirm();
   const destination=useContext(OperationContext);
   const [query, setQuery] = useState(destination?.target||'');
+  useEffect(()=>{if(destination?.target)setQuery(destination.target)},[destination?.target,destination?.request]);
   const [statusFilter, setStatusFilter] = useState('All');
   const [locationFilter, setLocationFilter] = useState('All');
   const [carrierFilter, setCarrierFilter] = useState('All');
@@ -7255,6 +7262,7 @@ function Finance({ financeRecords, orders, customers, shipments, procurementRequ
   const confirm = useConfirm();
   const destination=useContext(OperationContext);
   const [query, setQuery] = useState(destination?.target||'');
+  useEffect(()=>{if(destination?.target)setQuery(destination.target)},[destination?.target,destination?.request]);
   const [paymentFilter, setPaymentFilter] = useState('All');
   const [customerFilter, setCustomerFilter] = useState('All');
   const [startDate, setStartDate] = useState('');
@@ -8464,6 +8472,7 @@ function App() {
     ecosystem.ready,
   );
   const alerts = useMemo(() => createAlerts({ vehicles, orders, customers, shipments, orderTimelines, procurementRequests, suppliers, financeRecords }), [vehicles, orders, customers, shipments, orderTimelines, procurementRequests, suppliers, financeRecords]);
+  const activity=useMemo(()=>({lastUpdated}),[lastUpdated,orders,quotes,vehicles,procurementRequests,shipments,financeRecords,customers,employees]);
   const notificationFeed = useMemo(() => buildNotificationFeed({
     alerts,
     orders,
@@ -8589,6 +8598,7 @@ function App() {
   const draft=operation?.scope===operationScope?operation.draft:null;
   function navigate(page,ref='',draft=null){
     goToPage(page);
+    if(page==='ATLAS'&&ref)setAtlasSearch({company:ecosystem.currentCompanyId,user:user.id,...(draft?.kind==='transfers'?{movementId:ref}:{assetId:ref})});
     setOperation({scope:operationScope,ref,draft});
   }
   function askSynchrony(text){
@@ -8602,6 +8612,9 @@ function App() {
   return (
     <PdfExportProvider key={`${user.id}:${ecosystem.currentCompanyId}`}
       owner={`${user.id}:${ecosystem.currentCompanyId}`} brand={{ name: ecosystem.currentCompany.setup?.printName || workspaceDisplayName, logo: showWorkspaceLogo ? workspaceLogoUrl : ecosystem.currentCompany.logoUrl }}>
+    <NotificationProvider key={operationScope} company={isGuestUser(user)||ecosystem.ready?ecosystem.currentCompanyId:null}
+      permissions={permissions} user={user.id} guest={isGuestUser(user)} loadGuest={loadGuestRecords}
+      feed={notificationFeed} updated={activity} navigate={navigate}>
     <div className={`app halo ${focus ? 'halo-focus' : ''} ${sidebarCollapsed && !mobileNavOpen ? 'sidebar-collapsed' : ''} ${mobileNavOpen ? 'mobile-nav-open' : ''}`}>
       <aside className="sidebar">
         <div className="brand-mark" data-brand={appearance.brandMode} title={workspaceDisplayName}>
@@ -8655,7 +8668,7 @@ function App() {
             {isGuestUser(user) && <span className="demo-indicator">Demo workspace</span>}
             <QuickCalculator key={JSON.stringify([user.id, ecosystem.currentCompanyId])} shortcut={calculatorShortcut} />
             <button aria-label="Open Spotlight" title="Spotlight (Ctrl+K)" onClick={() => setCommandOpen(true)}><Search size={18} /></button>
-            {permissions.canViewPage('Notifications') && <button aria-label="Notifications" title="Notifications" onClick={() => goToPage('Notifications')}><Bell size={18} /></button>}
+            {permissions.canViewPage('Notifications') && <NotificationBell/>}
             <button aria-label="Open AI assistant" title="AI COO" onClick={() => setAiOpen(true)}><Sparkles size={18} /></button>
             <button aria-label="Focus mode" aria-pressed={focus} title={focus ? 'Exit focus mode' : 'Enter focus mode'} onClick={() => setFocus(!focus)}>{focus ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button>
             <AccountMenu name={profile?.full_name || userName(user)} email={user.email} role={permissions.role} appearance={appearance} setTheme={setTheme} updateAppearance={updateAppearance} signOut={signOut} version={<VersionBadge />} />
@@ -8685,7 +8698,7 @@ function App() {
           <div className="data-freshness">Data refreshed {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
         )}
         <React.Suspense fallback={<PageSkeleton />}>
-        <OperationContext.Provider value={{target,navigate,draft}}>
+        <OperationContext.Provider value={{target,navigate,draft,request:operation}}>
         {employeeJourney ? (
           <EmployeeJourney key={JSON.stringify([user.id,labelScope,journey.id])} company={labelScope} id={journey.id} close={clearJourney} openAtlas={permissions.canViewPage('ATLAS') ? ()=>{
             goToPage('ATLAS');
@@ -8693,9 +8706,9 @@ function App() {
           } : null}/>
         ) : permissions.canViewPage(activePage) ? (
           <>
-            {['Synchrony','Reports','Notifications'].includes(activePage) && <Synchrony
-              key={operationScope+activePage+target} company={isGuestUser(user)||ecosystem.ready?ecosystem.currentCompanyId:null}
-              guest={isGuestUser(user)} role={permissions.role} employees={employees} start={target}
+            {['Synchrony','Reports'].includes(activePage) && <Synchrony
+              key={operationScope+activePage+target+(draft?.task||'')} company={isGuestUser(user)||ecosystem.ready?ecosystem.currentCompanyId:null}
+              guest={isGuestUser(user)} role={permissions.role} employees={employees} start={target} focusTask={draft?.task}
               navigate={navigate} canView={permissions.canViewPage} ask={askSynchrony}
               loadGuest={loadGuestRecords} saveGuest={saveGuestRecords} refresh={refreshRecords}
               compact={activePage==='Synchrony'?'':activePage}/>}
@@ -8738,7 +8751,7 @@ function App() {
             {activePage === 'Timeline' && <TimelineOverview orders={orders} orderTimelines={orderTimelines} />}
             {activePage === 'Reports' && <Reports vehicles={vehicles} orders={orders} customers={customers} shipments={shipments} procurementRequests={procurementRequests} suppliers={suppliers} employees={employees} payrollRecords={payrollRecords} attendanceRecords={attendanceRecords} hrDepartments={hrDepartments} />}
             {activePage === 'Alerts Center' && <AlertsCenter alerts={alerts} />}
-            {activePage === 'Notifications' && <NotificationCenter alerts={alerts} orders={orders} shipments={shipments} procurementRequests={procurementRequests} financeRecords={permissions.canViewFinancials() ? financeRecords : []} healthEvents={healthEvents} onNavigate={goToPage} />}
+            {activePage === 'Notifications' && <NotificationCenter/>}
             {activePage === 'Backup & Recovery' && <BackupRecoveryCenter company={ecosystem.currentCompany} user={user} role={permissions.role} canViewFinancials={permissions.canViewFinancials()} vehicles={vehicles} orders={orders} quotes={quotes} customers={customers} shipments={shipments} procurementRequests={procurementRequests} suppliers={suppliers} financeRecords={financeRecords} documents={documents} alerts={alerts} saveVehicle={saveVehicle} saveOrder={saveOrder} saveQuote={saveQuote} saveCustomer={saveCustomer} saveShipment={saveShipment} saveProcurementRequest={saveProcurementRequest} saveSupplier={saveSupplier} saveFinanceRecord={saveFinanceRecord} restoreDocumentMetadata={restoreDocumentMetadata} />}
             {activePage === 'Settings' && <SettingsCenter calculatorShortcut={calculatorShortcut} setCalculatorShortcut={setCalculatorShortcut} theme={theme} setTheme={setTheme} appearance={appearance} updateAppearance={updateAppearance} resetAppearance={resetAppearance} user={user} company={ecosystem.currentCompany} companies={ecosystem.companies} currentCompanyId={ecosystem.currentCompanyId} setCurrentCompanyId={ecosystem.setCurrentCompanyId} saveCompany={ecosystem.saveCompany} canManageCompany={permissions.isExecutive} />}
             {activePage === 'User Management' && <UserRoleManagement currentUser={user} permissions={permissions} />}
@@ -8788,6 +8801,7 @@ function App() {
         appearance={appearance}
       />
     </div>
+    </NotificationProvider>
     </PdfExportProvider>
   );
 }

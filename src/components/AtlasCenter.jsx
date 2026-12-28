@@ -236,6 +236,7 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,r
         next=events.concat(data);
       }
       setEvents(next);setLoaded(true);setNow(Date.now());
+      if(command)window.dispatchEvent(new Event('velora:activity'));
       if(after)after();
     } catch(e){setError(e.message || 'Unable to sync ATLAS.')}
     finally {lock.current=false;setBusy(false)}
@@ -266,7 +267,8 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,r
   },[loaded,journeyId]);
   useEffect(()=>{
     if (!searchRequest) return;
-    if(searchRequest.assetId)go('Assets',searchRequest.assetId);
+    if(searchRequest.movementId)go('Movements',searchRequest.movementId);
+    else if(searchRequest.assetId)go('Assets',searchRequest.assetId);
     else go('Assets','',{filters:{q:searchRequest.query}});
   },[searchRequest]);
   useEffect(()=>{

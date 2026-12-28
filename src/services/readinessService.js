@@ -111,15 +111,16 @@ export function buildNotificationFeed({
   healthEvents = [],
 }) {
   const generated = [];
-  alerts.filter((alert) => !alert.resolved).slice(0, 20).forEach((alert) => {
+  alerts.filter((alert) => !alert.resolved).forEach((alert) => {
     generated.push({
       id: `alert-${alert.id}`,
       type: alert.linkedModule || 'Alert',
       severity: alert.severity || 'Medium',
       title: alert.title,
       message: alert.message,
-      createdAt: alert.createdAt || new Date().toISOString(),
-      action: alert.linkedModule,
+      createdAt: alert.createdAt || alert.created_at || new Date().toISOString(),
+      action: alert.linkedModule||alert.linked_module,
+      record: alert.linked_record_id,
     });
   });
   shipments.forEach((shipment) => {

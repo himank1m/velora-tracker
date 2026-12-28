@@ -1,5 +1,7 @@
 # Project Synchrony · Command 01
 
+For the current notification and assignment workflow, see [Synchrony 2.0](project-synchrony-2.md).
+
 ## Using the first release
 
 Open **Workspace → Synchrony** or select **Journey** on a quote, order, procurement request, shipment, customer, inventory or finance row. Multiple matches open a filtered Radar. The dashboard separates forecast value from confirmed order value. Neither number represents recognized revenue or cash collected.
