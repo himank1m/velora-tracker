@@ -1,5 +1,7 @@
 import {NotificationBell,NotificationProvider} from './components/ActionNotifications';
 import { guestPatch } from './services/synchronyGuest.mjs';
+import DeleteAll, { DeleteAllContext } from './components/DeleteAll';
+import { canClearRegister, companyRegisterDelete, guestRegisterDelete } from './services/departmentDelete.mjs';
 import { readJourney, journeyUrl } from './services/atlasLinks.mjs';
 import useInventoryLocations from './hooks/useInventoryLocations';
 import { acquisitionDateFromCsv, inventorySuppliers } from './services/inventoryProcurement.mjs';
@@ -2522,6 +2524,7 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
   const [suppliers, setSuppliers] = useState([]);
   const [financeRecords, setFinanceRecords] = useState([]);
   const [documents, setDocuments] = useState([]);
+  const [trashedDocuments, setTrashedDocuments] = useState([]);
   const [vehicleEvents, setVehicleEvents] = useState({});
   const [shipmentEvents, setShipmentEvents] = useState({});
   const [customerContacts, setCustomerContacts] = useState([]);
@@ -2623,6 +2626,7 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
       setSuppliers(guestRecords.suppliers || []);
       setFinanceRecords(guestRecords.financeRecords || []);
       setDocuments(guestRecords.documents || []);
+      setTrashedDocuments(guestRecords.trashedDocuments || []);
       setVehicleEvents(guestRecords.vehicleEvents || {});
       setShipmentEvents(guestRecords.shipmentEvents || {});
       setCustomerContacts(guestRecords.customerContacts || []);
@@ -2663,6 +2667,7 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
       setSuppliers([]);
       setFinanceRecords([]);
       setDocuments([]);
+      setTrashedDocuments([]);
       setVehicleEvents({});
       setShipmentEvents({});
       setCustomerContacts([]);
@@ -2764,8 +2769,16 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
       const financeQuery = needsFinance
         ? scopeQuery(supabase.from('finance_records').select('*')).order('created_at', { ascending: false })
         : supabase.from('finance_records').select('id').limit(1);
-      const documentQuery = !needsDocuments ? emptyQuery
-        : scopeQuery(supabase.from('documents').select('*')).order('uploaded_at', { ascending: false });
+      async function loadVault() {
+        if (!needsDocuments) return { rows: [], trash: [] };
+        const query = () => scopeQuery(supabase.from('documents').select('*')).order('uploaded_at', { ascending: false });
+        const active = await runEnterpriseRequest(query().is('trashed_at', null), 'load documents');
+        if (!active.available) return runEnterpriseRequest(query(), 'load legacy documents');
+        // Keep trash outside the active file limit and all other department views.
+        const trash = permissions.isExecutive && ecosystemReady && currentCompanyId
+          ? await runOptionalRequest(query().not('trashed_at', 'is', null), 'load document trash') : [];
+        return { ...active, trash };
+      }
       const vehicleEventQuery = !needsVehicles ? emptyQuery
         : scopeQuery(supabase.from('vehicle_lifecycle_events').select('*')).order('created_at', { ascending: true });
       const shipmentEventQuery = !needsShipments ? emptyQuery
@@ -2807,7 +2820,7 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
         runOptionalRequest(supplierQuery, 'load suppliers'),
         runOptionalRequest(procurementTimelineQuery, 'load procurement timeline'),
         runEnterpriseRequest(financeQuery, 'load finance records'),
-        runEnterpriseRequest(documentQuery, 'load documents'),
+        loadVault(),
         runEnterpriseRequest(vehicleEventQuery, 'load vehicle lifecycle'),
         runEnterpriseRequest(shipmentEventQuery, 'load shipment timeline'),
         runEnterpriseRequest(customerContactQuery, 'load customer contacts'),
@@ -2838,6 +2851,7 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
       setProcurementTimelines(groupTimelineRows(procurementTimelineRows.map(fromProcurementTimelineRow)));
       setFinanceRecords(needsFinance ? financeResult.rows.map(fromFinanceRow) : []);
       setDocuments(documentResult.rows.map(fromDocumentRow));
+      setTrashedDocuments((documentResult.trash || []).map(fromDocumentRow));
       setVehicleEvents(groupTimelineRows(vehicleEventResult.rows.map((row) => fromOperationalEvent(row, 'vehicle_id'))));
       setShipmentEvents(groupTimelineRows(shipmentEventResult.rows.map((row) => fromOperationalEvent(row, 'shipment_id'))));
       setCustomerContacts(customerContactResult.rows.map(fromCustomerContactRow));
@@ -2864,6 +2878,26 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
   useEffect(() => {
     loadRecords();
   }, [user?.id, permissions?.role, currentCompanyId, ecosystemReady, guestMode]);
+
+  async function deleteRegister(key, snapshot = null) {
+    if (!canClearRegister(permissions, key)) throw Error('Your role cannot clear this list.');
+    if (loading || error) throw Error('Refresh company data before clearing records.');
+    let result;
+    if (guestMode) {
+      // A missing or unreadable store must never be replaced with demo records here.
+      const records = JSON.parse(window.localStorage.getItem(guestRecordsKey));
+      result = guestRegisterDelete(records, key, snapshot);
+      if (result.next) saveGuestRecords(result.next);
+    } else {
+      if (!ecosystemReady || !currentCompanyId) throw Error('Select a company before continuing.');
+      result = await companyRegisterDelete(supabase, currentCompanyId, key, snapshot);
+    }
+    if (snapshot !== null) {
+      await loadRecords();
+      window.dispatchEvent(new Event('velora:activity'));
+    }
+    return result;
+  }
 
   function persistGuestPatch(patch) {
     if (!guestMode) return;
@@ -3557,6 +3591,22 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
     window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
   }
 
+  async function restoreTrashedDocument(id) {
+    if (!permissions?.isExecutive) throw Error('Manager access required.');
+    if (guestMode) {
+      const records = JSON.parse(window.localStorage.getItem(guestRecordsKey));
+      const file = records?.trashedDocuments?.find(item => item.id === id);
+      if (!file) throw Error('Refresh the document list before restoring this file.');
+      saveGuestRecords({ ...records, documents:[file,...records.documents],
+        trashedDocuments:records.trashedDocuments.filter(item => item.id !== id) });
+    } else {
+      if (!ecosystemReady || !currentCompanyId) throw Error('Select a company before restoring a file.');
+      await runRequest(scopeQuery(supabase.from('documents').update({trashed_at:null})
+        .eq('id',id).not('trashed_at','is',null)).select('id').single(), 'restore document');
+    }
+    await loadRecords();
+  }
+
   async function deleteDocument(id) {
     if (!permissions?.canManageDocuments()) throw new Error('Your role cannot delete documents.');
     if (guestMode) {
@@ -3953,6 +4003,7 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
     error,
     lastUpdated,
     refreshRecords: loadRecords,
+    deleteRegister,
     customerAccountReady: guestMode || customerAccountReady,
     saveVehicle,
     deleteVehicle,
@@ -3979,6 +4030,8 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
     restoreDocumentMetadata,
     openDocument,
     deleteDocument,
+    trashedDocuments,
+    restoreTrashedDocument,
     saveCustomerContact,
     deleteCustomerContact,
     addCustomerNote,
@@ -5826,6 +5879,7 @@ function Inventory({ onAtlas, company, guest, vehicles, suppliers, vehicleEvents
             { value: 'quantity', label: 'Quantity' },
             { value: 'status', label: 'Status' },
           ]} />
+          <DeleteAll register="vehicles" editing={editingId} />
         </div>
       </PageHeader>
       {failed ? <div role="alert" className="app-message error">Could not load ATLAS locations. <Button size="sm" onClick={refresh}>Retry</Button></div>
@@ -6098,6 +6152,7 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
             { value: 'quantity', label: 'Quantity' },
             { value: 'status', label: 'Status' },
           ]} />
+          <DeleteAll register="procurementRequests" editing={editingRequestId} />
         </div>
       </PageHeader>
       <div className="metrics-grid reports-summary">
@@ -6205,6 +6260,7 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
           { value: 'country', label: 'Country' },
           { value: 'contactPerson', label: 'Contact person' },
         ]} />
+        <DeleteAll register="suppliers" editing={editingSupplierId} />
       </div>
       {canEdit && <RecordEntry label="supplier" editingId={editingSupplierId}><SupplierForm value={supplierForm} onChange={setSupplierForm} onSubmit={submitSupplier} editingId={editingSupplierId} onCancel={() => { setSupplierForm(blankSupplier); setEditingSupplierId(''); }} /></RecordEntry>}
       {canEdit && (
@@ -6358,6 +6414,7 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
             { value: 'status', label: 'Status' },
             { value: 'sellingPrice', label: 'Selling price' },
           ]} />
+          <DeleteAll register="orders" editing={editingId} />
         </div>
       </PageHeader>
       {canEdit && <RecordEntry label="order" editingId={editingId}><OrderForm value={form} onChange={setForm} onSubmit={submitOrder} editingId={editingId} vehicleOptions={vehicles} customerOptions={customers} onCancel={() => { setForm(newOrderForm); setEditingId(''); }} /></RecordEntry>}
@@ -6539,6 +6596,7 @@ function Quotes({ quotes, saveQuote, deleteQuote, vehicles, customers, canEdit, 
             { value: 'status', label: 'Status' },
             { value: 'sellingPrice', label: 'Quoted price' },
           ]} />
+          <DeleteAll register="quotes" editing={editingId} />
         </div>
       </PageHeader>
       {canEdit && <RecordEntry label="quote" editingId={editingId}><QuoteForm value={form} onChange={setForm} onSubmit={submitQuote} editingId={editingId} vehicleOptions={vehicles} customerOptions={customers} onCancel={() => { setForm(newQuoteForm); setEditingId(''); }} /></RecordEntry>}
@@ -6801,6 +6859,7 @@ function Customers({
           ]} />
           <Button variant="secondary" size="sm" type="button" className="mini" disabled={!filtered.length} onClick={exportCustomers}><FileText size={16} /> Export customers</Button>
           {canEdit && <Button variant="secondary" type="button" className="report-center-action" onClick={() => openEditor()}><Contact size={16} /> Add customer</Button>}
+          <DeleteAll register="customers" editing={editor || importBusy} onCleared={() => setExpandedId('')} />
         </div>
       </PageHeader>
       <div className="metrics-grid reports-summary">
@@ -7140,6 +7199,7 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
             { value: 'status', label: 'Status' },
             { value: 'destinationCountry', label: 'Destination' },
           ]} />
+          <DeleteAll register="shipments" editing={editingId} />
         </div>
       </PageHeader>
       <div className="metrics-grid reports-summary">
@@ -7242,6 +7302,7 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
           { value: 'country', label: 'Country' },
           { value: 'serviceType', label: 'Service type' },
         ]} />
+        <DeleteAll register="logisticsPartners" editing={editingPartnerId} />
       </div>
       {canEdit && <RecordEntry label="logistics partner" editingId={editingPartnerId}><LogisticsPartnerForm value={partnerForm} onChange={setPartnerForm} onSubmit={submitPartner} editingId={editingPartnerId} onCancel={() => { setPartnerForm(blankLogisticsPartner); setEditingPartnerId(''); }} /></RecordEntry>}
       {canEdit && saveLogisticsPartner && (
@@ -7473,6 +7534,7 @@ function Finance({ company,guest,context,financeRecords, orders, customers, ship
             { value: 'amountPending', label: 'Outstanding' },
             { value: 'paymentStatus', label: 'Payment status' },
           ]} />
+          <DeleteAll register="financeRecords" editing={editingId} />
         </div>
       </PageHeader>
       <div className="metrics-grid enterprise-metrics">
@@ -7574,7 +7636,7 @@ function Finance({ company,guest,context,financeRecords, orders, customers, ship
   );
 }
 
-function DocumentVault({ documents, uploadDocument, openDocument, deleteDocument, canEdit }) {
+function DocumentVault({ documents, uploadDocument, openDocument, deleteDocument, canEdit, trash, restore }) {
   const confirm = useConfirm();
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
@@ -7643,6 +7705,22 @@ function DocumentVault({ documents, uploadDocument, openDocument, deleteDocument
           <TableSortControl table={table} options={[{ value: 'uploadedAt', label: 'Upload date' }, { value: 'fileName', label: 'File name' }, { value: 'category', label: 'Category' }, { value: 'linkedModule', label: 'Linked module' }]} />
         </div>
       </PageHeader>
+      {trash && <div className="table-toolbar">
+        <DeleteAll register="documents" editing={busy} onCleared={() => setMessage('')} />
+        {trash.length > 0 && <details>
+          <summary>Document Vault trash</summary>
+          {trash.map(item => <div className="toolbar" key={item.id}>
+            <span>{item.fileName} · {item.category} · {new Date(item.uploadedAt).toLocaleDateString()}</span>
+            <Button type="button" disabled={busy} onClick={async () => {
+              setBusy(true);
+              setMessage('');
+              try { await restore(item.id); }
+              catch (err) { setMessage(friendlyError(err, 'Could not restore this document.')); }
+              finally { setBusy(false); }
+            }}>Restore</Button>
+          </div>)}
+        </details>}
+      </div>}
       {canEdit && (
         <RecordEntry label="document"><form className="entry-form document-form" onSubmit={submitDocument}>
           <Field label="File">
@@ -8520,6 +8598,7 @@ function App() {
     error,
     lastUpdated,
     refreshRecords,
+    deleteRegister,
     customerAccountReady,
     saveVehicle,
     deleteVehicle,
@@ -8546,6 +8625,8 @@ function App() {
     restoreDocumentMetadata,
     openDocument,
     deleteDocument,
+    trashedDocuments,
+    restoreTrashedDocument,
     saveCustomerContact,
     deleteCustomerContact,
     addCustomerNote,
@@ -8808,6 +8889,11 @@ function App() {
           <div className="data-freshness">Data refreshed {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
         )}
         <React.Suspense fallback={<PageSkeleton />}>
+        <DeleteAllContext.Provider key={operationScope} value={{
+          permissions, companyName: ecosystem.currentCompany.name, guest: isGuestUser(user),
+          disabled: loading || !!error || (!isGuestUser(user) && (!ecosystem.ready || !ecosystem.currentCompanyId)),
+          run: deleteRegister,
+        }}>
         <OperationContext.Provider value={{target,navigate,draft,request:operation,finance:permissions.canManageFinance()&&!isGuestUser(user)}}>
         {employeeJourney ? (
           <EmployeeJourney key={JSON.stringify([user.id,labelScope,journey.id])} company={labelScope} id={journey.id} close={clearJourney} openAtlas={permissions.canViewPage('ATLAS') ? ()=>{
@@ -8831,7 +8917,7 @@ function App() {
             {activePage === 'Projects' && <ProjectManagementCenter user={user} profile={profile} companyId={ecosystem.ready ? ecosystem.currentCompanyId : null} employees={employees} documents={documents} canEdit={permissions.canManageProjects()} />}
             {activePage === 'Procurement' && <Procurement procurementRequests={procurementRequests} suppliers={suppliers} orders={orders} procurementTimelines={procurementTimelines} saveProcurementRequest={saveProcurementRequest} deleteProcurementRequest={deleteProcurementRequest} addProcurementTimelineNote={addProcurementTimelineNote} saveSupplier={saveSupplier} deleteSupplier={deleteSupplier} canEdit={permissions.canManageProcurement()} canDelete={permissions.canDeleteRecords('Procurement')} />}
             {activePage === 'ATLAS' && <AtlasCenter journeyId={journey?.company===labelScope ? journey.id : null} clearJourney={clearJourney} labelScope={labelScope} key={JSON.stringify([user.id,ecosystem.currentCompanyId])}
-              company={ecosystem.currentCompanyId} ready={ecosystem.ready} guest={isGuestUser(user)} role={permissions.role}
+              company={ecosystem.currentCompanyId} companyName={ecosystem.currentCompany.name} ready={ecosystem.ready} guest={isGuestUser(user)} role={permissions.role}
               vehicles={vehicles} shipments={shipments} exportCsv={exportCsv} confirm={confirmAtlas}
               vault={phase2Ready && permissions.canViewPage('Documents') ? {documents,openDocument,upload:permissions.canManageDocuments()?uploadDocument:null}:null} searchRequest={atlasSearch?.company===ecosystem.currentCompanyId && atlasSearch?.user===user.id ? atlasSearch:null} />}
             {activePage === 'Inventory' && <Inventory key={operationScope + ecosystem.ready} guest={isGuestUser(user)}
@@ -8853,7 +8939,7 @@ function App() {
               canUpload={phase2Ready && permissions.canManageDocuments()} canReadDocuments={phase2Ready && permissions.canViewPage('Documents')} guest={isGuestUser(user)} />}
             {activePage === 'Finance' && (phase2Ready ? <Finance context={{customers,suppliers,vehicles,orders,requests:procurementRequests,documents:permissions.canViewPage('Documents')?documents:[],openDocument,refresh:refreshRecords}} key={operationScope} company={ecosystem.ready?ecosystem.currentCompanyId:null} guest={isGuestUser(user)} financeRecords={financeRecords} orders={orders} customers={customers} shipments={shipments} procurementRequests={procurementRequests} saveFinanceRecord={saveFinanceRecord} deleteFinanceRecord={deleteFinanceRecord} canEdit={permissions.canManageFinance()} onOpenTax={() => goToPage('Tax Workbench')} /> : <Phase2SetupState moduleName="Finance & Profit Center" />)}
             {activePage === 'Tax Workbench' && <TaxWorkbench country={ecosystem.currentCompany.country} owner={`${user.id}:${ecosystem.currentCompanyId}`} />}
-            {activePage === 'Documents' && (phase2Ready ? <DocumentVault documents={documents} uploadDocument={uploadDocument} openDocument={openDocument} deleteDocument={deleteDocument} canEdit={permissions.canManageDocuments()} /> : <Phase2SetupState moduleName="Document Vault" />)}
+            {activePage === 'Documents' && (phase2Ready ? <DocumentVault trash={permissions.isExecutive ? trashedDocuments : null} restore={restoreTrashedDocument} documents={documents} uploadDocument={uploadDocument} openDocument={openDocument} deleteDocument={deleteDocument} canEdit={permissions.canManageDocuments()} /> : <Phase2SetupState moduleName="Document Vault" />)}
             {activePage === 'Knowledge Hub' && <KnowledgeHub user={user} profile={profile} companyId={ecosystem.ready ? ecosystem.currentCompanyId : null} documents={documents} canEdit={permissions.canManageKnowledge()} />}
             {activePage === 'Timeline' && <TimelineOverview orders={orders} orderTimelines={orderTimelines} />}
             {activePage === 'Reports' && <Reports vehicles={vehicles} orders={orders} customers={customers} shipments={shipments} procurementRequests={procurementRequests} suppliers={suppliers} employees={employees} payrollRecords={payrollRecords} attendanceRecords={attendanceRecords} hrDepartments={hrDepartments}>
@@ -8872,6 +8958,7 @@ function App() {
           <div className="app-message error">This area is locked for {permissions.role}.</div>
         )}
         </OperationContext.Provider>
+        </DeleteAllContext.Provider>
         </React.Suspense>
         <CommandPalette onAtlasSearch={query=>setAtlasSearch({query,company:ecosystem.currentCompanyId,user:user.id})} open={commandOpen} onClose={() => setCommandOpen(false)} setActivePage={goToPage} allowedPages={permissions.allowedPages} index={searchIndexData} />
       </main>

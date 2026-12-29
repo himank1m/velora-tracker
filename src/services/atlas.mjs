@@ -33,6 +33,25 @@ export function pathFor(places,id) {
   return path;
 }
 
+// Simulate deletions on a private projection so every item passes the same
+// checks as a single deletion before committing anything. Children go first.
+export function atlasDeleteCommands(events, kind, role) {
+  const model = project(events);
+  const locations = kind === 'deletePlace';
+  if (!locations && kind !== 'deleteAsset') throw Error('Unknown ATLAS list.');
+  const rows = Object.values(locations ? model.places : model.assets).filter(row => !row.deleted);
+  if (locations) {
+    const depth = new Map(rows.map(row => [row.id,pathFor(model.places,row.id).length]));
+    rows.sort((a,b) => depth.get(b.id) - depth.get(a.id));
+  }
+  return rows.map(row => {
+    const command = { kind, id:row.id, confirmed:true };
+    validate(model,command,role);
+    row.deleted = true;
+    return command;
+  });
+}
+
 // Replay in server revision order. Only registration, correction and completion set location.
 export function project(events) {
   const dict=()=>Object.create(null);

@@ -1,5 +1,6 @@
 import { Field, PageHeader, MetricCard, StatusPill } from './WorkspacePrimitives';
 import Button from './Button';
+import DeleteAll from './DeleteAll';
 import React, { useMemo, useState } from 'react';
 import { usePdfExport } from './PdfExportContext';
 import { reportPdfModel } from '../services/pdfStudio.mjs';
@@ -177,6 +178,14 @@ export default function HrWorkforceCenter({
   const [editingLeaveId, setEditingLeaveId] = useState('');
   const [performanceForm, setPerformanceForm] = useState(blankPerformance);
   const [editingPerformanceId, setEditingPerformanceId] = useState('');
+  const activeRegister = {
+    Employees: ['employees', editingEmployeeId],
+    Departments: ['hrDepartments', editingDepartmentId],
+    Payroll: ['payrollRecords', editingPayrollId],
+    Attendance: ['attendanceRecords', editingAttendanceId],
+    Leave: ['leaveRequests', editingLeaveId],
+    Performance: ['performanceNotes', editingPerformanceId],
+  }[activeTab];
   const [documentForm, setDocumentForm] = useState(blankDocument);
   const [message, setMessage] = useState('');
 
@@ -352,6 +361,10 @@ export default function HrWorkforceCenter({
           <button key={tab} aria-pressed={activeTab === tab} className={activeTab === tab ? 'active' : ''} onClick={() => setActiveTab(tab)}>{tab}</button>
         ))}
       </div>
+
+      {canDelete && activeRegister && <div className="table-toolbar">
+        <DeleteAll key={activeTab} register={activeRegister[0]} editing={activeRegister[1]} />
+      </div>}
 
       {activeTab === 'Employees' && (
         <>

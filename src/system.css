@@ -260,6 +260,13 @@ td [data-action] { width:max-content; min-width:max-content; max-width:none; whi
   box-shadow: var(--elevation-overlay); border-radius: var(--radius-panel); max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); overflow: auto;
 }
 :is(.modal-card,.confirm-dialog,dialog) { padding: var(--card-space) }
+.delete-all-dialog { width: 28rem; margin: auto; text-align: left; white-space: normal; overflow-wrap: anywhere }
+.delete-all-dialog h2 { margin: 0; font-size: var(--type-title) }
+.delete-all-dialog p { margin: var(--space-12) 0; color: var(--ink) }
+.delete-all-dialog [role="alert"] { color: var(--error) }
+.delete-all-dialog label { display: block }
+.delete-all-dialog input { display: block; width: 100%; margin-top: var(--space-8) }
+.delete-all-dialog footer { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-top: var(--space-16) }
 dialog.notice-drawer,.ai-panel {
   max-height:100dvh; height:100dvh; max-width:100vw; background:var(--surface-overlay); color:var(--ink);
   border:0; border-inline-start:var(--stroke) solid var(--border-standard); border-radius:0; box-shadow:var(--elevation-overlay)

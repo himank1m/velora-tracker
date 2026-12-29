@@ -3,6 +3,8 @@ import AtlasMap from './AtlasMap';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ArrowRightLeft, Check, Download, MapPin, Network, Plus, RefreshCw, ScanLine } from 'lucide-react';
 import Button from './Button';
+import { DeleteAction } from './DeleteAll';
+import { atlasDeleteCommands } from '../services/atlas.mjs';
 import { supabase } from '../supabaseClient';
 import { project, validate, exceptions, nextStages, identifier, label, openMove, overdue, duration, pathFor, guestAtlasKey } from '../services/atlas.mjs';
 import '../atlas.css';
@@ -195,7 +197,7 @@ export function EmployeeJourney({company,id,close,openAtlas}) {
   return <AssetRecord model={result} id={id}>{openAtlas && <Button onClick={openAtlas}>Open in ATLAS</Button>}<Button onClick={close}>Close</Button></AssetRecord>;
 }
 
-export default function AtlasCenter({journeyId,clearJourney,labelScope,company,ready,guest,role,vehicles,shipments,exportCsv,confirm,searchRequest,vault}) {
+export default function AtlasCenter({journeyId,clearJourney,labelScope,company,companyName,ready,guest,role,vehicles,shipments,exportCsv,confirm,searchRequest,vault}) {
   const [events,setEvents]=useState([]);
   const [loaded,setLoaded]=useState(false);
   const [error,setError]=useState('');
@@ -219,6 +221,50 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,r
   const go=(tab,id='',options={})=>{if(journeyId)clearJourney();setError('');setScreen({tab,id,...options});setFilters(options.filters||{});window.scrollTo(0,0)};
   const edit=(kind,initial={})=>{setScreen({...screen,form:{kind,initial}});setError('');window.scrollTo(0,0)};
   const fromGuest=()=>JSON.parse(localStorage.getItem(key)||'[]');
+  async function clearAtlas(kind, snapshot = null) {
+    if (!manager || (!guest && (!ready || !company))) throw Error('Active company manager access required.');
+    if (lock.current) throw Error('Wait for ATLAS to finish syncing.');
+    lock.current = true;
+    try {
+      let journal = guest ? fromGuest() : events;
+      if (!guest && snapshot === null) {
+        const {data,error} = await supabase.rpc('atlas_sync',{company,since:journal.at(-1)?.seq || 0,command:null});
+        if (error) throw error;
+        journal = journal.concat(data);
+      }
+      const since = journal.at(-1)?.seq || 0;
+      const commands = atlasDeleteCommands(journal,kind,role);
+      const ids = commands.map(command => command.id);
+      const stamp = JSON.stringify([company,kind,since,ids]);
+      if (snapshot === null) {
+        setEvents(journal);
+        return {count:ids.length,snapshot:stamp};
+      }
+      if (!ids.length || stamp !== snapshot) throw Error('ATLAS changed. Review the list again.');
+      let delta;
+      if (guest) {
+        const at = new Date().toISOString();
+        delta = commands.map((data,i) => ({seq:since+i+1, actor:'Guest', at, data}));
+        localStorage.setItem(key,JSON.stringify(journal.concat(delta)));
+      } else {
+        const {data,error} = await supabase.rpc('atlas_delete_batch',{
+          p_company:company,p_since:since,p_kind:kind,p_ids:ids,
+        });
+        if (error) throw error;
+        delta = data;
+      }
+      setEvents(journal.concat(delta));
+      setError('');
+      go(tab);
+      window.dispatchEvent(new Event('velora:activity'));
+      return {deleted:ids.length};
+    } finally {
+      lock.current = false;
+    }
+  }
+  const clearButton = kind => manager && <DeleteAction reversible register={kind}
+    label={kind === 'deletePlace' ? 'locations' : 'assets'}
+    scope={{companyName,guest,disabled:busy || (!guest && !ready),run:clearAtlas}} />;
   async function sync(command=null,after) {
     if(lock.current || (!guest&&!ready))return;
     lock.current=true;setBusy(true);setError('');
@@ -450,13 +496,14 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,r
       </> : <>
         <div className="atlas-actions"><input type="search" aria-label="Search ATLAS" placeholder="ID, VIN, supplier, location or movement" value={filters.q||''} onChange={e=>setFilter('q',e.target.value)}/>
           <Scan onCode={scan}/>{manage && <Button onClick={()=>edit('category')}>New category</Button>}
-          <Button onClick={()=>setFilters({})}>Clear filters</Button></div>
+          <Button onClick={()=>setFilters({})}>Clear filters</Button>{clearButton('deleteAsset')}</div>
         <details className="atlas-box"><summary>Filters · {filtered.length} assets</summary>
           <div className="atlas-fields">{['location','category','status','stage','department','employee'].map(k=>
             <Select key={k} optional label={titleCase(k)} options={k==='location'?sites:[...new Set(list.map(a=>k==='stage'?a.last?.status||'Stationary':a.profile[k]).filter(Boolean))]} value={filters[k]||''} onChange={e=>setFilter(k,e.target.value)}/>)}{dates}</div></details>
         {assetTable(filtered)}
       </>)}
       {tab==='Locations' && <>
+        <div className="atlas-actions">{clearButton('deletePlace')}</div>
         <article className="atlas-box"><h2>Spatial command centre</h2>
           <AtlasMap places={sites} assets={list} positions={positions} moves={active} now={now} select={k=>go('Locations',k)} openAsset={k=>go('Assets',k)} openMovement={k=>go('Movements',k)} selected={id}/></article>
         <div className="atlas-split"><article className="atlas-box atlas-tree"><h3>Network · {sites.length} locations</h3>{tree()}</article>
