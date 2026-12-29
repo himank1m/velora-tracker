@@ -2,6 +2,16 @@ export const openMove=m=>!['Completed','Rejected','Cancelled'].includes(m.status
 export const overdue=(m,now)=>openMove(m)&&!m.arrived&&Date.parse(m.eta)<now;
 export const identifier=prefix=>prefix+'-'+crypto.randomUUID().slice(0,12).toUpperCase();
 export const label=item=>item ? item.id+' · '+item.name : '—';
+export const guestAtlasKey=company=>'velora.atlas.guest.'+company;
+
+// Inventory can replay just the location changes without retaining asset history.
+export function applyPlaceEvent(places,event) {
+  const {data}=event;
+  if(data.kind==='place') places[data.id]={...data,deleted:null};
+  if(data.kind==='deletePlace' || data.kind==='restorePlace') {
+    places[data.id]={...places[data.id],deleted:data.kind==='deletePlace'?event:null};
+  }
+}
 export const duration=(start,end)=>start && end ? Math.floor((Date.parse(end)-Date.parse(start))/60000)+' min' : '—';
 export function nextStages(m,manager) {
   if (!openMove(m)) return [];
@@ -41,9 +51,8 @@ export function project(events) {
     switch(kind) {
       case 'policy': policy={approval:p.approval,days:Number(p.days)}; break;
       case 'category': categories[id]=p; break;
-      case 'place': places[id]={...p,deleted:null}; break;
-      case 'deletePlace': case 'restorePlace':
-        places[id].deleted=kind==='deletePlace'?event:null; break;
+      case 'place': case 'deletePlace': case 'restorePlace':
+        applyPlaceEvent(places,event); break;
       case 'deleteAsset': case 'restoreAsset':
         a.deleted=kind==='deleteAsset'?event:null; a.events.push(event); break;
       case 'asset':

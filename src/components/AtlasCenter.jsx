@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ArrowRightLeft, Check, Download, MapPin, Network, Plus, RefreshCw, ScanLine } from 'lucide-react';
 import Button from './Button';
 import { supabase } from '../supabaseClient';
-import { project, validate, exceptions, nextStages, identifier, label, openMove, overdue, duration, pathFor } from '../services/atlas.mjs';
+import { project, validate, exceptions, nextStages, identifier, label, openMove, overdue, duration, pathFor, guestAtlasKey } from '../services/atlas.mjs';
 import '../atlas.css';
 
 const time = t => t ? new Date(t).toLocaleString() : '—';
@@ -206,7 +206,7 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,r
   const [gpsError,setGpsError]=useState(false);
   const [now,setNow]=useState(Date.now);
   const lock=useRef(false);
-  const key='velora.atlas.guest.'+company;
+  const key=guestAtlasKey(company);
   const {tab,id,form}=screen;
   const manager=['CEO','Company Manager'].includes(role);
   const manage=manager || role==='Inventory Manager';

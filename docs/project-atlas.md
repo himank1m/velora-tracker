@@ -6,6 +6,14 @@ Open Inventory → Open ATLAS or choose ATLAS under Supply chain. Create two act
 
 Guest mode uses browser storage keyed by company and saves attachment metadata only. Clearing site data removes guest journeys. Signed-in mode requires a working company membership and Supabase connection. It does not silently fall back to guest storage.
 
+## Vehicle stock locations
+
+Create an active site in **ATLAS → New location**, then return to **Inventory**. The location filter and Add or Edit vehicle form use the same company's active sites. Nested sites show their parent path and ID. New stock can stay unassigned. Inactive, archived and deleted sites are excluded from new choices.
+
+Inventory stores the ATLAS ID and readable name together in the existing vehicle location field. It resolves that ID against the current directory so a renamed site still matches the filter. Older name-only records keep their text and match a site only when its name is unique. Edit the vehicle to reassign it. Selecting a stock location does not create or move serialized ATLAS assets.
+
+CSV imports accept a location ID or unique active name in `location_name`. A blank cell leaves the vehicle unassigned. An unknown, ambiguous or unavailable location stops the import before the first vehicle is written. Use site IDs when names repeat.
+
 ## Architecture inspection and integration decisions
 
 - Velora is a React 19 and Vite application with workspace navigation, permissions, Spotlight, company context, document upload and CSV export coordinated in `src/main.jsx`. ATLAS is a lazy workspace module. It reuses the HALO controls and CSS variables, the existing confirmation dialog, role gate, export service and Document Vault permissions.
