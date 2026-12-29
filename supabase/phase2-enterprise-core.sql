@@ -369,6 +369,7 @@ alter table public.vehicles add column if not exists engine_number text;
 alter table public.vehicles add column if not exists color text;
 alter table public.vehicles add column if not exists model_year integer;
 alter table public.vehicles add column if not exists supplier_id uuid;
+alter table public.vehicles add column if not exists acquisition_date date;
 alter table public.vehicles add column if not exists linked_procurement_id text;
 alter table public.vehicles add column if not exists linked_order_id uuid;
 alter table public.vehicles add column if not exists linked_shipment_id text;

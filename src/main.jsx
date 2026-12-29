@@ -2,6 +2,7 @@ import {NotificationBell,NotificationProvider} from './components/ActionNotifica
 import { guestPatch } from './services/synchronyGuest.mjs';
 import { readJourney, journeyUrl } from './services/atlasLinks.mjs';
 import useInventoryLocations from './hooks/useInventoryLocations';
+import { acquisitionDateFromCsv, inventorySuppliers } from './services/inventoryProcurement.mjs';
 import Button from './components/Button';
 import React, {
   createContext,
@@ -217,6 +218,7 @@ const blankVehicle = {
   color: '',
   modelYear: '',
   supplierId: '',
+  acquisitionDate: '',
   linkedProcurementId: '',
   linkedOrderId: '',
   linkedShipmentId: '',
@@ -1205,6 +1207,7 @@ function fromVehicleRow(row) {
     color: row.color || '',
     modelYear: row.model_year || '',
     supplierId: row.supplier_id || '',
+    acquisitionDate: row.acquisition_date || '',
     linkedProcurementId: row.linked_procurement_id || '',
     linkedOrderId: row.linked_order_id || '',
     linkedShipmentId: row.linked_shipment_id || '',
@@ -1231,6 +1234,8 @@ function toVehicleRow(vehicle, userId, includeEnterprise = true) {
     department: vehicle.department,
     ...(userId ? { created_by: userId } : {}),
   };
+  if (includeEnterprise || vehicle.supplierId) row.supplier_id = vehicle.supplierId || null;
+  if (includeEnterprise || vehicle.acquisitionDate) row.acquisition_date = vehicle.acquisitionDate || null;
   if (includeEnterprise) Object.assign(row, {
     lifecycle_status: vehicle.lifecycleStatus,
     variant: vehicle.variant,
@@ -1238,7 +1243,6 @@ function toVehicleRow(vehicle, userId, includeEnterprise = true) {
     engine_number: vehicle.engineNumber,
     color: vehicle.color,
     model_year: vehicle.modelYear ? numberValue(vehicle.modelYear) : null,
-    supplier_id: vehicle.supplierId || null,
     linked_procurement_id: vehicle.linkedProcurementId || null,
     linked_order_id: vehicle.linkedOrderId || null,
     linked_shipment_id: vehicle.linkedShipmentId || null,
@@ -4444,7 +4448,7 @@ function CommandPalette({ open, onAtlasSearch, onClose, setActivePage, allowedPa
   );
 }
 
-function VehicleForm({ value, onChange, onSubmit, editingId, onCancel, directory, savedLocation, saving }) {
+function VehicleForm({ value, onChange, onSubmit, editingId, onCancel, directory, savedLocation, supplierDirectory, saving }) {
   const selected = directory?.resolve(value.locationName);
   const unavailable = value.locationName && selected?.status !== 'Active';
   const keepSaved = unavailable && value.locationName === savedLocation;
@@ -4497,6 +4501,17 @@ function VehicleForm({ value, onChange, onSubmit, editingId, onCancel, directory
       </Field>
       <Field label="Model Year">
         <input type="number" min="1900" max="2100" value={value.modelYear} onChange={(e) => onChange({ ...value, modelYear: e.target.value })} />
+      </Field>
+      <Field label="Supplier">
+        <select value={value.supplierId || ''} onChange={e => onChange({ ...value, supplierId: e.target.value })}>
+          <option value="">{supplierDirectory.options.length ? 'Select supplier' : 'Add a supplier in Procurement'}</option>
+          {value.supplierId && !supplierDirectory.byId.has(value.supplierId) &&
+            <option value={value.supplierId} disabled>Saved supplier unavailable</option>}
+          {supplierDirectory.options.map(({ id }) => <option key={id} value={id}>{supplierDirectory.display(id)}</option>)}
+        </select>
+      </Field>
+      <Field label="Acquisition Date">
+        <input type="date" value={value.acquisitionDate || ''} onChange={e => onChange({ ...value, acquisitionDate: e.target.value })} />
       </Field>
       <Field label="Arrival Date">
         <input type="date" value={value.arrivalDate} onChange={(e) => onChange({ ...value, arrivalDate: e.target.value })} />
@@ -5664,12 +5679,13 @@ function InventoryLocationOptions({ directory }) {
   return directory?.active.map(site => <option key={site.id} value={site.id}>{site.path} · {site.id}</option>);
 }
 
-function Inventory({ onAtlas, company, guest, vehicles, vehicleEvents = {}, saveVehicle, deleteVehicle, canEdit, canDelete }) {
+function Inventory({ onAtlas, company, guest, vehicles, suppliers, vehicleEvents = {}, saveVehicle, deleteVehicle, canEdit, canDelete }) {
   const confirm = useConfirm();
   const destination=useContext(OperationContext);
   const [query, setQuery] = useState(destination?.target||'');
   useEffect(()=>{if(destination?.target)setQuery(destination.target)},[destination?.target,destination?.request]);
   const { directory, failed, refresh } = useInventoryLocations(company, guest);
+  const supplierDirectory = useMemo(() => inventorySuppliers(suppliers), [suppliers]);
   const [locationFilter, setLocationFilter] = useState('');
   const [vehicleError, setVehicleError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -5685,7 +5701,10 @@ function Inventory({ onAtlas, company, guest, vehicles, vehicleEvents = {}, save
   const filterId = directory?.byId.get(locationFilter)?.status === 'Active' ? locationFilter : '';
   const filtered = vehicles.filter((vehicle) => {
     const site = directory?.resolve(vehicle.locationName);
-    return (!filterId || site?.id === filterId) && (matchesSearch(vehicle, query) || site?.path.toLowerCase().includes(query.toLowerCase()));
+    const supplier = supplierDirectory.byId.get(vehicle.supplierId);
+    return (!filterId || site?.id === filterId) && (matchesSearch(vehicle, query)
+      || site?.path.toLowerCase().includes(query.toLowerCase())
+      || supplier?.supplierName.toLowerCase().includes(query.toLowerCase()));
   });
   const table = useTableView(filtered, { initialSortKey: 'id' });
 
@@ -5744,12 +5763,15 @@ function Inventory({ onAtlas, company, guest, vehicles, vehicleEvents = {}, save
     let imported = 0;
     const workingVehicles = [...vehicles];
     const current = await refresh();
-    // Validate the whole location column before writing any records.
-    const locations = rows.map((row, index) => {
+    // Validate all references and dates before saving the first vehicle.
+    const assignments = rows.map((row, index) => {
       const value = csvValue(row, ['location_id', 'location_name', 'location']);
-      if (!value) return '';
-      if (!current) throw Error('ATLAS locations are unavailable. Retry before importing locations.');
-      return current.fromCsv(value, index + 2);
+      if (value && !current) throw Error('ATLAS locations are unavailable. Retry before importing locations.');
+      return {
+        locationName: value ? current.fromCsv(value, index + 2) : '',
+        supplierId: supplierDirectory.fromCsv(csvValue(row, ['supplier_id', 'supplier_name', 'supplier']), index + 2),
+        acquisitionDate: acquisitionDateFromCsv(csvValue(row, 'acquisition_date'), index + 2),
+      };
     });
     for (const [index, row] of rows.entries()) {
       const requestedId = csvValue(row, ['vehicle_id', 'inventory_id', 'id']);
@@ -5769,14 +5791,13 @@ function Inventory({ onAtlas, company, guest, vehicles, vehicleEvents = {}, save
         engineNumber: csvValue(row, ['engine_number', 'engine_no']),
         color: csvValue(row, 'color'),
         modelYear: csvValue(row, ['model_year', 'year']),
-        supplierId: csvValue(row, ['supplier_id', 'supplier']),
+        ...assignments[index],
         linkedProcurementId: csvValue(row, ['linked_procurement_id', 'procurement_id']),
         linkedOrderId: csvValue(row, ['linked_order_id', 'order_id']),
         linkedShipmentId: csvValue(row, ['linked_shipment_id', 'shipment_id']),
         arrivalDate: csvValue(row, ['arrival_date', 'received_date']),
         deliveryDate: csvValue(row, ['delivery_date', 'sold_date']),
         notes: csvValue(row, ['notes', 'note', 'remarks']),
-        locationName: locations[index],
         department: csvValue(row, 'department', 'Inventory'),
       };
       if (!vehicle.id || !vehicle.brand || !vehicle.model) continue;
@@ -5801,6 +5822,7 @@ function Inventory({ onAtlas, company, guest, vehicles, vehicleEvents = {}, save
             { value: 'id', label: 'Vehicle ID' },
             { value: 'brand', label: 'Brand' },
             { value: 'model', label: 'Model' },
+            { value: 'acquisitionDate', label: 'Acquisition date' },
             { value: 'quantity', label: 'Quantity' },
             { value: 'status', label: 'Status' },
           ]} />
@@ -5812,15 +5834,15 @@ function Inventory({ onAtlas, company, guest, vehicles, vehicleEvents = {}, save
         : !directory.active.length && <small>No active locations. Add or activate a location in ATLAS.</small>}
       {canEdit && <RecordEntry label="vehicle" editingId={editingId}>
         {vehicleError && <p className="form-error" role="alert">{vehicleError}</p>}
-        <VehicleForm value={form} directory={directory} savedLocation={savedLocation} saving={saving}
+        <VehicleForm value={form} directory={directory} savedLocation={savedLocation} supplierDirectory={supplierDirectory} saving={saving}
           onChange={next => { setForm(next); setVehicleError(''); }} onSubmit={submitVehicle} editingId={editingId}
           onCancel={() => { setForm(newVehicleForm); setEditingId(''); setVehicleError(''); }} />
       </RecordEntry>}
       {canEdit && (
         <CsvImportPanel
           title="Import inventory"
-          description="Use an active ATLAS location ID or unique name in location_name. Leave it blank for unassigned vehicles."
-          sampleHeaders="vehicle_id,brand,model,category,quantity,purchase_price,selling_price,status,lifecycle_status,variant,vin,engine_number,color,model_year,supplier_id,linked_procurement_id,linked_order_id,linked_shipment_id,arrival_date,delivery_date,location_name,department,notes"
+          description="Use IDs or unique names for Procurement suppliers and active ATLAS locations. Enter acquisition dates as YYYY-MM-DD. All three fields are optional."
+          sampleHeaders="vehicle_id,brand,model,category,quantity,purchase_price,selling_price,status,lifecycle_status,variant,vin,engine_number,color,model_year,supplier_id,acquisition_date,linked_procurement_id,linked_order_id,linked_shipment_id,arrival_date,delivery_date,location_name,department,notes"
           onImport={importVehicles}
         />
       )}
@@ -5832,6 +5854,8 @@ function Inventory({ onAtlas, company, guest, vehicles, vehicleEvents = {}, save
               <th>Brand</th>
               <th>Model</th>
               <th>Location</th>
+              <th>Supplier</th>
+              <th>Acquisition Date</th>
               <th>Category</th>
               <th className="numeric">Qty</th>
               <th className="numeric">Purchase Price</th>
@@ -5851,6 +5875,8 @@ function Inventory({ onAtlas, company, guest, vehicles, vehicleEvents = {}, save
                   <td>{vehicle.brand}</td>
                   <td>{vehicle.model}</td>
                   <td>{directory?.display(vehicle.locationName) || vehicle.locationName || 'Unassigned'}</td>
+                  <td>{supplierDirectory.display(vehicle.supplierId)}</td>
+                  <td>{vehicle.acquisitionDate || '—'}</td>
                   <td>{vehicle.category}</td>
                   <td className="numeric">{vehicle.quantity}</td>
                   <td className="numeric">{money.format(vehicle.purchasePrice)}</td>
@@ -5868,13 +5894,15 @@ function Inventory({ onAtlas, company, guest, vehicles, vehicleEvents = {}, save
                 </tr>
                 {expandedId === vehicle.id && (
                   <tr className="timeline-row">
-                    <td colSpan="13">
+                    <td colSpan="15">
                       <div className="enterprise-detail">
                         <div className="detail-facts">
                           <span><small>VIN</small><strong>{vehicle.vin || 'Not recorded'}</strong></span>
                           <span><small>Variant</small><strong>{vehicle.variant || 'Standard'}</strong></span>
                           <span><small>Color / Year</small><strong>{[vehicle.color, vehicle.modelYear].filter(Boolean).join(' / ') || 'Not recorded'}</strong></span>
                           <span><small>Current location</small><strong>{directory?.display(vehicle.locationName) || vehicle.locationName || 'Unassigned'}</strong></span>
+                          <span><small>Supplier</small><strong>{supplierDirectory.display(vehicle.supplierId)}</strong></span>
+                          <span><small>Acquisition Date</small><strong>{vehicle.acquisitionDate || 'Not recorded'}</strong></span>
                         </div>
                         <div className="timeline-track compact-timeline">
                           {(vehicleEvents[vehicle.id] || []).map((event) => (
@@ -8808,7 +8836,7 @@ function App() {
               vault={phase2Ready && permissions.canViewPage('Documents') ? {documents,openDocument,upload:permissions.canManageDocuments()?uploadDocument:null}:null} searchRequest={atlasSearch?.company===ecosystem.currentCompanyId && atlasSearch?.user===user.id ? atlasSearch:null} />}
             {activePage === 'Inventory' && <Inventory key={operationScope + ecosystem.ready} guest={isGuestUser(user)}
               company={isGuestUser(user) || ecosystem.ready ? ecosystem.currentCompanyId : null}
-              onAtlas={() => goToPage('ATLAS')} vehicles={vehicles} vehicleEvents={vehicleEvents} saveVehicle={saveVehicle} deleteVehicle={deleteVehicle} canEdit={permissions.canManageInventory()} canDelete={permissions.canDeleteRecords('Inventory')} />}
+              onAtlas={() => goToPage('ATLAS')} vehicles={vehicles} suppliers={suppliers} vehicleEvents={vehicleEvents} saveVehicle={saveVehicle} deleteVehicle={deleteVehicle} canEdit={permissions.canManageInventory()} canDelete={permissions.canDeleteRecords('Inventory')} />}
             {activePage === 'Orders' && <Orders orders={orders} saveOrder={saveOrder} deleteOrder={deleteOrder} updateOrderStatus={updateOrderStatus} vehicles={vehicles} customers={customers} orderTimelines={orderTimelines} addOrderTimelineNote={addOrderTimelineNote} canEdit={permissions.canManageOrders()} canDelete={permissions.canDeleteRecords('Orders')} />}
             {activePage === 'Quotes' && <Quotes quotes={quotes} saveQuote={saveQuote} deleteQuote={deleteQuote} vehicles={vehicles} customers={customers} canEdit={permissions.canManageQuotes()} canDelete={permissions.canDeleteRecords('Quotes')} />}
             {activePage === 'Customers' && <Customers customers={customers} orders={orders} quotes={quotes} canUseAccount={customerAccountReady} shipments={shipments} financeRecords={financeRecords} documents={documents} customerContacts={customerContacts} customerNotes={customerNotes} saveCustomer={saveCustomer} deleteCustomer={deleteCustomer} saveCustomerContact={saveCustomerContact} deleteCustomerContact={deleteCustomerContact} addCustomerNote={addCustomerNote} deleteCustomerNote={deleteCustomerNote} canEdit={permissions.canManageCustomers()} canDelete={permissions.canDeleteRecords('Customers')} />}

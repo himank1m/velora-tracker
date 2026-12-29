@@ -90,6 +90,7 @@ assert.ok(['localhost', '127.0.0.1'].includes(base.hostname));
     // An isolated sign-in checks the real client request without reading a live tenant.
     const api = new URL(loadEnv('production',process.cwd()).VITE_SUPABASE_URL);
     const company='10000000-0000-4000-8000-000000000002';
+    const supplierId='20000000-0000-4000-8000-000000000003';
     const user={id:'10000000-0000-4000-8000-000000000001',email:'staff@example.test',app_metadata:{},user_metadata:{}};
     const signed = await browser.newPage({serviceWorkers:'block'});
     signed.setDefaultTimeout(20000);
@@ -107,6 +108,7 @@ assert.ok(['localhost', '127.0.0.1'].includes(base.hostname));
       const reply=json=>route.fulfill({json});
       if (table==='profiles') return reply([{...user,role:'Inventory Manager',onboarding_pending:false}]);
       if (table==='companies') return reply([{id:company,name:'Test company',is_primary:true}]);
+      if (table==='suppliers') return reply([{id:supplierId,supplier_name:'Fleet Partners',company_id:company}]);
       if (table==='synchrony_inbox') return reply({items:[],recommendations:true});
       if (table==='atlas_sync') {
         const body=request.postDataJSON();
@@ -124,7 +126,7 @@ assert.ok(['localhost', '127.0.0.1'].includes(base.hostname));
           saved=request.postDataJSON();
           return reply(saved);
         }
-        return reply([{id:'V-1',brand:'Legacy',model:'Hatch',category:'Car',quantity:1,status:'Available',location_name:'Seoul HQ'}]);
+        return reply([saved || {id:'V-1',brand:'Legacy',model:'Hatch',category:'Car',quantity:1,status:'Available',location_name:'Seoul HQ',arrival_date:'2026-02-10'}]);
       }
       return reply([]);
     });
@@ -137,6 +139,9 @@ assert.ok(['localhost', '127.0.0.1'].includes(base.hostname));
     assert.deepEqual(await menu.locator('option').allTextContents(),['All locations','Front lot · A','Rear lot · B']);
     await signed.locator('main tbody tr').filter({hasText:'Hatch'}).getByText('Edit').click();
     await signed.getByText('Saved location · Seoul HQ').waitFor();
+    const supplierSelect = signed.getByRole('combobox',{name:'Supplier',exact:true});
+    await supplierSelect.selectOption({label:'Fleet Partners'});
+    await signed.getByLabel('Acquisition Date',{exact:true}).fill('2026-02-01');
     await signed.getByLabel('Location',{exact:true}).selectOption('A');
     await signed.getByRole('button',{name:'Save vehicle'}).click();
     await signed.getByText(/This location is unavailable/).waitFor();
@@ -146,8 +151,16 @@ assert.ok(['localhost', '127.0.0.1'].includes(base.hostname));
     await signed.getByRole('button',{name:'Save vehicle'}).click();
     await signed.locator('main tbody').getByText('Rear lot',{exact:true}).waitFor();
     assert.equal(saved.location_name,'B · Rear lot');
+    assert.equal(saved.supplier_id,supplierId);
+    assert.equal(saved.acquisition_date,'2026-02-01');
+    assert.equal(saved.arrival_date,'2026-02-10');
     assert.ok(calls.every(call => call.company===company && call.command===null));
     assert.equal(calls.at(-1).since,3);
+    await signed.reload();
+    await signed.getByRole('navigation',{name:'Workspace modules'}).getByRole('button',{name:'Inventory',exact:true}).click();
+    await signed.locator('main tbody tr').filter({hasText:'Hatch'}).getByText('Edit').click();
+    assert.equal(await supplierSelect.inputValue(),supplierId);
+    assert.equal(await signed.getByLabel('Acquisition Date',{exact:true}).inputValue(),'2026-02-01');
     assert.deepEqual(errors,[]);
     console.log('Signed-in company scope, retry, legacy location, mid-edit deactivation and vehicle save passed.');
   } finally { await browser.close(); }
