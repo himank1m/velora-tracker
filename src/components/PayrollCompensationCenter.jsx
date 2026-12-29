@@ -1,4 +1,4 @@
-import { MetricCard, StatusPill } from './WorkspacePrimitives';
+import { Field, PageHeader, MetricCard, StatusPill } from './WorkspacePrimitives';
 import Button from './Button';
 import React, { useMemo, useState } from 'react';
 import { usePdfExport } from './PdfExportContext';
@@ -113,9 +113,6 @@ function payslipPdfModel(payslip) {
   };
 }
 
-function Field({ label, children }) {
-  return <label><span>{label}</span>{children}</label>;
-}
 
 function BarList({ rows, valueKey, labelKey }) {
   const max = Math.max(...rows.map((row) => numberValue(row[valueKey])), 1);
@@ -292,25 +289,22 @@ export default function PayrollCompensationCenter({
     },
   ];
 
+  const pendingCycles = payrollCycles.filter((cycle) => ['Draft', 'Calculating', 'Pending Approval'].includes(cycle.runStatus));
+
   return (
     <section className="page-stack">
-      <div className="section-heading page-header">
-        <div>
-          <p className="eyebrow">Payroll and compensation</p>
-          <h1>Payroll command center</h1>
-          <p className="page-description">Manage payroll cycles, approvals, bonuses, deductions, salary history, payslips, and compensation analytics.</p>
-        </div>
+      <PageHeader eyebrow="Payroll and compensation" title="Payroll command center" description="Manage payroll cycles, approvals, bonuses, deductions, salary history, payslips, and compensation analytics.">
         <div className="toolbar">
-          <select value={selectedCycleId} onChange={(event) => setSelectedCycleId(event.target.value)}>
+          <select aria-label="Filter by payroll cycle" value={selectedCycleId} onChange={(event) => setSelectedCycleId(event.target.value)}>
             <option value="">Current cycle</option>
             {cycleOptions}
           </select>
-          <select value={selectedEmployeeId} onChange={(event) => setSelectedEmployeeId(event.target.value)}>
+          <select aria-label="Filter by employee" value={selectedEmployeeId} onChange={(event) => setSelectedEmployeeId(event.target.value)}>
             <option value="">Select employee</option>
             {employeeOptions}
           </select>
         </div>
-      </div>
+      </PageHeader>
 
       {message && <div className="app-message">{message}</div>}
 
@@ -324,7 +318,7 @@ export default function PayrollCompensationCenter({
 
       <div className="tabs">
         {['Command Center', 'Cycles', 'Salary History', 'Bonuses', 'Deductions', 'Payslips', 'Reports', 'Analytics'].map((tab) => (
-          <button key={tab} className={activeTab === tab ? 'active' : ''} onClick={() => setActiveTab(tab)}>{tab}</button>
+          <button key={tab} aria-pressed={activeTab === tab} className={activeTab === tab ? 'active' : ''} onClick={() => setActiveTab(tab)}>{tab}</button>
         ))}
       </div>
 
@@ -337,7 +331,8 @@ export default function PayrollCompensationCenter({
           <section className="activity-card">
             <div className="card-heading"><div><p className="eyebrow">Approval workflow</p><h2>Cycles needing action</h2></div></div>
             <div className="activity-list">
-              {payrollCycles.filter((cycle) => ['Draft', 'Calculating', 'Pending Approval'].includes(cycle.runStatus)).map((cycle) => (
+              {pendingCycles.length === 0 && <p className="empty-state">No payroll cycles need action.</p>}
+              {pendingCycles.map((cycle) => (
                 <article className="activity-item" key={cycle.id}>
                   <span><CalendarDays size={16} /></span>
                   <div><strong>{cycle.cycleName}</strong><small>{cycle.periodStart} - {cycle.periodEnd}</small></div>
@@ -362,7 +357,7 @@ export default function PayrollCompensationCenter({
               <div className="form-actions"><Button variant="primary" type="submit">{editingCycleId ? 'Update cycle' : 'Create cycle'}</Button></div>
             </form>
           )}
-          <div className="table-card"><table><thead><tr><th>Cycle</th><th>Period</th><th>Run</th><th>Approval</th><th>Actions</th></tr></thead><tbody>{payrollCycles.map((cycle) => <tr key={cycle.id}><td><strong>{cycle.cycleName}</strong><br /><small>{cycle.notes}</small></td><td>{cycle.periodStart} - {cycle.periodEnd}</td><td><StatusPill value={cycle.runStatus} /></td><td><StatusPill value={cycle.approvalStatus} /></td><td className="row-actions">{canEdit && cycle.runStatus !== 'Locked' && <Button variant="secondary" size="sm" className="mini" onClick={() => { setCycleForm(cycle); setEditingCycleId(cycle.id); }}>Edit</Button>}{canApprove && cycle.runStatus === 'Pending Approval' && <Button variant="secondary" size="sm" className="mini" onClick={() => updatePayrollCycleStatus(cycle.id, 'Approved')}>Approve</Button>}{canApprove && cycle.runStatus === 'Approved' && <Button variant="secondary" size="sm" className="mini" onClick={() => updatePayrollCycleStatus(cycle.id, 'Paid')}>Mark paid</Button>}{canApprove && cycle.runStatus === 'Paid' && <Button variant="secondary" size="sm" className="mini" onClick={() => updatePayrollCycleStatus(cycle.id, 'Locked')}><Lock size={14} />Lock</Button>}</td></tr>)}</tbody></table></div>
+          <div className="table-card" tabIndex={0}><table><thead><tr><th>Cycle</th><th>Period</th><th>Run</th><th>Approval</th><th>Actions</th></tr></thead><tbody>{payrollCycles.map((cycle) => <tr key={cycle.id}><td><strong>{cycle.cycleName}</strong><br /><small>{cycle.notes}</small></td><td>{cycle.periodStart} - {cycle.periodEnd}</td><td><StatusPill value={cycle.runStatus} /></td><td><StatusPill value={cycle.approvalStatus} /></td><td className="row-actions">{canEdit && cycle.runStatus !== 'Locked' && <Button variant="secondary" size="sm" className="mini" onClick={() => { setCycleForm(cycle); setEditingCycleId(cycle.id); }}>Edit</Button>}{canApprove && cycle.runStatus === 'Pending Approval' && <Button variant="secondary" size="sm" className="mini" onClick={() => updatePayrollCycleStatus(cycle.id, 'Approved')}>Approve</Button>}{canApprove && cycle.runStatus === 'Approved' && <Button variant="secondary" size="sm" className="mini" onClick={() => updatePayrollCycleStatus(cycle.id, 'Paid')}>Mark paid</Button>}{canApprove && cycle.runStatus === 'Paid' && <Button variant="secondary" size="sm" className="mini" onClick={() => updatePayrollCycleStatus(cycle.id, 'Locked')}><Lock size={14} />Lock</Button>}</td></tr>)}</tbody></table></div>
         </>
       )}
 
@@ -380,7 +375,7 @@ export default function PayrollCompensationCenter({
               <div className="form-actions"><Button variant="primary" type="submit">Add salary change</Button></div>
             </form>
           )}
-          <div className="table-card"><table><thead><tr><th>Employee</th><th className="numeric">Previous</th><th className="numeric">New</th><th>Effective</th><th>Reason</th><th>Approved By</th></tr></thead><tbody>{salaryHistory.map((row) => <tr key={row.id}><td>{employeeName(employees, row.employeeId)}</td><td className="numeric">{money(row.previousSalary)}</td><td className="numeric">{money(row.newSalary)}</td><td>{row.effectiveDate}</td><td>{row.reason}</td><td>{row.approvedBy}</td></tr>)}</tbody></table></div>
+          <div className="table-card" tabIndex={0}><table><thead><tr><th>Employee</th><th className="numeric">Previous</th><th className="numeric">New</th><th>Effective</th><th>Reason</th><th>Approved By</th></tr></thead><tbody>{salaryHistory.map((row) => <tr key={row.id}><td>{employeeName(employees, row.employeeId)}</td><td className="numeric">{money(row.previousSalary)}</td><td className="numeric">{money(row.newSalary)}</td><td>{row.effectiveDate}</td><td>{row.reason}</td><td>{row.approvedBy}</td></tr>)}</tbody></table></div>
         </>
       )}
 
@@ -399,7 +394,7 @@ export default function PayrollCompensationCenter({
               <div className="form-actions"><Button variant="primary" type="submit">Add bonus</Button></div>
             </form>
           )}
-          <div className="table-card"><table><thead><tr><th>Employee</th><th>Type</th><th className="numeric">Amount</th><th>Date</th><th>Status</th><th>Notes</th></tr></thead><tbody>{bonuses.map((bonus) => <tr key={bonus.id}><td>{employeeName(employees, bonus.employeeId)}</td><td>{bonus.bonusType}</td><td className="numeric">{money(bonus.amount)}</td><td>{bonus.paymentDate}</td><td><StatusPill value={bonus.status} /></td><td>{bonus.notes}</td></tr>)}</tbody></table></div>
+          <div className="table-card" tabIndex={0}><table><thead><tr><th>Employee</th><th>Type</th><th className="numeric">Amount</th><th>Date</th><th>Status</th><th>Notes</th></tr></thead><tbody>{bonuses.map((bonus) => <tr key={bonus.id}><td>{employeeName(employees, bonus.employeeId)}</td><td>{bonus.bonusType}</td><td className="numeric">{money(bonus.amount)}</td><td>{bonus.paymentDate}</td><td><StatusPill value={bonus.status} /></td><td>{bonus.notes}</td></tr>)}</tbody></table></div>
         </>
       )}
 
@@ -417,7 +412,7 @@ export default function PayrollCompensationCenter({
               <div className="form-actions"><Button variant="primary" type="submit">Add deduction</Button></div>
             </form>
           )}
-          <div className="table-card"><table><thead><tr><th>Employee</th><th>Type</th><th className="numeric">Amount</th><th>Date</th><th>Status</th><th>Notes</th></tr></thead><tbody>{deductions.map((deduction) => <tr key={deduction.id}><td>{employeeName(employees, deduction.employeeId)}</td><td>{deduction.deductionType}</td><td className="numeric">{money(deduction.amount)}</td><td>{deduction.deductionDate}</td><td><StatusPill value={deduction.status} /></td><td>{deduction.notes}</td></tr>)}</tbody></table></div>
+          <div className="table-card" tabIndex={0}><table><thead><tr><th>Employee</th><th>Type</th><th className="numeric">Amount</th><th>Date</th><th>Status</th><th>Notes</th></tr></thead><tbody>{deductions.map((deduction) => <tr key={deduction.id}><td>{employeeName(employees, deduction.employeeId)}</td><td>{deduction.deductionType}</td><td className="numeric">{money(deduction.amount)}</td><td>{deduction.deductionDate}</td><td><StatusPill value={deduction.status} /></td><td>{deduction.notes}</td></tr>)}</tbody></table></div>
         </>
       )}
 

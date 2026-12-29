@@ -83,7 +83,7 @@
 .eco-empty { align-items:center; color:var(--muted); display:flex; flex-direction:column; gap:var(--space-4); justify-content:center; min-height:160px; text-align:center; }
 .eco-empty strong { color:var(--ink); font-size:var(--type-caption); }
 .eco-empty span { font-size:var(--type-caption); }
-.eco-modal-backdrop { align-items:center; background:rgba(2,6,23,.72); backdrop-filter:blur(18px); display:flex; inset:0; justify-content:center; overflow-y:auto; padding:clamp(16px,4vw,42px); position:fixed; z-index:var(--layer-blocking); }
+.eco-modal-backdrop { align-items:center; background:rgba(2,6,23,.72);  display:flex; inset:0; justify-content:center; overflow-y:auto; padding:clamp(16px,4vw,42px); position:fixed; z-index:var(--layer-blocking); }
 .eco-modal { background:linear-gradient(180deg,rgba(30,41,59,.98),rgba(15,23,42,.98)); border:var(--stroke) solid rgba(148,163,184,.28); border-radius:var(--radius-panel); box-shadow:var(--elevation-overlay); max-height:calc(100vh - 48px); max-width:720px; overflow:auto; padding:var(--space-20); width:min(720px,100%); }
 .eco-modal .modal-heading { align-items:flex-start; border-bottom:var(--stroke) solid var(--line); display:flex; gap:var(--space-16); justify-content:space-between; margin:0 0 var(--space-16); padding-bottom:var(--space-16); }
 .eco-modal .modal-heading h2 { font-size:var(--type-title); margin:var(--space-4) 0 0; }

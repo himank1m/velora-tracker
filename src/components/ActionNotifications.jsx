@@ -171,7 +171,7 @@ export function NotificationBell(){
   const dialog=useRef(null);
   const [open,setOpen]=useState(false);
   const close=()=>dialog.current?.close();
-  return <><button className="notice-bell" aria-label="Notifications" title={unread+' unread notifications'} aria-haspopup="dialog" onClick={()=>{
+  return <><button className="notice-bell" aria-label="Notifications" aria-description={unread+' unread notifications'} title={unread+' unread notifications'} aria-haspopup="dialog" onClick={()=>{
     setOpen(true);dialog.current.showModal();update();
   }}><Bell size={18}/>{(error||unread>0)&&<span>{error?'!':unread>99?'99+':unread}</span>}</button>
     {createPortal(<dialog ref={dialog} aria-label="Notifications" className="notice-drawer" onClose={()=>setOpen(false)}>

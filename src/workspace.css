@@ -11,7 +11,7 @@
 }
 body,button,input,select,textarea { font-family: var(--font-ui) }
 .app.halo { font-size: var(--type-body); line-height: var(--leading-body) }
-.app.halo main { width: 100%; max-width: 1730px; margin-inline: auto; padding-inline: var(--space-24) }
+.app.halo main { width: 100%; margin-inline: auto }
 .app.halo .sidebar { padding: var(--space-16) var(--space-12) var(--space-12); gap: var(--space-12) }
 .app.halo .brand-mark { gap: var(--space-8); padding-right: var(--space-12) }
 .app.halo .brand-mark strong { font-weight: var(--weight-semibold); font-size: var(--type-body); overflow-wrap: anywhere }
@@ -28,18 +28,10 @@ body,button,input,select,textarea { font-family: var(--font-ui) }
 .demo-indicator { padding: var(--space-4) var(--space-8); border: var(--stroke) solid var(--accent-border); border-radius: var(--radius-sm); color: var(--ink); font: var(--type-caption) var(--ws-label); white-space: nowrap }
 .app.halo .data-freshness { margin: 0; padding: var(--space-4) 0; font-size: var(--type-caption) }
 .app.halo .data-freshness::before { display: none }
-.app.halo .section-heading.page-header, .app.halo header.launch-hero, .app.halo .workspace-product-hero { display: grid; grid-template-columns: minmax(0,1fr); align-items: start; justify-items: stretch; gap: var(--space-8); min-height: 0; padding: var(--space-16) 0; text-align: left }
 .app.halo main :is(.section-heading,header[class*="-hero"],.workspace-product-hero) :is(h1,h2) { font: var(--weight-semibold) var(--type-page)/var(--leading-title) var(--ws-body); margin: var(--space-2) 0; letter-spacing: 0 }
 .app.halo main :is(.page-header-copy,.section-heading > div:first-child,.launch-hero) { text-align: left; align-items: start }
 .app.halo .page-header-copy :is(p,h1),.app.halo .page-description,.app.halo .launch-hero > p { margin: 0; max-width: 82ch }
 .app.halo .eyebrow { color: var(--muted); font: var(--weight-semibold) var(--type-caption)/var(--leading-body) var(--ws-label); letter-spacing: 0 }
-.app.halo .page-header-actions { width: 100%; max-width: none; justify-self: stretch; margin-top: var(--space-4) }
-.app.halo .page-header-actions .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: var(--space-8); width: 100% }
-.app.halo .page-header-actions .toolbar > :is(input,select,.search,.table-sort-control) { width: auto; min-width: 0; max-width: 100%; flex: 0 1 auto; margin: 0 }
-.app.halo .page-header-actions .toolbar > .search { flex: 1 1 200px; max-width: 340px }
-.app.halo :is(.entry-form,.launch-form,.toolbar,.page-header-actions,.preference-list) :is(input:not([type=color]):not([type=checkbox]):not([type=file]),select,textarea) { color: var(--ink); background-color: var(--bg-soft); border: var(--stroke) solid var(--halo-rule); padding: var(--space-8) var(--space-12); font-size: var(--type-label); min-height: 38px }
-.app.halo main :is(section,article,div,aside)[class*="-panel"],.app.halo main :is(.form-card,.chart-card,.table-card,.report-card,.entry-form,.metric,.activity-card,.launch-metric) { background-image: none }
-.app.halo main :is(.launch-panel,.entry-form,.report-card,.table-card,.metric) { background-color: var(--panel-solid) }
 .app.halo main :is(.card-heading,.launch-panel-head,[class$="-panel-heading"]) h2 { font: var(--weight-semibold) var(--type-lead)/var(--leading-dense) var(--ws-body); margin: var(--space-2) 0 }
 .app.halo :is(.record-entry,.import-disclosure) { scroll-margin: 15px; min-width: 0; border-block-end: var(--stroke) solid var(--halo-rule) }
 .app.halo :is(.record-entry,.import-disclosure) > summary,.auth-downloads > summary { display: flex; align-items: center; gap: var(--space-8); padding-block: var(--space-12); cursor: pointer; list-style: none; font-size: var(--type-label); font-weight: var(--weight-semibold) }
@@ -50,7 +42,7 @@ body,button,input,select,textarea { font-family: var(--font-ui) }
 .import-disclosure[open] > summary svg:last-child { transform: rotate(90deg) }
 .app.halo .csv-import-card { margin-block: 0 var(--ws-step); min-width: 0 }
 .app.halo .csv-import-card code { overflow-wrap: anywhere; white-space: normal }
-.app.halo .executive-dashboard .executive-hero { display: grid; grid-template-columns: minmax(0,1fr) 200px; gap: var(--space-16); align-items: stretch; padding: var(--space-20) 0; background: transparent; border-top: 0 }
+.app.halo .executive-dashboard .executive-hero { display: grid; grid-template-columns: minmax(0,1fr) 200px; gap: var(--space-16); align-items: stretch; padding: var(--space-20) 0; background: transparent; border: 0 }
 .app.halo .executive-hero h1 { font: var(--weight-semibold) var(--type-headline)/var(--leading-title) var(--ws-body); margin: var(--space-4) 0 var(--space-16) }
 .app.halo .executive-hero-score { align-self: stretch; align-content: center; display: grid; gap: var(--space-8); justify-items: start; padding: var(--space-16) var(--space-20); text-align: left; background: var(--panel-solid) }
 .app.halo .executive-hero-score strong { font: var(--weight-semibold) var(--type-headline)/var(--leading-title) var(--ws-body) }
@@ -68,7 +60,7 @@ body,button,input,select,textarea { font-family: var(--font-ui) }
 .order-flow ul { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-16); list-style: none; padding: 0; margin: 0 }
 .order-flow li { gap: var(--space-4); color: var(--muted); font-size: var(--type-caption) }
 .order-flow li i { width: 7px; height: 7px; border-radius: var(--radius-sm) }
-.app.halo .executive-kpis { gap: var(--space-8) }
+.app.halo .executive-kpis { gap: var(--grid-gap) }
 .app.halo .executive-kpis .metric { display: grid; grid-template-columns: minmax(0,1fr) auto; min-height: 90px; padding: var(--space-12) var(--space-16); align-content: center }
 .app.halo .executive-kpis .metric .metric-icon { grid-column: 2; grid-row: 1; border: 0; width: 22px; height: 22px; background: transparent; color: var(--muted) }
 .executive-kpis .metric > div:last-child { grid-column: 1; grid-row: 1; min-width: 0 }
@@ -80,9 +72,6 @@ body,button,input,select,textarea { font-family: var(--font-ui) }
 .app.halo .empty-state { min-height: 85px; padding: var(--space-16); gap: var(--space-8); color: var(--muted) }
 .app.halo .empty-state strong { font-weight: var(--weight-medium); line-height: var(--leading-body) }
 .app.halo .table-shell { overscroll-behavior-x: contain }
-.app.halo table :is(td,th) { text-align: start; vertical-align: middle }
-.app.halo tbody tr:hover { background: var(--accent-faint) }
-.app.halo th { font: var(--weight-semibold) var(--type-caption)/var(--leading-dense) var(--ws-label) }
 .app.halo .aios-metric { display: grid; grid-template-columns: minmax(0,1fr); align-content: start; gap: var(--space-8) }
 .app.halo .aios-metric > div { min-width: 0; overflow-wrap: anywhere }
 .app.halo .project-board-note { max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere }
@@ -100,18 +89,15 @@ button:enabled,summary,a { transition: color var(--ws-ease),background-color var
 .preview-caption h2 { font: var(--weight-semibold) var(--type-title)/var(--leading-title) var(--ws-body); margin: 0 }
 .preview-caption span { color: var(--muted); font: var(--type-meta) var(--ws-label) }
 .product-page .product-brand,.privacy-page .privacy-brand { color: var(--ink) }
-@media(min-width:1700px) { .app.halo main { padding-inline: var(--space-40) } }
-@media(max-width:900px) { .app.halo main { padding-inline: var(--space-16) } .app.halo .topbar { gap: var(--space-8) } }
+@media(max-width:900px) { .app.halo .topbar { gap: var(--space-8) } }
 @media(max-width:680px) {
-  .app.halo main { padding-inline: var(--space-12) }
+
   .app.halo .topbar { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: var(--space-4) }
   .app.halo .page-title { display: block }
   .app.halo .page-title h1 { font-size: var(--type-body); overflow-wrap: anywhere }
   .app.halo .breadcrumb { font-size: var(--type-caption); max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   .app.halo .halo-tools { display: flex; gap: 0 }
   .halo .halo-tools > button,.halo .halo-tools .halo-pop > button { width: 32px; height: 38px }
-  .demo-indicator { position: absolute; inset-block-start: calc(100% + 3px); left: 0; font-size: var(--type-caption); padding: var(--space-2) var(--space-4) }
-  .topbar:has(.demo-indicator) + :not(.data-freshness) { margin-top: var(--space-24) }
   .app.halo .executive-dashboard .executive-hero { grid-template-columns: minmax(0,1fr); gap: var(--space-12); padding-block: var(--space-16) }
   .app.halo .executive-hero-score { justify-self: stretch; width: 100%; display: flex; align-items: center; justify-content: space-between; padding: var(--space-8) var(--space-12) }
   .app.halo .executive-hero-score strong { white-space: nowrap; font-size: var(--type-title) }
@@ -120,7 +106,6 @@ button:enabled,summary,a { transition: color var(--ws-ease),background-color var
   .app.halo .executive-kpis { grid-template-columns: repeat(2,minmax(0,1fr)) }
   .app.halo .executive-kpis .metric { padding: var(--space-8); min-height: 78px }
   .app.halo .executive-kpis .metric strong { font-size: var(--type-body) }
-  .app.halo .page-header-actions .toolbar > :is(.search,input,select,.table-sort-control) { flex: 1 1 135px; max-width: 100% }
   .auth-page.auth-page { padding: var(--space-12) }
 }
 }

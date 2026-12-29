@@ -1462,14 +1462,14 @@ export function UserRoleManagement({ currentUser, permissions }) {
         action={<Button variant="secondary" className="secondary-action" onClick={loadProfiles}><RefreshCw size={16} />Refresh</Button>}
       >
         {loading ? <div className="launch-empty"><RefreshCw size={20} /><strong>Loading profiles...</strong></div> : (
-          <div className="launch-table-wrap">
+          <div className="table-shell" role="region" aria-label="Registered users" tabIndex={0}>
             <table className="launch-table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Email</th>
-                  <th>Role</th>
-                  <th>Access level</th>
+                  <th scope="col">Name</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">Access level</th>
                 </tr>
               </thead>
               <tbody>
@@ -1478,7 +1478,7 @@ export function UserRoleManagement({ currentUser, permissions }) {
                     <td>{profile.full_name || (profile.id === currentUser?.id ? 'Current user' : 'Unnamed user')}</td>
                     <td>{profile.email || 'No email'}</td>
                     <td>
-                      <select value={profile.role || 'Inventory Manager'} onChange={(event) => updateRole(profile, event.target.value)}>
+                      <select aria-label={'Role for ' + (profile.full_name || profile.email || 'user')} value={profile.role || 'Inventory Manager'} onChange={(event) => updateRole(profile, event.target.value)}>
                         {roles.map((role) => <option key={role}>{role}</option>)}
                       </select>
                     </td>

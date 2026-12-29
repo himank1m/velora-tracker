@@ -59,3 +59,36 @@ export function MetricCard({ icon: Icon, label, value, detail, tone = '' }) {
     </article>
   );
 }
+
+export function Field({ label, children }) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+export function PageHeader({ eyebrow, title, description, children }) {
+  return (
+    <div className="section-heading page-header">
+      <div className="page-header-copy">
+        <p className="eyebrow">{eyebrow}</p>
+        <h1>{title}</h1>
+        {description && <p className="page-description">{description}</p>}
+      </div>
+      {children && <div className="page-header-actions">{children}</div>}
+    </div>
+  );
+}
+
+export function DateRange({ from, through, setFrom, setThrough, startLabel, endLabel }) {
+  return <div className="filter-dates">
+    <label>{startLabel.startsWith('Shipment') ? 'ETA from' : 'From'}
+      <input type="date" aria-label={startLabel} value={from} onChange={event => setFrom(event.target.value)} />
+    </label>
+    <label>{endLabel.startsWith('Shipment') ? 'ETA through' : 'Through'}
+      <input type="date" aria-label={endLabel} value={through} onChange={event => setThrough(event.target.value)} />
+    </label>
+  </div>;
+}

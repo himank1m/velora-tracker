@@ -259,7 +259,7 @@ export default function Synchrony({company,guest,role,start,focusTask,navigate,c
     {error&&<p role="alert" className="app-message error">{error} · Last loaded data shown. Refresh before acting.</p>}
     <fieldset disabled={busy||!!error}>
     {op?<Journey key={op.key+':'+journal.revision} {...{op,submit,model,employees,navigate,canView,ask,guest}} focusTask={highlight} revision={journal.revision} back={()=>setSelection('')}/>:<>
-      <div className="sy-line"><h2><Network/> Enterprise Radar</h2><small>{visible.length} operations · {day} UTC</small></div>
+      <div className="sy-line sy-heading"><h2><Network/> Enterprise Radar</h2><small>{visible.length} operations · {day} UTC</small></div>
       {selection&&<Button onClick={()=>setSelection('')}>Clear record filter · {selection}</Button>}
       <RadarFocus ops={visible} focus={focus} setFocus={setFocus} open={open} filterTeam={team}/>
       <details className="sy-card"><summary>Pipeline, commitments & cycle times</summary>{numbers}</details>

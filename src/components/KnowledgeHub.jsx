@@ -329,12 +329,12 @@ function KnowledgeHub({ user, profile, companyId, documents = [], canEdit = fals
               <Search size={17} />
               <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search company knowledge" />
             </label>
-            <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
-              <option>All</option>
+            <select aria-label="Filter by category" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+              <option value="All">All categories</option>
               {knowledgeCategories.map((category) => <option key={category}>{category}</option>)}
             </select>
-            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-              <option>All</option>
+            <select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+              <option value="All">All statuses</option>
               {knowledgeStatuses.map((status) => <option key={status}>{status}</option>)}
               <option>Published</option>
               <option>Recorded</option>

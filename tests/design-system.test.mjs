@@ -24,3 +24,9 @@ test('every design scale reference resolves to a declared token', () => {
     assert.ok(definitions.has(key), key);
   }
 });
+
+test('content surfaces avoid background blur even when styles are loaded lazily', () => {
+  for (const file of files) {
+    assert.doesNotMatch(read(file), /backdrop-filter\s*:\s*[^;}]*blur\(/i, file);
+  }
+});

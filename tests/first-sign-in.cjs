@@ -15,8 +15,8 @@ const company = { id: companyId, name: 'Northline Motors', country: 'India', ind
 (async () => {
   const browser = await chromium.launch();
   try {
-    for (const kind of ['new', 'member', 'existing', 'guest']) {
-      let profile = { id, full_name: '', email: user.email, role: 'Inventory Manager', onboarding_pending: kind === 'new' || kind === 'member' ? true : null };
+    for (const kind of ['new', 'member', 'existing', 'guest', 'owner']) {
+      let profile = { id, full_name: '', email: user.email, role: kind === 'owner' ? 'CEO' : 'Inventory Manager', onboarding_pending: kind === 'new' || kind === 'member' ? true : null };
       let companies = kind === 'new' ? [] : [company];
       let calls = 0;
       const page = await browser.newPage({ viewport: { width: kind === 'member' ? 390 : 1366, height: 860 } });
@@ -90,6 +90,41 @@ const company = { id: companyId, name: 'Northline Motors', country: 'India', ind
       await page.getByRole('heading', { name: kind === 'new' ? 'Vehicle stock' : 'Operating overview', exact: true }).waitFor();
       assert.equal(await page.locator('.first-setup').count(), 0);
       assert.equal(calls, kind === 'new' ? 2 : kind === 'member' ? 1 : 0);
+      if (kind === 'owner') {
+        await page.getByRole('navigation', { name: 'Workspace modules' })
+          .getByRole('button', { name: 'User Management', exact: true }).click();
+        const role = page.getByRole('combobox', { name: 'Role for ' + user.email, exact: true });
+        await role.waitFor();
+        assert.equal(await role.inputValue(), 'CEO');
+        for (const width of [1920, 1440, 1280, 1024, 820, 390]) {
+          await page.setViewportSize({ width, height: 860 });
+          const fits = await role.evaluate(el => {
+            const ctx = document.createElement('canvas').getContext('2d');
+            const css = getComputedStyle(el);
+            ctx.font = css.font;
+            const space = el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - 16;
+            return Array.from(el.options).every(option => ctx.measureText(option.textContent).width <= space + 1);
+          });
+          assert.ok(fits, 'Role selection at ' + width + 'px');
+          if (width === 390) {
+            await role.scrollIntoViewIfNeeded();
+            const pos = await role.boundingBox();
+            assert.ok(pos.x >= 0 && pos.x + pos.width <= width, 'Role is reachable inside the table');
+          }
+          const issues = await page.evaluate(() => {
+            const defects = [];
+            if (document.documentElement.scrollWidth > innerWidth + 1) defects.push('page width');
+            for (const el of document.querySelectorAll('main td, .invite-form, main [data-action]')) {
+              if (el.clientWidth && el.scrollWidth > el.clientWidth + 2) defects.push(el.tagName + ' overflow');
+            }
+            return defects;
+          });
+          if (process.env.HALO_PROOF && [1440, 390].includes(width)) {
+            await page.screenshot({ path: require('node:path').join(process.env.HALO_PROOF, 'users-' + width + '.png') });
+          }
+          assert.deepEqual(issues, [], 'User Management at ' + width + 'px');
+        }
+      }
       assert.deepEqual(pageErrors, []);
       await page.close();
       console.log('Passed setup case:', kind);

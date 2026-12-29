@@ -1,5 +1,4 @@
 @layer layout {
-td button.sy-journey-link {min-width:max-content;white-space:nowrap}
 .sy,.sy fieldset,.sy-card,.sy form,.sy label,.sy details[open] form {display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:var(--halo-space)}
 .sy fieldset {border:0;padding:0;margin:0}
 .sy .sy-line {display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-12)}

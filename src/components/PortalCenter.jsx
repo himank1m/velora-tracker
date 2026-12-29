@@ -253,11 +253,11 @@ function PortalCenter({
           </div>
           <div className="portal-selector-row">
             {activePortal === 'Customer' ? (
-              <select value={selectedCustomer?.id || ''} onChange={(event) => setSelectedCustomerId(event.target.value)}>
+              <select aria-label="Portal customer" value={selectedCustomer?.id || ''} onChange={(event) => setSelectedCustomerId(event.target.value)}>
                 {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.customerName || customer.name || customer.email}</option>)}
               </select>
             ) : (
-              <select value={selectedSupplier?.id || ''} onChange={(event) => setSelectedSupplierId(event.target.value)}>
+              <select aria-label="Portal supplier" value={selectedSupplier?.id || ''} onChange={(event) => setSelectedSupplierId(event.target.value)}>
                 {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.supplierName || supplier.name || supplier.email}</option>)}
               </select>
             )}

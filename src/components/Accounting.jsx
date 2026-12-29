@@ -1,6 +1,7 @@
 import React,{useState,useEffect,useMemo,useRef} from 'react';
 import {ArrowLeft,Plus,RefreshCw,Download} from 'lucide-react';
 import Button from './Button';
+import { FinanceTable as Table } from './FinanceTable';
 import {supabase} from '../supabaseClient';
 import {money,balance,paise,tree,totals,csv,groupBalances} from '../services/books.mjs';
 import './accounting.css';
@@ -15,9 +16,6 @@ const blank=()=>({code:'',debit:'',credit:''});
 const flat=rows=>rows.map(({id,...r})=>r);
 const accountLabel=a=>a.code+' · '+a.name;
 const selectAccounts=accounts=>accounts.map(a=><option key={a.code} value={a.code}>{accountLabel(a)}</option>);
-function Table({headers,children}){
-  return <div className="table-shell"><table><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
-}
 function YearForm({last,send}){
   const now=today();
   const suggested=last?next(last):String(Number(now.slice(0,4))-(now.slice(5,7)<'04'?1:0))+'-04-01';
@@ -134,7 +132,7 @@ function Detail({transaction,j,home,send,open,source,accounts}){
     {j.original&&<Button onClick={()=>open(j.original)}>View original journal</Button>}
     {j.reversal&&<Button onClick={()=>open(j.reversal)}>View reversal</Button>}
     <Table headers={['Account','Debit','Credit']}>{j.lines.map((r,i)=><tr key={i}><td>{accountLabel(accounts.get(r.code))}</td>
-      <td>{money(r.debit)}</td><td>{money(r.credit)}</td></tr>)}</Table>
+      <td className="numeric">{money(r.debit)}</td><td className="numeric">{money(r.credit)}</td></tr>)}</Table>
     {pending&&<>
       {approval&&j.state==='Draft'&&<p>Independent approval required before posting.</p>}
       <div className="bk-line">
@@ -175,8 +173,8 @@ function Trial({rows,accounts,ledger}){
       {groups&&<small>Group rows include descendants. Totals and CSV count posting accounts once.</small>}</div>}
     {!!rows.length&&<Table headers={['Account','Opening','Debits','Credits','Closing']}>
       {display.map(r=><tr key={r.code}><td>{accounts.get(r.code)?.grouping?<strong>{accountLabel(accounts.get(r.code))}</strong>:<Button size="sm" onClick={()=>ledger(r.code)}>{accountLabel(accounts.get(r.code))}</Button>}</td>
-        <td>{balance(r.opening)}</td><td>{money(r.debit)}</td><td>{money(r.credit)}</td><td>{balance(r.closing)}</td></tr>)}
-      <tr><th>Total</th><td>{balance(t.opening)}</td><td>{money(t.debit)}</td><td>{money(t.credit)}</td><td>{balance(t.closingDr-t.closingCr)}</td></tr>
+        <td className="numeric">{balance(r.opening)}</td><td className="numeric">{money(r.debit)}</td><td className="numeric">{money(r.credit)}</td><td className="numeric">{balance(r.closing)}</td></tr>)}
+      <tr><th>Total</th><td className="numeric">{balance(t.opening)}</td><td className="numeric">{money(t.debit)}</td><td className="numeric">{money(t.credit)}</td><td className="numeric">{balance(t.closingDr-t.closingCr)}</td></tr>
     </Table>}
   </>;
 }
@@ -257,7 +255,7 @@ export default function Accounting({entry={},transaction,company,guest,records,c
     {home&&<fieldset disabled={busy}>
       {!year?(home.admin?<YearForm send={send}/>:<p>Ask the company administrator to open the first year.</p>):<>
         {!draft&&!detail&&<>
-          <nav className="bk-line" aria-label="Accounting views">{bookTabs.map(name=><Button key={name} aria-pressed={name===tab} variant={name===tab?'primary':'secondary'} onClick={()=>visit(name)}>{name}</Button>)}</nav>
+          <nav className="bk-line bk-tabs" aria-label="Accounting views">{bookTabs.map(name=><Button key={name} aria-pressed={name===tab} variant={name===tab?'primary':'secondary'} onClick={()=>visit(name)}>{name}</Button>)}</nav>
           {range&&<div className="bk-fields">
             <label>Financial year<select value={year.starts} onChange={e=>{reset();setFy(e.target.value);setDates({})}}>{home.years.map(y=><option key={y.starts} value={y.starts}>{y.starts} — {y.ends}{y.locked?' · Locked':''}</option>)}</select></label>
             {['from','to'].map(k=><label key={k}>{k==='from'?'From':'Through'}<input type="date" min={year.starts} max={year.ends} value={k==='from'?from:to} onChange={e=>{setPage(0);setDates({...dates,[k]:e.target.value})}}/></label>)}
@@ -280,7 +278,7 @@ export default function Accounting({entry={},transaction,company,guest,records,c
               {e.entry&&<Button onClick={()=>open(e.entry)}>View journal</Button>}</article>):
             op!=='trial'&&<Table headers={['Date','Journal','Reference','Narration',...(op==='ledger'?['Debit','Credit','Balance']:['Status','Amount'])]}>
               {rows.map((r,i)=><tr key={i}><td>{r.dated}</td><td><Button size="sm" onClick={()=>open(r.id)}>{voucher(r)}</Button><small>{r.kind}</small></td><td>{r.reference}</td><td>{r.memo}</td>
-                {op==='ledger'?<><td>{money(r.debit)}</td><td>{money(r.credit)}</td><td>{balance(r.balance)}</td></>:<><td>{r.state}</td><td>{money(r.total)}</td></>}</tr>)}
+                {op==='ledger'?<><td className="numeric">{money(r.debit)}</td><td className="numeric">{money(r.credit)}</td><td className="numeric">{balance(r.balance)}</td></>:<><td>{r.state}</td><td className="numeric">{money(r.total)}</td></>}</tr>)}
             </Table>}
            <div className="bk-line">
              {op!=='trial'&&<><Button disabled={!page} onClick={()=>setPage(page-1)}>Previous</Button><span>Page {page+1}</span><Button disabled={!more} onClick={()=>setPage(page+1)}>Next</Button></>}

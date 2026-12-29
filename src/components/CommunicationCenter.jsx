@@ -337,12 +337,12 @@ function CommunicationCenter({
               <Search size={17} />
               <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search communications" />
             </label>
-            <select value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)}>
-              <option>All</option>
+            <select aria-label="Filter by department" value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)}>
+              <option value="All">All departments</option>
               {communicationDepartments.map((department) => <option key={department}>{department}</option>)}
             </select>
-            <select value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)}>
-              <option>All</option>
+            <select aria-label="Filter by priority" value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)}>
+              <option value="All">All priorities</option>
               {communicationPriorities.map((priority) => <option key={priority}>{priority}</option>)}
             </select>
           </div>

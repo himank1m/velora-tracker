@@ -55,9 +55,15 @@ const user={id:owner,email:'owner@example.test',app_metadata:{},user_metadata:{}
   await box.getByText('Balance ₹220.00').waitFor();
   await click('Working capital');
   const tr=page.locator('.treasury');
+  const capture=async name=>{
+   if(process.env.HALO_PROOF)await page.screenshot({path:process.env.HALO_PROOF+'/'+name+'.png'});
+  };
   await tr.getByText('Net working capital').waitFor();
+  await capture('capital');
   await click('Receivables');
   await tr.getByText('Buyer',{exact:true}).waitFor();
+  await capture('receivables');
+  assert.ok(await tr.locator('td.numeric').first().evaluate(e=>getComputedStyle(e).textAlign==='right'));
   await click('Customer profiles');await click('Statement');await tr.getByText('Change',{exact:true}).waitFor();await click('Outstanding');
   await click('Follow up');
   await tr.getByLabel('Note',{exact:true}).fill('Call next week');
@@ -73,7 +79,9 @@ const user={id:owner,email:'owner@example.test',app_metadata:{},user_metadata:{}
   await click('Validate and preview');await confirm('Confirm import · 1 lines');
   await click('Inspect 1');
   await tr.getByText('Draft interest received').waitFor();
+  await capture('statement');
   await page.setViewportSize({width:390,height:844});
+  await capture('statement-mobile');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Reconcile width');
   await click('Cash');await tr.getByText('Cash in hand',{exact:true}).last().waitFor();
   await click('Payables');await tr.getByText('Payment planning').waitFor();

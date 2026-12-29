@@ -67,3 +67,12 @@ test('accent foreground contrasts with every base, inset, card and raised surfac
     }
   }
 });
+
+test('every theme supplies solid navigation, card and elevated surfaces', () => {
+  for (const {id,tokens} of themePresets) {
+    for (const name of ['bg','panel','panelSolid','panelElevated','nav']) {
+      assert.match(tokens[name], /^#[0-9a-f]{6}$/i, id+' '+name);
+    }
+    assert.equal(tokens.panel, tokens.panelSolid, id);
+  }
+});

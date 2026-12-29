@@ -53,10 +53,41 @@ if (!['localhost', '127.0.0.1'].includes(new URL(base).hostname)) throw Error('L
             const style = getComputedStyle(el);
             if (el.offsetHeight < parseFloat(style.getPropertyValue('--control-' + el.dataset.size))) return 'short action ' + el.textContent;
           }
+          // Intentional horizontal scrolling belongs to the shell, never to a cell.
+          for (const cell of document.querySelectorAll('main td, main th')) {
+            if (!cell.clientWidth) continue;
+            if (cell.scrollWidth > cell.clientWidth + 2)
+              return 'cell spills into neighbour ' + cell.textContent.trim().slice(0, 42);
+            if (cell.classList.contains('numeric') && getComputedStyle(cell).textAlign !== 'right')
+              return 'unaligned numeric column';
+          }
+          for (const field of document.querySelectorAll('main .toolbar :is(input,select,textarea)')) {
+            if (field.clientWidth && !field.labels?.length && !field.hasAttribute('aria-label') && !field.hasAttribute('aria-labelledby'))
+              return 'unnamed toolbar field ' + (field.placeholder || field.tagName);
+          }
+          for (const card of document.querySelectorAll('main :is(.metric,.metric-card,.table-shell,.entry-form,.launch-panel,.bk-panel)')) {
+            const style = getComputedStyle(card);
+            if (style.backdropFilter !== 'none' || style.backgroundColor.startsWith('rgba(')) return 'transparent card ' + card.className;
+          }
           if (document.documentElement.scrollWidth <= innerWidth + 1) return '';
           return [...document.querySelectorAll('main *')].filter((x) => x.getBoundingClientRect().right > innerWidth + 2 && !x.closest('.table-shell')).slice(0, 6).map(x => x.className || x.tagName).join(', ') || 'document';
         });
         if (overflow) issues.push(name + ' @' + width + ': ' + overflow);
+        if (name === 'Command Center') {
+          const ratios = await page.locator('.executive-hero h1, .executive-hero-score strong').evaluateAll(nodes => {
+            const lum = rgb => rgb.match(/[\d.]+/g).slice(0,3).reduce((l,v,i) => {
+              const n=Number(v)/255;
+              return l + [.2126,.7152,.0722][i]*(n<=.04045?n/12.92:((n+.055)/1.055)**2.4);
+            }, .05);
+            return nodes.map(node => {
+              let surface=node;
+              while (surface.parentElement && getComputedStyle(surface).backgroundColor==='rgba(0, 0, 0, 0)') surface=surface.parentElement;
+              const a=lum(getComputedStyle(node).color), b=lum(getComputedStyle(surface).backgroundColor);
+              return Math.max(a,b)/Math.min(a,b);
+            });
+          });
+          if (ratios.length!==2 || ratios.some(r => r<4.5)) issues.push('Dashboard contrast ' + width + ' ' + ratios);
+        }
         if (width === 1440 || width === 390) {
           const data = await page.screenshot({ type: 'jpeg', quality: 48 });
           if (['Command Center', 'Inventory', 'Payroll', 'Settings'].includes(name)) await fs.writeFile(path.join(out, name + '-' + width + '.jpg'), data);

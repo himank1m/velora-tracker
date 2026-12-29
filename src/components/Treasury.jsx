@@ -20,11 +20,12 @@ function Input({name,label=title(name),list,value,required=false,...props}){
  {list.map(v=>Array.isArray(v)?<option key={v[0]} value={v[0]}>{v[1]}</option>:<option key={v}>{v}</option>)}</select>:<input {...common}/>}</label>
 }
 function Metrics({items}){
- return <div className="bk-fields">{Object.entries(items).map(([k,v])=><div className="bk-panel" key={k}><small>{k}</small><strong>{v??'—'}</strong></div>)}</div>
+ return <div className="bk-fields bk-metrics">{Object.entries(items).map(([k,v])=><div className="bk-panel" key={k}><small>{k}</small><strong>{v??'—'}</strong></div>)}</div>
 }
+const columnStyle=k=>currency.has(k)||['days','late','terms','average_days','use_pct','row_no','pending'].includes(k)?'numeric':undefined;
 function Grid({rows=[],fields,render}){
- return rows.length?<div className="table-shell"><table><thead><tr>{render&&<th>Review</th>}{fields.map(k=><th key={k}>{title(k)}</th>)}</tr></thead>
- <tbody>{rows.map((r,i)=><tr key={i}>{render&&<td><div className="bk-line">{render(r)}</div></td>}{fields.map(k=><td key={k}>{display(k,r[k])}</td>)}</tr>)}</tbody></table></div>:<small>No matching records.</small>
+ return rows.length?<div className="table-shell" tabIndex={0}><table><thead><tr>{render&&<th>Review</th>}{fields.map(k=><th key={k} scope="col" className={columnStyle(k)}>{title(k)}</th>)}</tr></thead>
+ <tbody>{rows.map((r,i)=><tr key={i}>{render&&<td><div className="bk-line">{render(r)}</div></td>}{fields.map(k=><td key={k} className={columnStyle(k)}>{display(k,r[k])}</td>)}</tr>)}</tbody></table></div>:<small>No matching records.</small>
 }
 function Report({data,fields,render,name,exportCsv,offset=0,page}){
  const rows=(data||[]).slice(0,50),keys=fields.split(' ');
@@ -47,7 +48,7 @@ function Capital({data,setup,write,go}){
  return <>
  <div className="bk-line"><div><h3>Working capital</h3></div><Button onClick={()=>go('Cash')}>Cash book</Button><Button onClick={()=>go('Banking')}>Bank book</Button></div>
  <Metrics items={Object.fromEntries(Object.entries(totals).map(([k,v])=>[k,typeof v==='string'?money(v):v]))}/>
- <div className="bk-fields">{['Customer','Supplier'].map((side,i)=>{
+ <div className="bk-fields bk-parties">{['Customer','Supplier'].map((side,i)=>{
  const p=parties?.[side]||{},tab=i?'Payables':'Receivables';
  return <section className="bk-panel" key={side}><div className="bk-line"><div><h3>{tab}</h3></div><Button onClick={()=>go(tab)}>Open {tab.toLowerCase()}</Button></div>
  <Metrics items={Object.fromEntries(Object.entries(p).map(([k,v])=>[k==='Days'?(i?'DPO':'DSO'):k,typeof v==='string'?money(v):v]))}/>
@@ -195,8 +196,8 @@ export default function Treasury({company,guest,start,transaction,journal,confir
  const bands=setup?.bands||[],ages=['Not due','1–'+bands[0],(bands[0]+1)+'–'+bands[1],(bands[1]+1)+'–'+bands[2],'Above '+bands[2]];
  const draft=(kind,extra)=>transaction({form:{kind,cash:code,...extra}});
  return <section className="bk treasury">
- <div className="bk-line">{tabs.map(t=><Button key={t} variant={t===tab?'primary':'secondary'} disabled={busy} onClick={()=>go(t)}>{t}</Button>)}
- <Button aria-label="Refresh treasury" onClick={()=>bump(x=>x+1)}><RefreshCw/></Button></div>
+ <nav className="bk-line bk-tabs" aria-label="Working capital views">{tabs.map(t=><Button key={t} aria-pressed={t===tab} variant={t===tab?'primary':'secondary'} disabled={busy} onClick={()=>go(t)}>{t}</Button>)}
+ <Button aria-label="Refresh treasury" onClick={()=>bump(x=>x+1)}><RefreshCw/></Button></nav>
  {error&&<p role="alert">{error}</p>}
  {setup&&!setup.years&&<p>Open the first financial year in Accounting.</p>}
  {!data&&!error&&setup?.years&&<p>Loading posted records…</p>}
@@ -206,7 +207,7 @@ export default function Treasury({company,guest,start,transaction,journal,confir
  if(year&&year.starts!==q.fy){next.from=year.starts;next.to=year.ends}
  change(next)
  }}>
- <div className="bk-fields">
+ <div className="bk-fields bk-filters">
  <Input name="to" type="date" required value={q.to} label="As of"/>
  {tab!=='Capital'&&<>
  <Input name="from" type="date" value={q.from}/>

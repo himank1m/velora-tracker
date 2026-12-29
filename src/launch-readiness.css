@@ -787,32 +787,14 @@
   text-align: center;
 }
 
-.launch-table-wrap {
-  border: var(--stroke) solid var(--line);
-  border-radius: var(--radius-panel);
-  overflow: auto;
-}
-
 .launch-table {
   border-collapse: collapse;
   min-width: 720px;
   width: 100%;
 }
 
-.launch-table th,
-.launch-table td {
-  border-bottom: var(--stroke) solid var(--line);
-  padding: var(--space-12);
-  text-align: left;
-}
-
 .launch-table th {
-  background: var(--surface-field);
-  color: var(--muted);
-  font-size: var(--type-caption);
-  letter-spacing: var(--tracking-label);
   position: sticky;
-  text-transform: uppercase;
   top: 0;
   z-index: 1;
 }

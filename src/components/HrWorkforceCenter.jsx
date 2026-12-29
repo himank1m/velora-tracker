@@ -1,4 +1,4 @@
-import { MetricCard, StatusPill } from './WorkspacePrimitives';
+import { Field, PageHeader, MetricCard, StatusPill } from './WorkspacePrimitives';
 import Button from './Button';
 import React, { useMemo, useState } from 'react';
 import { usePdfExport } from './PdfExportContext';
@@ -118,14 +118,6 @@ function exportCsv(filename, columns, rows) {
 }
 
 
-function Field({ label, children }) {
-  return (
-    <label>
-      <span>{label}</span>
-      {children}
-    </label>
-  );
-}
 
 function useFilteredRows(rows, query, filters) {
   return useMemo(() => {
@@ -331,24 +323,19 @@ export default function HrWorkforceCenter({
 
   return (
     <section className="page-stack">
-      <div className="section-heading page-header">
-        <div>
-          <p className="eyebrow">Human resources</p>
-          <h1>Workforce management</h1>
-          <p className="page-description">Manage employees, departments, payroll, leave, attendance, documents, and performance history.</p>
-        </div>
+      <PageHeader eyebrow="Human resources" title="Workforce management" description="Manage employees, departments, payroll, leave, attendance, documents, and performance history.">
         <div className="toolbar">
-          <input className="search" placeholder="Search employees, roles, departments" value={query} onChange={(event) => setQuery(event.target.value)} />
-          <select value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)}>
-            <option>All</option>
+          <input className="search" aria-label="Search employees, roles, departments" placeholder="Search employees, roles, departments" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <select aria-label="Filter by department" value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)}>
+            <option value="All">All departments</option>
             {[...new Set([...hrDepartments.map((department) => department.name), ...employees.map((employee) => employee.department)].filter(Boolean))].map((department) => <option key={department}>{department}</option>)}
           </select>
-          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-            <option>All</option>
+          <select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+            <option value="All">All statuses</option>
             {statusOptions.map((status) => <option key={status}>{status}</option>)}
           </select>
         </div>
-      </div>
+      </PageHeader>
 
       {message && <div className="app-message">{message}</div>}
 
@@ -362,7 +349,7 @@ export default function HrWorkforceCenter({
 
       <div className="tabs">
         {['Employees', 'Departments', 'Payroll', 'Attendance', 'Leave', 'Performance', 'Documents', 'Reports'].map((tab) => (
-          <button key={tab} className={activeTab === tab ? 'active' : ''} onClick={() => setActiveTab(tab)}>{tab}</button>
+          <button key={tab} aria-pressed={activeTab === tab} className={activeTab === tab ? 'active' : ''} onClick={() => setActiveTab(tab)}>{tab}</button>
         ))}
       </div>
 
@@ -384,7 +371,7 @@ export default function HrWorkforceCenter({
               <div className="form-actions"><Button variant="primary" type="submit">{editingEmployeeId ? 'Update employee' : 'Add employee'}</Button></div>
             </form>
           )}
-          <div className="table-card">
+          <div className="table-card" tabIndex={0}>
             <table>
               <thead><tr><th>Employee</th><th>Department</th><th>Role</th><th>Joining</th><th>Manager</th><th>Status</th><th>Actions</th></tr></thead>
               <tbody>
@@ -450,7 +437,7 @@ export default function HrWorkforceCenter({
               <div className="form-actions"><Button variant="primary" type="submit">{editingPayrollId ? 'Update payroll' : 'Add payroll'}</Button></div>
             </form>
           )}
-          <div className="table-card">
+          <div className="table-card" tabIndex={0}>
             <table>
               <thead><tr><th>Employee</th><th className="numeric">Base</th><th className="numeric">Bonus</th><th className="numeric">Deductions</th><th className="numeric">Net Salary</th><th>Payment</th><th>Actions</th></tr></thead>
               <tbody>{payrollRecords.map((record) => (
@@ -480,7 +467,7 @@ export default function HrWorkforceCenter({
               <div className="form-actions"><Button variant="primary" type="submit">{editingAttendanceId ? 'Update attendance' : 'Add attendance'}</Button></div>
             </form>
           )}
-          <div className="table-card"><table><thead><tr><th>Employee</th><th>Date</th><th>Status</th><th>Notes</th><th>Actions</th></tr></thead><tbody>{attendanceRecords.map((record) => <tr key={record.id}><td><EmployeeName employees={employees} id={record.employeeId} /></td><td>{record.attendanceDate}</td><td><StatusPill value={record.status} /></td><td>{record.notes}</td><td className="row-actions">{canEdit && <Button variant="secondary" size="sm" className="mini" onClick={() => { setAttendanceForm(record); setEditingAttendanceId(record.id); }}>Edit</Button>}{canDelete && <Button variant="destructive" size="sm" className="mini danger" onClick={() => deleteAttendanceRecord(record.id)}>Delete</Button>}</td></tr>)}</tbody></table></div>
+          <div className="table-card" tabIndex={0}><table><thead><tr><th>Employee</th><th>Date</th><th>Status</th><th>Notes</th><th>Actions</th></tr></thead><tbody>{attendanceRecords.map((record) => <tr key={record.id}><td><EmployeeName employees={employees} id={record.employeeId} /></td><td>{record.attendanceDate}</td><td><StatusPill value={record.status} /></td><td>{record.notes}</td><td className="row-actions">{canEdit && <Button variant="secondary" size="sm" className="mini" onClick={() => { setAttendanceForm(record); setEditingAttendanceId(record.id); }}>Edit</Button>}{canDelete && <Button variant="destructive" size="sm" className="mini danger" onClick={() => deleteAttendanceRecord(record.id)}>Delete</Button>}</td></tr>)}</tbody></table></div>
         </>
       )}
 
@@ -497,7 +484,7 @@ export default function HrWorkforceCenter({
               <div className="form-actions"><Button variant="primary" type="submit">{editingLeaveId ? 'Update leave' : 'Request leave'}</Button></div>
             </form>
           )}
-          <div className="table-card"><table><thead><tr><th>Employee</th><th>Leave</th><th>Dates</th><th>Days</th><th>Status</th><th>Actions</th></tr></thead><tbody>{leaveRequests.map((request) => <tr key={request.id}><td><EmployeeName employees={employees} id={request.employeeId} /></td><td>{request.leaveType}<br /><small>{request.reason}</small></td><td>{request.startDate} - {request.endDate}</td><td>{request.days}</td><td><StatusPill value={request.status} /></td><td className="row-actions">{canEdit && <Button variant="secondary" size="sm" className="mini" onClick={() => { setLeaveForm(request); setEditingLeaveId(request.id); }}>Edit</Button>}{canEdit && request.status === 'Requested' && <Button variant="secondary" size="sm" className="mini" onClick={() => updateLeaveStatus(request.id, 'Approved')}>Approve</Button>}{canDelete && <Button variant="destructive" size="sm" className="mini danger" onClick={() => deleteLeaveRequest(request.id)}>Delete</Button>}</td></tr>)}</tbody></table></div>
+          <div className="table-card" tabIndex={0}><table><thead><tr><th>Employee</th><th>Leave</th><th>Dates</th><th>Days</th><th>Status</th><th>Actions</th></tr></thead><tbody>{leaveRequests.map((request) => <tr key={request.id}><td><EmployeeName employees={employees} id={request.employeeId} /></td><td>{request.leaveType}<br /><small>{request.reason}</small></td><td>{request.startDate} - {request.endDate}</td><td>{request.days}</td><td><StatusPill value={request.status} /></td><td className="row-actions">{canEdit && <Button variant="secondary" size="sm" className="mini" onClick={() => { setLeaveForm(request); setEditingLeaveId(request.id); }}>Edit</Button>}{canEdit && request.status === 'Requested' && <Button variant="secondary" size="sm" className="mini" onClick={() => updateLeaveStatus(request.id, 'Approved')}>Approve</Button>}{canDelete && <Button variant="destructive" size="sm" className="mini danger" onClick={() => deleteLeaveRequest(request.id)}>Delete</Button>}</td></tr>)}</tbody></table></div>
         </>
       )}
 

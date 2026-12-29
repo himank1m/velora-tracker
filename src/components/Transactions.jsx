@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Plus,RefreshCw,Printer,ArrowLeft} from 'lucide-react';
 import Button from './Button';
+import { FinanceTable as Sheet } from './FinanceTable';
 import {supabase} from '../supabaseClient';
 import {money,csv} from '../services/books.mjs';
 import {requestDelivery} from './ActionNotifications';
@@ -21,9 +22,6 @@ function Field({title,choices,value,onChange,optional=false,...props}){
  const shared={value:value??'',onChange:e=>onChange(e.target.value),required:!optional,'aria-label':title,...props};
  return <label>{title}{choices?<select {...shared}><option value="">{optional?'Any / none':'Choose'}</option>{options(choices)}</select>:<input {...shared}/>}</label>
 }
-function Sheet({children,headers}){
- return <div className="table-shell"><table><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>
-}
 function Paper({v,setup}){
  const f=v.form,c=v.calc;
  return <article className="bk-panel tx-paper">
@@ -32,7 +30,7 @@ function Paper({v,setup}){
    <div className="bk-line"><strong>{c.name}</strong><span>{v.dated||f.dated} · Ref {f.reference}</span>
      {c.due&&<span>Due {c.due}</span>}{f.terms&&<span>{f.terms}</span>}{f.mode&&(f.basis==='Cash'||['Receipt','Payment'].includes(f.kind))&&!f.original&&<span>{f.mode}</span>}</div>
    {!!c.items.length&&<Sheet headers={['Description','Qty','Unit','Price','Discount','Net','Rate','Tax']}>
-    {c.items.map((l,i)=><tr key={i}><td>{l.name}{l.stock&&<small>{l.stock}</small>}</td><td>{l.qty}</td><td>{l.unit}</td><td>{money(l.price)}</td><td>{money(l.discount)}</td><td>{money(l.net)}</td><td>{l.rate}%</td><td>{money(l.tax)}</td></tr>)}
+    {c.items.map((l,i)=><tr key={i}><td>{l.name}{l.stock&&<small>{l.stock}</small>}</td><td className="numeric">{l.qty}</td><td>{l.unit}</td><td className="numeric">{money(l.price)}</td><td className="numeric">{money(l.discount)}</td><td className="numeric">{money(l.net)}</td><td className="numeric">{l.rate}%</td><td className="numeric">{money(l.tax)}</td></tr>)}
    </Sheet>}
    <div className="bk-line">{!!c.items.length&&<><span>Net {money(c.net)}</span><span>Tax {money(c.tax)}</span><span>Charges {money(f.charges||'0')}</span></>}
      <h3>Total {money(c.total)}</h3></div>
@@ -163,7 +161,7 @@ function Details({v,setup,run,context,edit,open,journal}){
   </div>
   {v.form.original&&!v.journal&&<Button onClick={()=>open(v.form.original)}>Original transaction</Button>}
   {v.calc.warning&&<p role="status">{v.calc.warning}</p>}
-  <Sheet headers={['Ledger','Debit','Credit']}>{v.calc.lines.map(l=><tr key={l.code}><td>{l.code} · {setup.accounts.find(a=>a.code===l.code)?.name}</td><td>{money(l.debit)}</td><td>{money(l.credit)}</td></tr>)}</Sheet>
+  <Sheet headers={['Ledger','Debit','Credit']}>{v.calc.lines.map(l=><tr key={l.code}><td>{l.code} · {setup.accounts.find(a=>a.code===l.code)?.name}</td><td className="numeric">{money(l.debit)}</td><td className="numeric">{money(l.credit)}</td></tr>)}</Sheet>
   {v.form.notes&&<p>Internal · {v.form.notes}</p>}
   {v.form.documents?.map(id=>{
     const doc=context.documents.find(d=>d.id===id);
@@ -297,7 +295,7 @@ export default function Transactions({company,guest,context,confirm,exportCsv,st
     {summary&&<>
       <small>All-time posted totals · {filter.party?'Selected party':'Whole company'} · Negative balances indicate credits. Pending approvals are unposted.</small>
       {summary.terms&&<small>Credit days {summary.terms.days??'unset'} · Limit {summary.terms.limit?money(summary.terms.limit):'unset'}</small>}
-      <div className="bk-fields">{Object.entries(summary).filter(([key])=>key!=='terms').map(([key,value])=><div key={key} className="bk-panel"><small>{key}</small><strong>{typeof value==='number'?value:money(value)}</strong></div>)}</div>
+      <div className="bk-fields bk-metrics">{Object.entries(summary).filter(([key])=>key!=='terms').map(([key,value])=><div key={key} className="bk-panel"><small>{key}</small><strong>{typeof value==='number'?value:money(value)}</strong></div>)}</div>
     </>}
     <div className="bk-fields">
       {field('search','Search vouchers')}{field('kind','Voucher type',[...kinds,'Journal','Opening','Reversal'])}{field('state','Status',states)}
@@ -308,7 +306,7 @@ export default function Transactions({company,guest,context,confirm,exportCsv,st
     </div>
     {rows?.length?<Sheet headers={['Voucher','Date','Type','Party','Reference','Status','Total','Remaining','Due']}>
       {rows.slice(0,50).map(row=><tr key={row.id}><td><Button size="sm" onClick={()=>row.id===row.journal?journal(row.id):go(row.id)}>{row.number}</Button></td>
-      <td>{row.dated}</td><td>{row.kind}</td><td>{row.name}</td><td>{row.reference}</td><td>{row.state}</td><td>{money(row.total)}</td><td>{row.remaining==null?'—':money(row.remaining)}</td><td>{row.due}</td></tr>)}
+      <td>{row.dated}</td><td>{row.kind}</td><td>{row.name}</td><td>{row.reference}</td><td>{row.state}</td><td className="numeric">{money(row.total)}</td><td className="numeric">{row.remaining==null?'—':money(row.remaining)}</td><td>{row.due}</td></tr>)}
     </Sheet>:rows&&<p>No matching vouchers.</p>}
     <div className="bk-line"><Button disabled={!page} onClick={()=>setPage(page-1)}>Previous</Button><span>Page {page+1}</span>
       <Button disabled={!rows||rows.length<=50} onClick={()=>setPage(page+1)}>Next</Button>

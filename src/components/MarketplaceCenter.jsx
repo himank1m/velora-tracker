@@ -268,9 +268,9 @@ function MarketplaceCenter({
           </div>
           <div className="market-filter-bar">
             <label className="market-search"><Search size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search marketplace" /></label>
-            <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}><option>All</option>{marketplaceCompanyTypes.map((type) => <option key={type}>{type}</option>)}</select>
-            <select value={industryFilter} onChange={(event) => setIndustryFilter(event.target.value)}><option>All</option>{marketplaceIndustries.map((industry) => <option key={industry}>{industry}</option>)}</select>
-            <select value={regionFilter} onChange={(event) => setRegionFilter(event.target.value)}><option>All</option>{regions.map((region) => <option key={region}>{region}</option>)}</select>
+            <select aria-label="Filter by type" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}><option value="All">All types</option>{marketplaceCompanyTypes.map((type) => <option key={type}>{type}</option>)}</select>
+            <select aria-label="Filter by industry" value={industryFilter} onChange={(event) => setIndustryFilter(event.target.value)}><option value="All">All industries</option>{marketplaceIndustries.map((industry) => <option key={industry}>{industry}</option>)}</select>
+            <select aria-label="Filter by region" value={regionFilter} onChange={(event) => setRegionFilter(event.target.value)}><option value="All">All regions</option>{regions.map((region) => <option key={region}>{region}</option>)}</select>
           </div>
           <div className="market-company-grid">
             {filteredCompanies.map((company) => (

@@ -335,12 +335,12 @@ function ProjectManagementCenter({
               <Search size={17} />
               <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search projects and tasks" />
             </label>
-            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-              <option>All</option>
+            <select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+              <option value="All">All statuses</option>
               {[...projectStatuses, ...taskStatuses].filter((value, index, arr) => arr.indexOf(value) === index).map((status) => <option key={status}>{status}</option>)}
             </select>
-            <select value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)}>
-              <option>All</option>
+            <select aria-label="Filter by department" value={departmentFilter} onChange={(event) => setDepartmentFilter(event.target.value)}>
+              <option value="All">All departments</option>
               {projectDepartments.map((department) => <option key={department}>{department}</option>)}
             </select>
           </div>

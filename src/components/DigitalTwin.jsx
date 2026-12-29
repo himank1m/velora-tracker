@@ -133,31 +133,31 @@ function TwinFilters({ filters, options, onChange, onReset }) {
         <input
           value={filters.search}
           onChange={(event) => set('search', event.target.value)}
-          placeholder="Search the company twin"
+          aria-label="Search the company twin" placeholder="Search the company twin"
         />
       </label>
       <select aria-label="Country" value={filters.country} onChange={(event) => set('country', event.target.value)}>
-        <option>All</option>
+        <option value="All">All countries</option>
         {options.countries.map((value) => <option key={value}>{value}</option>)}
       </select>
       <select aria-label="Customer" value={filters.customer} onChange={(event) => set('customer', event.target.value)}>
-        <option>All</option>
+        <option value="All">All customers</option>
         {options.customers.map((value) => <option key={value}>{value}</option>)}
       </select>
       <select aria-label="Supplier" value={filters.supplier} onChange={(event) => set('supplier', event.target.value)}>
-        <option>All</option>
+        <option value="All">All suppliers</option>
         {options.suppliers.map((value) => <option key={value}>{value}</option>)}
       </select>
       <select aria-label="Vehicle" value={filters.vehicle} onChange={(event) => set('vehicle', event.target.value)}>
-        <option>All</option>
+        <option value="All">All vehicles</option>
         {options.vehicles.map((value) => <option key={value}>{value}</option>)}
       </select>
       <select aria-label="Shipment status" value={filters.shipmentStatus} onChange={(event) => set('shipmentStatus', event.target.value)}>
-        <option>All</option>
+        <option value="All">All shipment statuses</option>
         {options.shipmentStatuses.map((value) => <option key={value}>{value}</option>)}
       </select>
       <select aria-label="Procurement status" value={filters.procurementStatus} onChange={(event) => set('procurementStatus', event.target.value)}>
-        <option>All</option>
+        <option value="All">All procurement statuses</option>
         {options.procurementStatuses.map((value) => <option key={value}>{value}</option>)}
       </select>
       <input aria-label="Start date" type="date" value={filters.startDate} onChange={(event) => set('startDate', event.target.value)} />
@@ -446,7 +446,7 @@ function ActivityStream({ activity, onNavigate }) {
           <p className="eyebrow">Company activity stream</p>
           <h2>Live operating events</h2>
         </div>
-        <select value={module} onChange={(event) => setModule(event.target.value)}>
+        <select aria-label="Filter by module" value={module} onChange={(event) => setModule(event.target.value)}>
           {modules.map((value) => <option key={value}>{value}</option>)}
         </select>
       </div>

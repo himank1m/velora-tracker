@@ -148,7 +148,7 @@ import './styles.css';
 import './halo.css';
 import { AccountMenu, DashboardSections, useHaloPreference } from './components/HaloWorkspace';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { OrderFlow, RecordEntry, VeloraMark, WorkspaceMark } from './components/WorkspacePrimitives';
+import { DateRange, Field, PageHeader, OrderFlow, RecordEntry, VeloraMark, WorkspaceMark } from './components/WorkspacePrimitives';
 import { PdfExportProvider, usePdfExport } from './components/PdfExportContext';
 import { reportPdfModel } from './services/pdfStudio.mjs';
 import { customerAccountColumns, customerStages, findCustomerMatches, followUpState, normalizeCustomerDraft, normalizeCustomerMaster, suggestedDueDate, uniqueCustomerByName, validateCustomerDraft } from './services/customerMaster.mjs';
@@ -3997,14 +3997,6 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
   };
 }
 
-function Field({ label, children }) {
-  return (
-    <label className="field">
-      <span>{label}</span>
-      {children}
-    </label>
-  );
-}
 
 function FormattedNumberInput({ value, onChange, min = 0 }) {
   return (
@@ -4050,18 +4042,6 @@ function Phase2SetupState({ moduleName }) {
   );
 }
 
-function PageHeader({ eyebrow, title, description, children }) {
-  return (
-    <div className="section-heading page-header">
-      <div className="page-header-copy">
-        <p className="eyebrow">{eyebrow}</p>
-        <h1>{title}</h1>
-        {description && <p className="page-description">{description}</p>}
-      </div>
-      {children && <div className="page-header-actions">{children}</div>}
-    </div>
-  );
-}
 
 function compareTableValues(left, right) {
   const leftNumber = Number(left);
@@ -4130,7 +4110,7 @@ function TableSortControl({ table, options }) {
       </select>
       <Button variant="secondary"
         type="button"
-        className="sort-direction"
+        size="md" className="sort-direction"
         onClick={() => table.setSortDirection((current) => current === 'asc' ? 'desc' : 'asc')}
         aria-label={`Sort ${table.sortDirection === 'asc' ? 'descending' : 'ascending'}`}
         title={`Sort ${table.sortDirection === 'asc' ? 'descending' : 'ascending'}`}
@@ -4143,11 +4123,11 @@ function TableSortControl({ table, options }) {
 
 function TableFooter({ count, page = 1, totalPages = 1, firstItem = count ? 1 : 0, lastItem = count, onPageChange }) {
   return (
-    <div className="table-footer">
+    <div className="table-footer" role="group" aria-label="Table pagination">
       <span>
         {count ? `Showing ${firstItem}-${lastItem} of ${count}` : 'Showing 0 records'}
       </span>
-      <div className="pagination">
+      <div className="pagination" aria-live="polite">
         <Button variant="ghost" size="sm" disabled={page <= 1} onClick={() => onPageChange?.(page - 1)}>Previous</Button>
         <strong>{page}</strong>
         <span>of {totalPages}</span>
@@ -5664,7 +5644,7 @@ function Dashboard({ workspaceId, workspaceName, vehicles, orders, customers, sh
       {canViewFinancials && <section className="chart-card executive-report-center"><div className="card-heading"><div><p className="eyebrow">Report Center</p><h2>Management exports</h2></div><Button variant="secondary" className="report-center-action" onClick={() => setActivePage('Reports')}><FileText size={17} />Open all reports</Button></div><div className="executive-report-links">{['Revenue report', 'Profit report', 'Customer report', 'Shipment report'].map((label) => <Button variant="secondary" key={label} onClick={() => setActivePage('Reports')}><FileText size={18} /><span>{label}</span><Download size={16} /></Button>)}</div></section>}
 
       <div className="section-heading compact-heading"><div><p className="eyebrow">Live pipeline</p><h2>Recent orders</h2></div></div>
-      <div className="table-shell"><table><thead><tr><th>Order Number</th><th>Customer</th><th>Vehicle</th>{canViewFinancials && <th className="numeric">Revenue</th>}{canViewFinancials && <th className="numeric">Profit</th>}<th>Status</th></tr></thead><tbody>{recentOrders.map((order) => <tr key={order.id}><td>{order.orderNumber}</td><td>{order.customerName}</td><td>{order.vehicle}</td>{canViewFinancials && <td className="numeric">{money.format(orderRevenue(order))}</td>}{canViewFinancials && <td className="numeric">{money.format(orderProfit(order))}</td>}<td><StatusBadge status={order.status} /></td></tr>)}</tbody></table>{!recentOrders.length && <EmptyState label="Recent orders will appear here." icon={ClipboardList} />}</div>
+      <div className="table-shell" tabIndex={0}><table><thead><tr><th>Order Number</th><th>Customer</th><th>Vehicle</th>{canViewFinancials && <th className="numeric">Revenue</th>}{canViewFinancials && <th className="numeric">Profit</th>}<th>Status</th></tr></thead><tbody>{recentOrders.map((order) => <tr key={order.id}><td>{order.orderNumber}</td><td>{order.customerName}</td><td>{order.vehicle}</td>{canViewFinancials && <td className="numeric">{money.format(orderRevenue(order))}</td>}{canViewFinancials && <td className="numeric">{money.format(orderProfit(order))}</td>}<td><StatusBadge status={order.status} /></td></tr>)}</tbody></table>{!recentOrders.length && <EmptyState label="Recent orders will appear here." icon={ClipboardList} />}</div>
       <SystemHealthPanel vehicles={vehicles} orders={orders} customers={customers} shipments={shipments} error={error} authError={authError} healthEvents={healthEvents} />
     </section>
   );
@@ -5761,9 +5741,9 @@ function Inventory({ onAtlas, vehicles, vehicleEvents = {}, saveVehicle, deleteV
       <PageHeader eyebrow="Inventory" title="Vehicle stock" description="Track available, reserved, and sold vehicles across Velora locations.">
         <div className="toolbar">
           <Button type="button" onClick={onAtlas}><Network /> Open ATLAS</Button>
-          <input className="search" placeholder="Search vehicles" value={query} onChange={(e) => setQuery(e.target.value)} />
-          <select value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)}>
-            <option>All</option>
+          <input className="search" aria-label="Search vehicles" placeholder="Search vehicles" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <select aria-label="Filter by location" value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)}>
+            <option value="All">All locations</option>
             {locationOptions.map((location) => <option key={location}>{location}</option>)}
           </select>
           <TableSortControl table={table} options={[
@@ -5784,7 +5764,7 @@ function Inventory({ onAtlas, vehicles, vehicleEvents = {}, saveVehicle, deleteV
           onImport={importVehicles}
         />
       )}
-      <div className="table-shell">
+      <div className="table-shell" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -6007,21 +5987,20 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
     <section className="page-stack">
       <PageHeader eyebrow="Procurement" title="Vehicle acquisition" description="Track sourcing, supplier negotiation, purchase progress, and incoming inventory before stock entry.">
         <div className="toolbar">
-          <input className="search" placeholder="Search procurement" value={query} onChange={(e) => setQuery(e.target.value)} />
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-            <option>All</option>
+          <input className="search" aria-label="Search procurement" placeholder="Search procurement" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <select aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="All">All statuses</option>
             {procurementStatuses.map((status) => <option key={status}>{status}</option>)}
           </select>
-          <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
-            <option>All</option>
+          <select aria-label="Filter by priority" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
+            <option value="All">All priorities</option>
             {procurementPriorities.map((priority) => <option key={priority}>{priority}</option>)}
           </select>
-          <select value={supplierFilter} onChange={(e) => setSupplierFilter(e.target.value)}>
-            <option>All</option>
+          <select aria-label="Filter by supplier" value={supplierFilter} onChange={(e) => setSupplierFilter(e.target.value)}>
+            <option value="All">All suppliers</option>
             {suppliers.map((supplier) => <option key={supplier.id}>{supplier.supplierName}</option>)}
           </select>
-          <input type="date" aria-label="Procurement start date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-          <input type="date" aria-label="Procurement end date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+          <DateRange from={startDate} through={endDate} setFrom={setStartDate} setThrough={setEndDate} startLabel="Procurement start date" endLabel="Procurement end date" />
           <TableSortControl table={requestTable} options={[
             { value: 'procurementId', label: 'Procurement ID' },
             { value: 'vehicleBrand', label: 'Vehicle brand' },
@@ -6046,7 +6025,7 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
           onImport={importProcurements}
         />
       )}
-      <div className="table-shell">
+      <div className="table-shell" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -6114,7 +6093,7 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
                         </div>
                         {canEdit && (
                           <form className="timeline-note-form" onSubmit={(event) => submitTimelineNote(event, request.procurementId)}>
-                            <input placeholder="Add procurement note" value={timelineNote} onChange={(event) => setTimelineNote(event.target.value)} />
+                            <input aria-label="Add procurement note" placeholder="Add procurement note" value={timelineNote} onChange={(event) => setTimelineNote(event.target.value)} />
                             <Button variant="primary" type="submit">Add note</Button>
                           </form>
                         )}
@@ -6146,7 +6125,7 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
           onImport={importSuppliers}
         />
       )}
-      <div className="table-shell">
+      <div className="table-shell" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -6277,9 +6256,9 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
     <section className="page-stack">
       <PageHeader eyebrow="Orders" title="Customer orders" description="Manage customer demand, pricing, workflow status, and order timelines.">
         <div className="toolbar">
-          <input className="search" placeholder="Search orders" value={query} onChange={(e) => setQuery(e.target.value)} />
-          <select value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)}>
-            <option>All</option>
+          <input className="search" aria-label="Search orders" placeholder="Search orders" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <select aria-label="Filter by location" value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)}>
+            <option value="All">All locations</option>
             {locationOptions.map((location) => <option key={location}>{location}</option>)}
           </select>
           <TableSortControl table={table} options={[
@@ -6300,7 +6279,7 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
           onImport={importOrders}
         />
       )}
-      <div className="table-shell">
+      <div className="table-shell" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -6332,7 +6311,7 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
                   <td className="numeric">{money.format(orderProfit(order))}</td>
                   <td>
                     {canEdit ? (
-                      <select className="status-select" value={order.status} onChange={(event) => updateOrderStatus(order.id, event.target.value)}>
+                      <select className="status-select" aria-label={'Order status · '+order.orderNumber} value={order.status} onChange={(event) => updateOrderStatus(order.id, event.target.value)}>
                         {orderStatuses.map((status) => (
                           <option key={status}>{status}</option>
                         ))}
@@ -6452,15 +6431,15 @@ function Quotes({ quotes, saveQuote, deleteQuote, vehicles, customers, canEdit, 
     <section className="page-stack">
       <PageHeader eyebrow="Quotes" title="Customer quotations" description="Prepare proforma quotes before converting customer interest into confirmed orders.">
         <div className="toolbar">
-          <input className="search" placeholder="Search quotes" value={query} onChange={(e) => setQuery(e.target.value)} />
-          <select className="status-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-            <option>All</option>
+          <input className="search" aria-label="Search quotes" placeholder="Search quotes" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <select className="status-select" aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="All">All statuses</option>
             {quoteStatuses.map((status) => (
               <option key={status}>{status}</option>
             ))}
           </select>
-          <select value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)}>
-            <option>All</option>
+          <select aria-label="Filter by location" value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)}>
+            <option value="All">All locations</option>
             {locationOptions.map((location) => <option key={location}>{location}</option>)}
           </select>
           <TableSortControl table={table} options={[
@@ -6481,7 +6460,7 @@ function Quotes({ quotes, saveQuote, deleteQuote, vehicles, customers, canEdit, 
           onImport={importQuotes}
         />
       )}
-      <div className="table-shell">
+      <div className="table-shell" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -6712,7 +6691,7 @@ function Customers({
     <section className="page-stack">
       <PageHeader eyebrow="Customers" title="Customer records" description="Maintain clean buyer contact details, notes, and commercial context.">
         <div className="toolbar">
-          <input className="search" placeholder="Search customers" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <input className="search" aria-label="Search customers" placeholder="Search customers" value={query} onChange={(event) => setQuery(event.target.value)} />
           <select aria-label="Filter customer status" value={accountStatus} onChange={(e) => setAccountStatus(e.target.value)}>
             {['All', 'Active', 'Inactive'].map((item) => <option value={item} key={item}>{item === 'All' ? 'All statuses' : item}</option>)}
           </select>
@@ -6769,7 +6748,7 @@ function Customers({
           </div>}
         </div>
       </details>}
-      <div className="table-shell">
+      <div className="table-shell" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -6859,10 +6838,10 @@ function Customers({
                               </div>
                               {canEdit && (
                                 <form className="crm-inline-form" onSubmit={(event) => submitContact(event, customer.id)}>
-                                  <input placeholder="Full name" value={contactForm.fullName} onChange={(event) => setContactForm({ ...contactForm, fullName: event.target.value })} required />
-                                  <input placeholder="Job title" value={contactForm.jobTitle} onChange={(event) => setContactForm({ ...contactForm, jobTitle: event.target.value })} />
-                                  <input type="email" placeholder="Email" value={contactForm.email} onChange={(event) => setContactForm({ ...contactForm, email: event.target.value })} />
-                                  <input placeholder="Phone" value={contactForm.phone} onChange={(event) => setContactForm({ ...contactForm, phone: event.target.value })} />
+                                  <input aria-label="Contact Full name" placeholder="Full name" value={contactForm.fullName} onChange={(event) => setContactForm({ ...contactForm, fullName: event.target.value })} required />
+                                  <input aria-label="Contact Job title" placeholder="Job title" value={contactForm.jobTitle} onChange={(event) => setContactForm({ ...contactForm, jobTitle: event.target.value })} />
+                                  <input type="email" aria-label="Contact Email" placeholder="Email" value={contactForm.email} onChange={(event) => setContactForm({ ...contactForm, email: event.target.value })} />
+                                  <input aria-label="Contact Phone" placeholder="Phone" value={contactForm.phone} onChange={(event) => setContactForm({ ...contactForm, phone: event.target.value })} />
                                   <label className="inline-check"><input type="checkbox" checked={contactForm.isPrimary} onChange={(event) => setContactForm({ ...contactForm, isPrimary: event.target.checked })} /> Primary contact</label>
                                   <Button variant="primary" type="submit">Add contact</Button>
                                 </form>
@@ -6881,7 +6860,7 @@ function Customers({
                               </div>
                               {canEdit && (
                                 <form className="timeline-note-form" onSubmit={(event) => submitNote(event, customer.id)}>
-                                  <input placeholder="Add a customer note" value={noteText} onChange={(event) => setNoteText(event.target.value)} />
+                                  <input aria-label="Add a customer note" placeholder="Add a customer note" value={noteText} onChange={(event) => setNoteText(event.target.value)} />
                                   <Button variant="primary" type="submit">Add note</Button>
                                 </form>
                               )}
@@ -7048,23 +7027,22 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
         <div className="toolbar">
           <Button variant="secondary" type="button" onClick={onOpenCustoms}><Globe2 size={16} /> Customs Workbench</Button>
           <Button variant="secondary" type="button" onClick={onOpenFreight}><Truck size={16} /> Freight Planner</Button>
-          <input className="search" placeholder="Search shipments" value={query} onChange={(e) => setQuery(e.target.value)} />
-          <select className="status-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-            <option>All</option>
+          <input className="search" aria-label="Search shipments" placeholder="Search shipments" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <select className="status-select" aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="All">All statuses</option>
             {shipmentStatuses.map((status) => (
               <option key={status}>{status}</option>
             ))}
           </select>
-          <select value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)}>
-            <option>All</option>
+          <select aria-label="Filter by location" value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)}>
+            <option value="All">All locations</option>
             {locationOptions.map((location) => <option key={location}>{location}</option>)}
           </select>
-          <select value={carrierFilter} onChange={(e) => setCarrierFilter(e.target.value)}>
-            <option>All</option>
+          <select aria-label="Filter by carrier" value={carrierFilter} onChange={(e) => setCarrierFilter(e.target.value)}>
+            <option value="All">All carriers</option>
             {logisticsPartners.map((partner) => <option key={partner.id}>{partner.partnerName}</option>)}
           </select>
-          <input type="date" aria-label="Shipment ETA start" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-          <input type="date" aria-label="Shipment ETA end" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+          <DateRange from={startDate} through={endDate} setFrom={setStartDate} setThrough={setEndDate} startLabel="Shipment ETA start" endLabel="Shipment ETA end" />
           <TableSortControl table={table} options={[
             { value: 'shipmentId', label: 'Shipment ID' },
             { value: 'customerName', label: 'Customer' },
@@ -7089,7 +7067,7 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
           onImport={importShipments}
         />
       )}
-      <div className="table-shell">
+      <div className="table-shell" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -7184,7 +7162,7 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
           onImport={importLogisticsPartners}
         />
       )}
-      <div className="table-shell">
+      <div className="table-shell" tabIndex={0}>
         <table>
           <thead>
             <tr>
@@ -7259,7 +7237,7 @@ function OrderTimeline({ order, events, addOrderTimelineNote }) {
         })}
       </div>
       <form className="timeline-note-form" onSubmit={submitNote}>
-        <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add timeline note" />
+        <input aria-label="Timeline note" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add timeline note" />
         <Button variant="primary" type="submit">Add note</Button>
       </form>
     </div>
@@ -7372,7 +7350,7 @@ function Finance({ company,guest,context,financeRecords, orders, customers, ship
 
   return (
     <section className="page-stack">
-      <nav className="toolbar" aria-label="Finance views">
+      <nav className="tabs finance-views" aria-label="Finance views">
         <Button variant={!tx&&!books?'primary':'secondary'} aria-pressed={!tx&&!books} onClick={()=>{setBooks(false);setTx(null)}}>Profit center</Button>
         <Button variant={!tx&&books?'primary':'secondary'} aria-pressed={!tx&&books} onClick={()=>{setEntry({});setTx(null);setBooks(true)}}>Accounting</Button>
         <Button variant={tx&&!tx.treasury?'primary':'secondary'} aria-pressed={!!tx&&!tx.treasury} onClick={()=>setTx({})}>Transactions</Button>
@@ -7388,17 +7366,16 @@ function Finance({ company,guest,context,financeRecords, orders, customers, ship
       <PageHeader eyebrow="Finance" title="Profit center" description="Operational sale summaries and projected margins. Open Accounting for posted balances.">
         <div className="toolbar">
           <Button variant="secondary" type="button" onClick={onOpenTax}><FileText size={16} /> Tax Workbench</Button>
-          <input className="search" placeholder="Search finance records" value={query} onChange={(event) => setQuery(event.target.value)} />
-          <select value={paymentFilter} onChange={(event) => setPaymentFilter(event.target.value)}>
-            <option>All</option>
+          <input className="search" aria-label="Search finance records" placeholder="Search finance records" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <select aria-label="Filter by payment" value={paymentFilter} onChange={(event) => setPaymentFilter(event.target.value)}>
+            <option value="All">All payments</option>
             {paymentStatuses.map((status) => <option key={status}>{status}</option>)}
           </select>
-          <select value={customerFilter} onChange={(event) => setCustomerFilter(event.target.value)}>
-            <option>All</option>
+          <select aria-label="Filter by customer" value={customerFilter} onChange={(event) => setCustomerFilter(event.target.value)}>
+            <option value="All">All customers</option>
             {customers.map((customer) => <option value={customer.id} key={customer.id}>{customer.name}</option>)}
           </select>
-          <input type="date" aria-label="Finance start date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
-          <input type="date" aria-label="Finance end date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
+          <DateRange from={startDate} through={endDate} setFrom={setStartDate} setThrough={setEndDate} startLabel="Finance start date" endLabel="Finance end date" />
           <TableSortControl table={table} options={[
             { value: 'createdAt', label: 'Created date' },
             { value: 'totalSaleAmount', label: 'Revenue' },
@@ -7470,7 +7447,7 @@ function Finance({ company,guest,context,financeRecords, orders, customers, ship
           onImport={importFinanceRecords}
         />
       )}
-      <div className="table-shell">
+      <div className="table-shell" tabIndex={0}>
         <table>
           <thead><tr><th>Order</th><th>Customer</th><th className="numeric">Revenue</th><th className="numeric">Total Cost</th><th className="numeric">Gross Profit</th><th className="numeric">Net Profit</th><th className="numeric">Margin</th><th className="numeric">Paid</th><th className="numeric">Pending</th><th>Payment</th><th>Invoice</th><th>Actions</th></tr></thead>
           <tbody>
@@ -7569,11 +7546,10 @@ function DocumentVault({ documents, uploadDocument, openDocument, deleteDocument
     <section className="page-stack">
       <PageHeader eyebrow="Document Vault" title="Secure business files" description="Organize invoices, supplier bills, customs documents, contracts, certificates, and delivery proof against operational records.">
         <div className="toolbar">
-          <input className="search" placeholder="Search documents" value={query} onChange={(event) => setQuery(event.target.value)} />
-          <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option>All</option>{documentCategories.map((category) => <option key={category}>{category}</option>)}</select>
+          <input className="search" aria-label="Search documents" placeholder="Search documents" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <select aria-label="Filter by category" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}><option value="All">All categories</option>{documentCategories.map((category) => <option key={category}>{category}</option>)}</select>
           <select aria-label="Filter document module" value={moduleFilter} onChange={(event) => setModuleFilter(event.target.value)}><option>All</option>{['Orders', 'Customers', 'Shipments', 'Procurement', 'Finance', 'Inventory', 'Vehicle Imports'].map((module) => <option key={module}>{module}</option>)}</select>
-          <input type="date" aria-label="Document upload start" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
-          <input type="date" aria-label="Document upload end" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
+          <DateRange from={startDate} through={endDate} setFrom={setStartDate} setThrough={setEndDate} startLabel="Document upload start" endLabel="Document upload end" />
           <TableSortControl table={table} options={[{ value: 'uploadedAt', label: 'Upload date' }, { value: 'fileName', label: 'File name' }, { value: 'category', label: 'Category' }, { value: 'linkedModule', label: 'Linked module' }]} />
         </div>
       </PageHeader>
@@ -7613,7 +7589,7 @@ function DocumentVault({ documents, uploadDocument, openDocument, deleteDocument
   );
 }
 
-function Reports({ vehicles, orders, customers, shipments, procurementRequests, suppliers, employees = [], payrollRecords = [], attendanceRecords = [], hrDepartments = [] }) {
+function Reports({ children, vehicles, orders, customers, shipments, procurementRequests, suppliers, employees = [], payrollRecords = [], attendanceRecords = [], hrDepartments = [] }) {
   const openPdf = usePdfExport();
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -7842,8 +7818,7 @@ function Reports({ vehicles, orders, customers, shipments, procurementRequests, 
     <section className="page-stack">
       <PageHeader eyebrow="Reports" title="Business reports" description="Export operational summaries with revenue, profit, freight, and inventory totals.">
         <div className="toolbar">
-          <input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
-          <input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
+          <DateRange from={startDate} through={endDate} setFrom={setStartDate} setThrough={setEndDate} startLabel="Start date" endLabel="End date" />
         </div>
       </PageHeader>
       <div className="metrics-grid reports-summary">
@@ -7854,6 +7829,7 @@ function Reports({ vehicles, orders, customers, shipments, procurementRequests, 
         <Metric label="Procurement value" value={money.format(totals.procurementValue)} />
         <Metric label="Payroll value" value={money.format(totals.payrollValue)} />
       </div>
+      {children}
       <div className="report-grid">
         {reports.map((report) => (
           <article className="report-card" key={report.slug}>
@@ -7915,14 +7891,14 @@ function AlertsCenter({ alerts }) {
     <section className="page-stack">
       <PageHeader eyebrow="Risk operations" title="Alerts Center" description="Spot margin, ETA, stock, freight, and customer data issues before they slow operations.">
         <div className="toolbar">
-          <select value={severityFilter} onChange={(event) => setSeverityFilter(event.target.value)}>
-            <option>All</option>
+          <select aria-label="Filter by severity" value={severityFilter} onChange={(event) => setSeverityFilter(event.target.value)}>
+            <option value="All">All severities</option>
             <option>Critical</option>
             <option>High</option>
             <option>Medium</option>
             <option>Low</option>
           </select>
-          <select value={resolvedFilter} onChange={(event) => setResolvedFilter(event.target.value)}>
+          <select aria-label="Filter by resolution" value={resolvedFilter} onChange={(event) => setResolvedFilter(event.target.value)}>
             <option>Open</option>
             <option>Resolved</option>
             <option>All</option>
@@ -8344,7 +8320,7 @@ function AiAssistant({
 
 function PageSkeleton() {
   return (
-    <div className="page-skeleton" aria-label="Loading Velora records" aria-busy="true">
+    <div role="status" className="page-skeleton" aria-label="Loading Velora records" aria-busy="true">
       <div className="skeleton-line wide" />
       <div className="skeleton-metrics">
         {Array.from({ length: 4 }, (_, index) => <div className="skeleton-card" key={index} />)}
@@ -8387,6 +8363,19 @@ function App() {
   const [activePage, setActivePage] = useState('Command Center');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const menuToggle = useRef(null);
+  const menuClose = useRef(null);
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const desktop = window.matchMedia('(min-width: 901px)');
+    const resize = () => { if (desktop.matches) setMobileNavOpen(false); };
+    desktop.addEventListener('change', resize);
+    menuClose.current?.focus({ preventScroll: true });
+    return () => {
+      desktop.removeEventListener('change', resize);
+      menuToggle.current?.focus({ preventScroll: true });
+    };
+  }, [mobileNavOpen]);
   const [closedGroups, setClosedGroups] = useState([]);
   const [commandOpen, setCommandOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
@@ -8625,6 +8614,13 @@ function App() {
     if(page==='ATLAS'&&ref)setAtlasSearch({company:ecosystem.currentCompanyId,user:user.id,...(draft?.kind==='transfers'?{movementId:ref}:{assetId:ref})});
     setOperation({scope:operationScope,ref,draft});
   }
+  const synchronyView = <Synchrony
+    key={operationScope+activePage+target+(draft?.task||'')} company={isGuestUser(user)||ecosystem.ready?ecosystem.currentCompanyId:null}
+    guest={isGuestUser(user)} role={permissions.role} employees={employees} start={target} focusTask={draft?.task}
+    navigate={navigate} canView={permissions.canViewPage} ask={askSynchrony}
+    loadGuest={loadGuestRecords} saveGuest={saveGuestRecords} refresh={refreshRecords}
+    compact={activePage==='Reports'?'Reports':''}/>;
+
   function askSynchrony(text){
     setBriefing({scope:operationScope,text});
     setAiOpen(true);
@@ -8640,7 +8636,7 @@ function App() {
       permissions={permissions} user={user.id} guest={isGuestUser(user)} loadGuest={loadGuestRecords}
       feed={notificationFeed} updated={activity} navigate={navigate}>
     <div className={`app halo ${focus ? 'halo-focus' : ''} ${sidebarCollapsed && !mobileNavOpen ? 'sidebar-collapsed' : ''} ${mobileNavOpen ? 'mobile-nav-open' : ''}`}>
-      <aside className="sidebar">
+      <aside className="sidebar" id="workspace-navigation">
         <div className="brand-mark" data-brand={appearance.brandMode} title={workspaceDisplayName}>
           <WorkspaceMark mode={appearance.brandMode} name={workspaceDisplayName} logo={workspaceLogoUrl} />
           <div>
@@ -8648,7 +8644,7 @@ function App() {
             <small>Velora OS</small>
           </div>
         </div>
-        <button className="mobile-close" onClick={() => setMobileNavOpen(false)} aria-label="Close navigation">
+        <button ref={menuClose} className="mobile-close" onClick={() => setMobileNavOpen(false)} aria-label="Close navigation">
           <X size={18} />
         </button>
         <button className="sidebar-toggle" onClick={() => setSidebarCollapsed((value) => !value)} aria-label="Toggle sidebar">
@@ -8679,9 +8675,9 @@ function App() {
         </nav>
       </aside>
       <button className="mobile-scrim" onClick={() => setMobileNavOpen(false)} aria-label="Close navigation overlay" />
-      <main>
+      <main inert={mobileNavOpen}>
         <header className="topbar">
-          <button className="mobile-menu" onClick={() => setMobileNavOpen(true)} aria-label="Open navigation">
+          <button ref={menuToggle} className="mobile-menu" aria-controls="workspace-navigation" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(true)} aria-label="Open navigation">
             <Menu size={20} />
           </button>
           <div className="page-title">
@@ -8730,12 +8726,7 @@ function App() {
           } : null}/>
         ) : permissions.canViewPage(activePage) ? (
           <>
-            {['Synchrony','Reports'].includes(activePage) && <Synchrony
-              key={operationScope+activePage+target+(draft?.task||'')} company={isGuestUser(user)||ecosystem.ready?ecosystem.currentCompanyId:null}
-              guest={isGuestUser(user)} role={permissions.role} employees={employees} start={target} focusTask={draft?.task}
-              navigate={navigate} canView={permissions.canViewPage} ask={askSynchrony}
-              loadGuest={loadGuestRecords} saveGuest={saveGuestRecords} refresh={refreshRecords}
-              compact={activePage==='Synchrony'?'':activePage}/>}
+            {activePage === 'Synchrony' && synchronyView}
             {activePage === 'Command Center' && <Dashboard workspaceId={`${user.id}:${ecosystem.currentCompanyId}`} workspaceName={workspaceDisplayName} vehicles={vehicles} orders={orders} customers={customers} shipments={shipments} procurementRequests={procurementRequests} suppliers={suppliers} financeRecords={financeRecords} documents={documents} orderTimelines={orderTimelines} setActivePage={goToPage} error={error} authError={authError} healthEvents={healthEvents} canViewFinancials={permissions.canViewFinancials()} />}
             {activePage === 'Onboarding' && <OnboardingCenter company={ecosystem.currentCompany} profile={profile} hasData={Boolean(vehicles.length || orders.length || customers.length || shipments.length)} onNavigate={goToPage} />}
             {activePage === 'Product Tour' && <ProductTourCenter activePage={activePage} onNavigate={goToPage} />}
@@ -8773,7 +8764,9 @@ function App() {
             {activePage === 'Documents' && (phase2Ready ? <DocumentVault documents={documents} uploadDocument={uploadDocument} openDocument={openDocument} deleteDocument={deleteDocument} canEdit={permissions.canManageDocuments()} /> : <Phase2SetupState moduleName="Document Vault" />)}
             {activePage === 'Knowledge Hub' && <KnowledgeHub user={user} profile={profile} companyId={ecosystem.ready ? ecosystem.currentCompanyId : null} documents={documents} canEdit={permissions.canManageKnowledge()} />}
             {activePage === 'Timeline' && <TimelineOverview orders={orders} orderTimelines={orderTimelines} />}
-            {activePage === 'Reports' && <Reports vehicles={vehicles} orders={orders} customers={customers} shipments={shipments} procurementRequests={procurementRequests} suppliers={suppliers} employees={employees} payrollRecords={payrollRecords} attendanceRecords={attendanceRecords} hrDepartments={hrDepartments} />}
+            {activePage === 'Reports' && <Reports vehicles={vehicles} orders={orders} customers={customers} shipments={shipments} procurementRequests={procurementRequests} suppliers={suppliers} employees={employees} payrollRecords={payrollRecords} attendanceRecords={attendanceRecords} hrDepartments={hrDepartments}>
+              {synchronyView}
+            </Reports>}
             {activePage === 'Alerts Center' && <AlertsCenter alerts={alerts} />}
             {activePage === 'Notifications' && <NotificationCenter/>}
             {activePage === 'Backup & Recovery' && <BackupRecoveryCenter company={ecosystem.currentCompany} user={user} role={permissions.role} canViewFinancials={permissions.canViewFinancials()} vehicles={vehicles} orders={orders} quotes={quotes} customers={customers} shipments={shipments} procurementRequests={procurementRequests} suppliers={suppliers} financeRecords={financeRecords} documents={documents} alerts={alerts} saveVehicle={saveVehicle} saveOrder={saveOrder} saveQuote={saveQuote} saveCustomer={saveCustomer} saveShipment={saveShipment} saveProcurementRequest={saveProcurementRequest} saveSupplier={saveSupplier} saveFinanceRecord={saveFinanceRecord} restoreDocumentMetadata={restoreDocumentMetadata} />}
