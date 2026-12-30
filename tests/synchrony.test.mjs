@@ -40,6 +40,7 @@ test('C/D/E acceptance is not confirmation, allocated units cannot be reused',()
 });
 test('F/H independent shipment, supplier, ATLAS and payment branches reassess a delay',()=>{
  const a=lock(approved()),linkedOrderId=a.orders[0].id;
+ assert.equal(a.orders[0].orderNumber,'VLO-0001');
  const b=guestPatch(a,{procurementRequests:[{procurementId:'R1',status:'Delayed',linkedOrderId},{procurementId:'R2',status:'Received',linkedOrderId}],
  shipments:[{shipmentId:'S1',status:'Delivered',quantity:1,customsStatus:'Cleared',linkedOrderId},{shipmentId:'S2',status:'Planning',quantity:4,customsStatus:'Held',linkedOrderId}],
  financeRecords:[{id:'F',recordType:'Expense',amount:500,currency:'INR',paymentStatus:'Paid',orderId:linkedOrderId}]});

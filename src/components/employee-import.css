@@ -1,0 +1,21 @@
+@layer layout {
+.employee-import .csv-import-card > div { min-width: 0 }
+.employee-import .csv-import-card p { margin: var(--space-4) 0 }
+.employee-import .csv-import-card small { margin-top: var(--space-8) }
+.employee-import-actions { display: grid; flex: 0 0 auto; gap: var(--space-8) }
+.employee-format { margin-top: var(--space-8); font-size: var(--type-label) }
+.employee-format summary { cursor: pointer; color: var(--accent-ink,var(--accent)) }
+.employee-review { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--space-12); padding-bottom: var(--ws-step); overflow-wrap: anywhere }
+.employee-review p { margin: 0 }
+.employee-review :is(.table-card,ul) { overflow: auto; max-height: min(42vh,24rem) }
+.employee-review td > span { display: none }
+.employee-review [role="alert"] { color: var(--error) }
+.employee-import .app-message { overflow-wrap: anywhere }
+@media (max-width: 760px) {
+  .employee-review :is(table,tbody) { display: block; width: 100%; min-width: 0 }
+  .employee-review thead { display: none }
+  .employee-review tr { display: grid; gap: var(--space-4); padding: var(--space-12); border-bottom: var(--stroke) solid var(--border-subtle) }
+  .employee-review td { display: block; --cell-y: 0; --cell-x: 0; --control-lg: auto; --border-subtle: transparent; white-space: normal; overflow-wrap: anywhere }
+  .employee-review td > span { display: inline-block; min-width: 7rem; color: var(--muted) }
+}
+}

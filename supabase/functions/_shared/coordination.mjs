@@ -136,7 +136,7 @@ export function orchestrate(events,day,role='CEO'){
     const suppliers=Array.from(new Set([...purchases,...pos].filter(p=>p.supplier_name&&norm(p.vehicle_brand+' '+p.vehicle_model)===norm(model)).map(p=>p.supplier_name)));
     const delayed=supply.some(p=>p.status==='Delayed'||(!p.actual_delivery_date&& !['Received','Arrived','Added To Inventory','Cancelled'].includes(p.status)&&(p.expected_delivery_date||p.expected_arrival||'9999')<day));
     const lateShip=shipping.some(s=>s.status==='Delayed'||(s.eta&&s.eta<day&&!['Delivered','Cancelled'].includes(s.status)));
-    const completed=doneSale(sale)||!commercial&&['Completed','Delivered','Received','Added To Inventory'].includes(source.status);
+    const completed=doneSale(sale)||!commercial&&['Completed','Delivered','Arrived','Received','Added To Inventory'].includes(source.status);
     const stopped=cancelled||sale?.status==='Cancelled'||!commercial&&['Rejected','Cancelled'].includes(root.status);
     const level=stopped?(sale?.status==='Cancelled'?'Cancelled':expired?'Expired':root.status):completed?'Completed':confirmed?
       (sale.status==='Confirmed'&&!shipping.length&&!supply.length?'Confirmed':'In execution'):
@@ -144,7 +144,7 @@ export function orchestrate(events,day,role='CEO'){
     const saleChanged=!!lock&&root.seq>lock.seq;
     const rows=[],open=[],seen=new Set();
     const milestones=[...shipping.filter(s=>!['Delivered','Cancelled'].includes(s.status)).map(s=>s.eta),
-      ...supply.filter(p=>!['Received','Added To Inventory','Cancelled'].includes(p.status)).map(p=>p.expected_delivery_date||p.expected_arrival)].filter(Boolean).sort();
+      ...supply.filter(p=>!['Arrived','Received','Added To Inventory','Cancelled'].includes(p.status)).map(p=>p.expected_delivery_date||p.expected_arrival)].filter(Boolean).sort();
     const due=plan.due||(!sale&&quote?.valid_until)||milestones[0]||source.expected_delivery_date||source.eta?.slice(0,10)||'';
     function step(department,id,fact,action='',requires=[],deadline=due,missing=false){
       const taskId=JSON.stringify([key,department,id]);

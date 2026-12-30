@@ -23,6 +23,8 @@ const c='00000000-0000-4000-8000-000000000001', user='00000000-0000-4000-8000-00
  insert into vehicles values('${c}','V','Mercedes-Benz','G63','Available',2);`);
  await db.exec(fs.readFileSync('supabase/migrations/20261228034353_synchrony.sql','utf8'));
  await db.exec(fs.readFileSync('supabase/migrations/20261228034644_synchrony_source_compatibility.sql','utf8'));
+ const numberMigration=fs.readdirSync('supabase/migrations').find(name=>name.endsWith('_prefixed_order_numbers.sql'));
+ await db.exec(fs.readFileSync('supabase/migrations/'+numberMigration,'utf8'));
  const mutate=sql=>db.exec('reset role; '+sql+'; set role authenticated');
  const as=role=>mutate("update profiles set role='"+role+"'");
  let rev=0;
@@ -52,6 +54,7 @@ const c='00000000-0000-4000-8000-000000000001', user='00000000-0000-4000-8000-00
  assert.equal((await rpc()).events.length,0);
  const events=await send(lock);
  assert.deepEqual(events.map(x=>x.kind),['orders','lock','allocate']);
+ assert.equal(events[0].data.order_number,'VLO-'+events[0].ref);
  await assert.rejects(rpc(lock),/duplicate/);
  await assert.rejects(rpc({...lock,kind:'allocate',data:{stock:'V',units:'1',confirmed:'yes'}}),/exceeds/);
  await assert.rejects(mutate("update vehicles set linked_order_id='another'"),/reservations/);

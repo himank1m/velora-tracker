@@ -91,7 +91,7 @@ function Journey({op,model,submit,employees,revision,navigate,canView,ask,back,f
   const quantity=String(leg?.quantity||op.demand||1);
   const origin=leg?.origin_country||'';
   const final=op.confirmed&&!op.completed;
-  const outstanding=op.records.filter(x=>x.kind==='procurement_requests'&&!['Received','Added To Inventory','Cancelled'].includes(x.status)).reduce((n,x)=>n+Number(x.quantity||0),0);
+  const outstanding=op.records.filter(x=>x.kind==='procurement_requests'&&!['Arrived','Received','Added To Inventory','Cancelled'].includes(x.status)).reduce((n,x)=>n+Number(x.quantity||0),0);
   const toSource=Math.max(0,op.shortage-outstanding);
   const toShip=Math.max(0,op.demand-op.records.filter(x=>x.kind==='shipments'&&x.status!=='Cancelled').reduce((n,x)=>n+Number(x.quantity||0),0));
   return <>

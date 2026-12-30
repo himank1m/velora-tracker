@@ -1,3 +1,5 @@
+import { nextDisplayId, prefixes } from './recordIds.mjs';
+
 // Procurement owns the supplier list. Vehicle records only store the supplier ID.
 export function inventorySuppliers(suppliers) {
   const byId = new Map();
@@ -37,4 +39,31 @@ export function acquisitionDateFromCsv(value, row) {
     throw Error('Row ' + row + ' needs a valid acquisition date in YYYY-MM-DD format.');
   }
   return text;
+}
+
+export const isVehiclePurchase = request => (request.itemType || 'Vehicle').trim().toLowerCase() === 'vehicle';
+export const hasArrived = request => ['Arrived','Received','Added To Inventory'].includes(request.status);
+export const isIncoming = request => !hasArrived(request) && !request.inventoryIds?.length && request.status !== 'Cancelled';
+
+// Mirror receive_procurement for offline guests. A receipt belongs to the request,
+// even if its stock is later sold, moved or deleted.
+export function guestReceipt(request, previous, vehicles, today) {
+  if (!isVehiclePurchase(request) || !hasArrived(request)) return {request, added:[]};
+  const qty = Number(request.quantity);
+  if (!Number.isSafeInteger(qty) || qty < 1) throw Error('Enter a positive whole number of vehicles.');
+  const date = request.actualDeliveryDate || previous?.actualDeliveryDate || today;
+  const prior = previous?.inventoryIds?.length ? previous.inventoryIds : (previous && vehicles
+    .filter(row => row.linkedProcurementId === previous.procurementId).map(row => row.id));
+  if (prior?.length) return {request:{...request, actualDeliveryDate:date, inventoryIds:prior}, added:[]};
+  const prefix = prefixes.id + '-';
+  const first = BigInt(nextDisplayId(vehicles,'id').slice(prefix.length));
+  const price = Number(request.unitBuyPrice) || Number(request.estimatedPurchaseCost) || 0;
+  const added = Array.from({length:qty},(_,i) => ({
+    id:prefix + String(first + BigInt(i)).padStart(4,'0'),
+    brand:request.vehicleBrand, model:request.vehicleModel, quantity:1, category:'Procured Vehicle',
+    purchasePrice:price, sellingPrice:price, status:'Available', lifecycleStatus:'In Inventory',
+    supplierId:request.supplierId || '', linkedProcurementId:request.procurementId,
+    acquisitionDate:date, arrivalDate:date, locationName:'', department:'Inventory',
+  }));
+  return {request:{...request, actualDeliveryDate:date, inventoryIds:added.map(row => row.id)}, added};
 }

@@ -4,7 +4,9 @@ import DeleteAll, { DeleteAllContext } from './components/DeleteAll';
 import { canClearRegister, companyRegisterDelete, guestRegisterDelete } from './services/departmentDelete.mjs';
 import { readJourney, journeyUrl } from './services/atlasLinks.mjs';
 import useInventoryLocations from './hooks/useInventoryLocations';
-import { acquisitionDateFromCsv, inventorySuppliers } from './services/inventoryProcurement.mjs';
+import { acquisitionDateFromCsv, inventorySuppliers, isVehiclePurchase, guestReceipt, hasArrived, isIncoming } from './services/inventoryProcurement.mjs';
+import { employeeCode, nextEmployeeNumber, reviewEmployees, materializeEmployees } from './services/employeeImport.mjs';
+import { nextDisplayId, newDisplayId, prefixedId, prefixes, orderByReference, linkedDisplayId, stockUnits } from './services/recordIds.mjs';
 import Button from './components/Button';
 import React, {
   createContext,
@@ -949,7 +951,7 @@ function createAlerts({
 
   procurementRequests.forEach((request) => {
     const ageDays = Math.floor((new Date() - new Date(request.createdAt || today)) / 86400000);
-    if (request.status !== 'Added To Inventory' && ageDays > 14) {
+    if (isIncoming(request) && ageDays > 14) {
       alerts.push({
         id: `proc-delay-${request.procurementId}`,
         alert_type: 'Delayed Procurement',
@@ -1026,32 +1028,15 @@ function buildAuditLogs({ orders, shipments, customers, vehicles }) {
 }
 
 function nextOrderNumber(orders) {
-  const max = orders.reduce((highest, order) => {
-    const value = Number.parseInt(order.orderNumber, 10);
-    return Number.isNaN(value) ? highest : Math.max(highest, value);
-  }, 0);
-  return String(max + 1).padStart(4, '0');
+  return nextDisplayId(orders, 'orderNumber');
 }
 
 function nextQuoteId(quotes) {
-  return nextDisplayId(quotes, 'quoteId') || 'QT-0001';
-}
-
-function nextDisplayId(items, key) {
-  const best = items.reduce((currentBest, item) => {
-    const text = String(item[key] || '');
-    const match = text.match(/^(.*?)(\d+)$/);
-    if (!match) return currentBest;
-    const value = Number.parseInt(match[2], 10);
-    if (Number.isNaN(value) || value < currentBest.value) return currentBest;
-    return { prefix: match[1], width: match[2].length, value };
-  }, { prefix: '', width: 4, value: 0 });
-
-  return `${best.prefix}${String(best.value + 1).padStart(Math.max(best.width, 4), '0')}`;
+  return nextDisplayId(quotes, 'quoteId');
 }
 
 function nextProcurementId(requests) {
-  return nextDisplayId(requests, 'procurementId') || 'PR-0001';
+  return nextDisplayId(requests, 'procurementId');
 }
 
 function inDateRange(value, startDate, endDate) {
@@ -1756,6 +1741,7 @@ function toShipmentRow(shipment, userId, includeEnterprise = true) {
 function fromProcurementRow(row) {
   const request = {
     procurementId: row.procurement_id,
+    inventoryIds: row.inventory_ids || [],
     vehicleBrand: row.vehicle_brand,
     vehicleModel: row.vehicle_model,
     quantity: row.quantity,
@@ -2187,7 +2173,7 @@ function buildAiContext({
           : {}),
       })),
       activeProcurements: procurementRequests
-        .filter((request) => request.status !== 'Added To Inventory')
+        .filter(isIncoming)
         .slice(0, 20)
         .map((request) => ({
           id: request.id,
@@ -2547,6 +2533,12 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
   const [error, setError] = useState('');
   const [lastUpdated, setLastUpdated] = useState(null);
   const guestMode = isGuestUser(user);
+  const recordScope = JSON.stringify([user?.id, currentCompanyId, ecosystemReady, permissions?.role]);
+  const activeRecordScope = useRef('');
+  useEffect(() => {
+    activeRecordScope.current = recordScope;
+    return () => { activeRecordScope.current = ''; };
+  }, [recordScope]);
   const scopeQuery = (query) => ecosystemReady && currentCompanyId
     ? query.eq('company_id', currentCompanyId)
     : query;
@@ -2609,6 +2601,21 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
       throw requestError;
     }
     return { rows: data || [], available: true };
+  }
+
+  // Include every visible page when counting units, assigning the next ID,
+  // checking duplicates and resolving reporting managers.
+  async function readNumberedRows(table, key, all, columns = '*') {
+    const records = [];
+    while (true) {
+      const query = scopeQuery(supabase.from(table).select(columns, {count:'exact'}));
+      if (!all) query.eq('created_by', user.id);
+      const { data, count, error } = await query.order('created_at', {ascending:false}).order(key)
+        .range(records.length, records.length + 999);
+      if (error) return {error};
+      records.push(...data);
+      if (!data.length || count == null || records.length >= count) return {data:records};
+    }
   }
 
   async function loadRecords() {
@@ -2727,25 +2734,17 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
       const needsPayroll = permissions.canViewPayroll?.() || (permissions.isExecutive && permissions.canViewPage('AI COO'));
 
       const vehicleQuery = !needsVehicles ? emptyQuery
-        : permissions.isExecutive || permissions.role === 'Inventory Manager' || permissions.role === 'Finance Manager'
-          ? scopeQuery(supabase.from('vehicles').select('*')).order('created_at', { ascending: false })
-          : scopeQuery(supabase.from('vehicles').select('*').eq('created_by', user.id)).order('created_at', { ascending: false });
+        : readNumberedRows('vehicles', 'id', permissions.isExecutive || permissions.role === 'Inventory Manager' || permissions.role === 'Finance Manager');
       const orderQuery = !needsOrders ? emptyQuery
-        : readAll || permissions.role === 'Logistics Manager'
-          ? scopeQuery(supabase.from('orders').select('*')).order('created_at', { ascending: false })
-          : scopeQuery(supabase.from('orders').select('*').eq('created_by', user.id)).order('created_at', { ascending: false });
+        : readNumberedRows('orders', 'id', readAll || permissions.role === 'Logistics Manager');
       const quoteQuery = !needsQuotes ? emptyQuery
-        : readAll
-          ? scopeQuery(supabase.from('quotes').select('*')).order('created_at', { ascending: false })
-          : scopeQuery(supabase.from('quotes').select('*').eq('created_by', user.id)).order('created_at', { ascending: false });
+        : readNumberedRows('quotes', 'quote_id', readAll);
       const customerQuery = !needsCustomers ? emptyQuery
         : readAll
           ? scopeQuery(supabase.from('customers').select('*')).order('created_at', { ascending: false })
           : scopeQuery(supabase.from('customers').select('*').eq('created_by', user.id)).order('created_at', { ascending: false });
       const shipmentQuery = !needsShipments ? emptyQuery
-        : permissions.isExecutive || permissions.role === 'Logistics Manager' || permissions.role === 'Finance Manager'
-          ? scopeQuery(supabase.from('shipments').select('*')).order('created_at', { ascending: false })
-          : scopeQuery(supabase.from('shipments').select('*').eq('created_by', user.id)).order('created_at', { ascending: false });
+        : readNumberedRows('shipments', 'shipment_id', permissions.isExecutive || permissions.role === 'Logistics Manager' || permissions.role === 'Finance Manager');
       const logisticsPartnerQuery = !needsShipments ? emptyQuery
         : permissions.isExecutive || permissions.role === 'Logistics Manager' || permissions.role === 'Finance Manager'
           ? scopeQuery(supabase.from('logistics_partners').select('*')).order('created_at', { ascending: false })
@@ -2755,9 +2754,7 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
           ? scopeQuery(supabase.from('order_timeline_events').select('*')).order('created_at', { ascending: true })
           : scopeQuery(supabase.from('order_timeline_events').select('*').eq('created_by', user.id)).order('created_at', { ascending: true });
       const procurementQuery = !needsProcurement ? emptyQuery
-        : permissions.isExecutive || permissions.role === 'Inventory Manager' || permissions.role === 'Finance Manager'
-          ? scopeQuery(supabase.from('procurement_requests').select('*')).order('created_at', { ascending: false })
-          : scopeQuery(supabase.from('procurement_requests').select('*').eq('created_by', user.id)).order('created_at', { ascending: false });
+        : readNumberedRows('procurement_requests', 'procurement_id', permissions.isExecutive || permissions.role === 'Inventory Manager' || permissions.role === 'Finance Manager');
       const supplierQuery = !needsProcurement ? emptyQuery
         : permissions.isExecutive || permissions.role === 'Inventory Manager' || permissions.role === 'Finance Manager'
           ? scopeQuery(supabase.from('suppliers').select('*')).order('created_at', { ascending: false })
@@ -2787,8 +2784,7 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
         : scopeQuery(supabase.from('customer_contacts').select('*')).order('created_at', { ascending: true });
       const customerNoteQuery = !needsCustomers ? emptyQuery
         : scopeQuery(supabase.from('customer_notes').select('*')).order('created_at', { ascending: false });
-      const employeeQuery = !needsHr ? emptyQuery
-        : scopeQuery(supabase.from('employees').select('*')).order('created_at', { ascending: false });
+      const employeeQuery = needsHr ? readNumberedRows('employees', 'id', true) : emptyQuery;
       const hrDepartmentQuery = !needsHr ? emptyQuery
         : scopeQuery(supabase.from('hr_departments').select('*')).order('name', { ascending: true });
       const payrollQuery = !needsPayroll || !permissions.canViewFinancials() ? emptyQuery
@@ -2920,12 +2916,12 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
     return { saved, next };
   }
 
-  async function saveVehicle(vehicle, editingId) {
+  async function saveVehicle(input, editingId) {
     if (!permissions?.canManageInventory()) throw new Error('Your role cannot manage inventory.');
+    const current = guestMode ? loadGuestRecords().vehicles : vehicles;
+    const vehicle = editingId ? input : { ...input, id:newDisplayId(current, 'id', input.id) };
     if (guestMode) {
-      // Each CSV row must include earlier rows saved during this same import.
-      const current = loadGuestRecords().vehicles;
-      const { saved, next } = localSave(current, setVehicles, (item) => item.id, { ...vehicle, id: editingId || vehicle.id || nextDisplayId(current, 'id') }, editingId, 'vehicle');
+      const { saved, next } = localSave(current, setVehicles, (item) => item.id, vehicle, editingId, 'vehicle');
       persistGuestPatch({ vehicles: next });
       return saved;
     }
@@ -2955,14 +2951,16 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
 
   async function saveOrder(order, editingId) {
     if (!permissions?.canManageOrders()) throw new Error('Your role cannot manage orders.');
+    const guest = guestMode ? loadGuestRecords() : null;
+    const currentOrders = guest?.orders || orders;
     const orderToSave = {
       ...order,
-      orderNumber: order.orderNumber || nextOrderNumber(orders),
+      orderNumber: editingId ? order.orderNumber : newDisplayId(currentOrders, 'orderNumber', order.orderNumber),
     };
     if (guestMode) {
-      const { saved, next } = localSave(orders, setOrders, (item) => item.id, { ...orderToSave, id: editingId || orderToSave.id || guestId('order') }, editingId, 'order');
-      const nextTimelines = editingId ? orderTimelines : {
-        ...orderTimelines,
+      const { saved, next } = localSave(currentOrders, setOrders, (item) => item.id, { ...orderToSave, id: editingId || orderToSave.id || guestId('order') }, editingId, 'order');
+      const nextTimelines = editingId ? guest.orderTimelines : {
+        ...guest.orderTimelines,
         [saved.id]: [{ id: guestId('timeline'), orderId: saved.id, status: saved.status, note: 'Guest order created.', createdAt: new Date().toISOString() }],
       };
       setOrderTimelines(nextTimelines);
@@ -2999,12 +2997,13 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
 
   async function saveQuote(quote, editingId) {
     if (!permissions?.canManageQuotes()) throw new Error('Your role cannot manage quotes.');
+    const currentQuotes = guestMode ? loadGuestRecords().quotes || [] : quotes;
     const quoteToSave = {
       ...quote,
-      quoteId: quote.quoteId || nextQuoteId(quotes),
+      quoteId: editingId || newDisplayId(currentQuotes, 'quoteId', quote.quoteId),
     };
     if (guestMode) {
-      const { saved, next } = localSave(quotes, setQuotes, (item) => item.quoteId, quoteToSave, editingId, 'quote');
+      const { saved, next } = localSave(currentQuotes, setQuotes, (item) => item.quoteId, quoteToSave, editingId, 'quote');
       persistGuestPatch({ quotes: next });
       return saved;
     }
@@ -3141,9 +3140,14 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
   async function saveShipment(shipment, editingId) {
     if (!permissions?.canManageShipments()) throw new Error('Your role cannot manage shipments.');
     const linkedCustomer = customers.find((customer) => sameText(customer.name, shipment.customerName));
-    const shipmentToSave = { ...shipment, customerId: shipment.customerId || linkedCustomer?.id || '' };
+    const currentShipments = guestMode ? loadGuestRecords().shipments || [] : shipments;
+    const shipmentToSave = {
+      ...shipment,
+      shipmentId: editingId || newDisplayId(currentShipments, 'shipmentId', shipment.shipmentId),
+      customerId: shipment.customerId || linkedCustomer?.id || '',
+    };
     if (guestMode) {
-      const { saved, next } = localSave(shipments, setShipments, (item) => item.shipmentId, { ...shipmentToSave, shipmentId: editingId || shipmentToSave.shipmentId || nextDisplayId(shipments, 'shipmentId') || 'SHIP-0001' }, editingId, 'shipment');
+      const { saved, next } = localSave(currentShipments, setShipments, (item) => item.shipmentId, shipmentToSave, editingId, 'shipment');
       persistGuestPatch({ shipments: next });
       return saved;
     }
@@ -3212,41 +3216,6 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
     setLogisticsPartners((current) => current.filter((item) => item.id !== id));
   }
 
-  async function syncProcurementToInventory(request) {
-    const vehicleName = `${request.vehicleBrand} ${request.vehicleModel}`.trim().toLowerCase();
-    const existing = vehicles.find((vehicle) => `${vehicle.brand} ${vehicle.model}`.trim().toLowerCase() === vehicleName);
-    if (existing) {
-      const updated = {
-        ...existing,
-        quantity: numberValue(existing.quantity) + numberValue(request.quantity),
-        purchasePrice: request.estimatedPurchaseCost || existing.purchasePrice,
-        status: 'Available',
-        lifecycleStatus: 'In Inventory',
-        linkedProcurementId: request.procurementId,
-        arrivalDate: request.actualDeliveryDate || existing.arrivalDate || today,
-      };
-      await saveVehicle(updated, existing.id);
-      return;
-    }
-
-    const newVehicle = {
-      ...blankVehicle,
-      id: nextDisplayId(vehicles, 'id'),
-      brand: request.vehicleBrand,
-      model: request.vehicleModel,
-      category: 'Procured Vehicle',
-      quantity: numberValue(request.quantity),
-      purchasePrice: numberValue(request.estimatedPurchaseCost),
-      sellingPrice: numberValue(request.estimatedPurchaseCost),
-      status: 'Available',
-      lifecycleStatus: 'In Inventory',
-      linkedProcurementId: request.procurementId,
-      arrivalDate: request.actualDeliveryDate || today,
-      supplierId: request.supplierId || '',
-    };
-    await saveVehicle(newVehicle, '');
-  }
-
   async function addProcurementTimelineEvent(procurementId, status, note) {
     if (guestMode) {
       const saved = { id: guestId('procurement-timeline'), procurementId, status, note, createdAt: new Date().toISOString() };
@@ -3289,39 +3258,80 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
 
   async function saveProcurementRequest(request, editingId) {
     if (!permissions?.canManageProcurement()) throw new Error('Your role cannot manage procurement.');
+    const guest = guestMode ? loadGuestRecords() : null;
+    const currentRequests = guest?.procurementRequests || procurementRequests;
+    const previous = currentRequests.find(item => item.procurementId === editingId);
     const requestToSave = {
       ...request,
-      procurementId: request.procurementId || nextProcurementId(procurementRequests),
+      quantity:numberValue(request.quantity),
+      procurementId: editingId || newDisplayId(currentRequests, 'procurementId', request.procurementId),
     };
+    const receive = isVehiclePurchase(requestToSave) && hasArrived(requestToSave);
+    if (receive && (!Number.isSafeInteger(requestToSave.quantity) || requestToSave.quantity < 1)) {
+      throw Error('Enter a positive whole number of vehicles.');
+    }
+    const deliveryDay = new Date().toISOString().slice(0,10);
+    if (receive) requestToSave.actualDeliveryDate ||= previous?.actualDeliveryDate || deliveryDay;
+    const statusChanged = !editingId || previous?.status !== requestToSave.status;
+    const note = editingId ? 'Status changed to ' + requestToSave.status + '.' : 'Procurement request created.';
+    const merge = (rows,item) => editingId
+      ? rows.map(row => row.procurementId === editingId ? item : row)
+      : [item, ...rows];
+
     if (guestMode) {
-      const previous = procurementRequests.find((item) => item.procurementId === editingId);
-      const { saved, next } = localSave(procurementRequests, setProcurementRequests, (item) => item.procurementId, requestToSave, editingId, 'procurement');
-      let nextTimelines = procurementTimelines;
-      if (!editingId || previous?.status !== saved.status) {
-        const timelineEvent = { id: guestId('procurement-timeline'), procurementId: saved.procurementId, status: saved.status, note: editingId ? `Status changed to ${saved.status}.` : 'Guest procurement request created.', createdAt: new Date().toISOString() };
-        nextTimelines = { ...procurementTimelines, [saved.procurementId]: [...(procurementTimelines[saved.procurementId] || []), timelineEvent] };
-        setProcurementTimelines(nextTimelines);
+      if (editingId && !previous) throw Error('This request was removed. Refresh the list.');
+      const at = new Date().toISOString();
+      const receipt = guestReceipt({...requestToSave, inventoryIds:previous?.inventoryIds}, previous, guest.vehicles || [], deliveryDay);
+      const saved = {...receipt.request, createdAt:previous?.createdAt || at, updatedAt:at};
+      const patch = {procurementRequests:merge(currentRequests,saved)};
+      if (statusChanged) {
+        const history = guest.procurementTimelines || {};
+        const ref = saved.procurementId;
+        const event = {id:guestId('procurement-timeline'),procurementId:ref,status:saved.status,note,createdAt:at};
+        patch.procurementTimelines = {...history,[ref]:[...(history[ref] || []),event]};
       }
-      persistGuestPatch({ procurementRequests: next, procurementTimelines: nextTimelines });
+      if (receipt.added.length) {
+        const arrivals = receipt.added.map(unit => ({...blankVehicle,...unit,createdAt:at}));
+        patch.vehicles = [...arrivals,...(guest.vehicles || [])];
+        patch.vehicleEvents = {...guest.vehicleEvents};
+        for (const item of arrivals) {
+          patch.vehicleEvents[item.id] = [{id:guestId('vehicle-event'),vehicleId:item.id,status:'In Inventory',
+            note:'Received from ' + saved.procurementId,createdAt:at}];
+        }
+      }
+      saveGuestRecords(guestPatch(guest,patch));
+      setProcurementRequests(patch.procurementRequests);
+      if (patch.procurementTimelines) setProcurementTimelines(patch.procurementTimelines);
+      if (patch.vehicles) {
+        setVehicles(patch.vehicles);
+        setVehicleEvents(patch.vehicleEvents);
+      }
+      setLastUpdated(new Date());
       return saved;
     }
-    const previous = procurementRequests.find((item) => item.procurementId === editingId);
-    const query = editingId
-      ? scopeQuery(supabase.from('procurement_requests').update(toProcurementRow(requestToSave, null, phase2Ready)).eq('procurement_id', editingId)).select().single()
-      : supabase.from('procurement_requests').insert(scopeRow(toProcurementRow(requestToSave, user.id, phase2Ready))).select().single();
-    const saved = fromProcurementRow(await runRequest(query));
-    setProcurementRequests((current) => editingId ? current.map((item) => item.procurementId === editingId ? saved : item) : [saved, ...current]);
 
-    if (!editingId) {
-      await addProcurementTimelineEvent(saved.procurementId, saved.status, 'Procurement request created.');
-    } else if (previous?.status !== saved.status) {
-      await addProcurementTimelineEvent(saved.procurementId, saved.status, `Status changed to ${saved.status}.`);
+    let saved;
+    if (receive) {
+      if (!ecosystemReady || !currentCompanyId) throw Error('Select a company before receiving stock.');
+      const {data,error:receiptError} = await supabase.rpc('receive_procurement', {
+        p_company:currentCompanyId, p_request:toProcurementRow(requestToSave,null,true), p_edit_id:editingId || null,
+      });
+      if (receiptError) throw Error(friendlyError(receiptError,'Could not confirm this receipt. Refresh before retrying.'));
+      if (activeRecordScope.current !== recordScope) throw Error('Company changed. Check the original company for this receipt.');
+      saved = fromProcurementRow(data.request);
+      const arrivals = data.vehicles.map(fromVehicleRow);
+      const ids = new Set(arrivals.map(unit => unit.id));
+      setVehicles(current => [...arrivals,...current.filter(unit => !ids.has(unit.id))]);
+      window.dispatchEvent(new Event('velora:activity'));
+    } else {
+      const query = editingId
+        ? scopeQuery(supabase.from('procurement_requests').update(toProcurementRow(requestToSave, null, phase2Ready)).eq('procurement_id', editingId)).select().single()
+        : supabase.from('procurement_requests').insert(scopeRow(toProcurementRow(requestToSave, user.id, phase2Ready))).select().single();
+      saved = fromProcurementRow(await runRequest(query));
     }
-
-    const inventoryStatuses = ['Received', 'Added To Inventory'];
-    if (inventoryStatuses.includes(saved.status) && !inventoryStatuses.includes(previous?.status)) {
-      await syncProcurementToInventory(saved);
-    }
+    setProcurementRequests(current => merge(current,saved));
+    if (statusChanged) await addProcurementTimelineEvent(saved.procurementId, saved.status, note);
+    setLastUpdated(new Date());
     return saved;
   }
 
@@ -3689,11 +3699,46 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
   }
 
   function nextEmployeeCode() {
-    const max = employees.reduce((highest, employee) => {
-      const match = String(employee.employeeCode || '').match(/(\d+)$/);
-      return match ? Math.max(highest, Number.parseInt(match[1], 10) || 0) : highest;
-    }, 0);
-    return `EMP-${String(max + 1).padStart(4, '0')}`;
+    return employeeCode(nextEmployeeNumber(employees.map(employee => employee.employeeCode)));
+  }
+
+  async function importEmployees(rows, approved = null) {
+    if (!permissions?.canManageHR()) throw Error('Your role cannot import employees.');
+    if (loading || error) throw Error('Wait for the employee list to load or refresh it before importing.');
+    let directory, guestRecords;
+    if (guestMode) {
+      guestRecords = JSON.parse(window.localStorage.getItem(guestRecordsKey));
+      if (!guestRecords) throw Error('Reload the guest workspace before importing employees.');
+      directory = guestRecords.employees || [];
+    } else {
+      if (!ecosystemReady || !currentCompanyId) throw Error('Select a company before importing employees.');
+      const result = await readNumberedRows('employees', 'id', true, 'id,employee_id,email');
+      if (activeRecordScope.current !== recordScope) throw Error('Company changed. Review the file again.');
+      if (result.error) throw Error(friendlyError(result.error, 'Could not check current employees.'));
+      directory = result.data.map(fromEmployeeRow);
+    }
+    const review = reviewEmployees(rows, directory, today);
+    if (!approved) return review;
+    if (JSON.stringify(review) !== JSON.stringify(approved)) {
+      throw Error('The employee list changed. Upload the CSV again to review the latest IDs and reporting managers.');
+    }
+    const batch = materializeEmployees(review);
+    if (guestMode) {
+      const next = [...batch, ...directory];
+      saveGuestRecords({ ...guestRecords, employees:next });
+      setEmployees(next);
+    } else {
+      const inserts = batch.map(employee => scopeRow({id:employee.id, ...toEmployeeRow(employee, user.id)}));
+      const {error:writeError} = await supabase.from('employees').insert(inserts);
+      if (activeRecordScope.current !== recordScope) return;
+      if (writeError) {
+        if (writeError.code === '23505') throw Error('An employee ID already exists. Review the file and upload it again.');
+        throw Error(friendlyError(writeError, 'Could not confirm the import. Refresh the employee list before retrying.'));
+      }
+      setEmployees(current => [...batch, ...current]);
+    }
+    setLastUpdated(new Date());
+    return batch.length;
   }
 
   async function saveEmployee(employee, editingId) {
@@ -4037,6 +4082,7 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
     addCustomerNote,
     deleteCustomerNote,
     saveEmployee,
+    importEmployees,
     deleteEmployee,
     saveHrDepartment,
     deleteHrDepartment,
@@ -4501,14 +4547,43 @@ function CommandPalette({ open, onAtlasSearch, onClose, setActivePage, allowedPa
   );
 }
 
-function VehicleForm({ value, onChange, onSubmit, editingId, onCancel, directory, savedLocation, supplierDirectory, saving }) {
+// A new record starts with a suggested number. Keep the prefix when the
+// user replaces the digits, and leave existing identifiers exactly as stored.
+function RecordIdInput({ field, value, editing, onChange, records }) {
+  const prefix = prefixes[field] + '-';
+  const update = text => onChange({ ...value, [field]:text });
+  const number = value[field] || '';
+  const input = useRef(null);
+  useEffect(() => {
+    const candidate = prefixedId(field,number);
+    const duplicate = !editing && candidate && records.some(item =>
+      String(item[field] || '').toUpperCase() === candidate.toUpperCase());
+    input.current.setCustomValidity(duplicate ? candidate + ' is already in use.' : '');
+  }, [number, field, editing, records]);
+  return <input ref={input} value={number} readOnly={editing && field !== 'orderNumber'} placeholder={prefix + '0001'}
+    onFocus={event => {
+      if (!editing && number.startsWith(prefix)) event.target.setSelectionRange(prefix.length,number.length);
+    }}
+    onChange={event => {
+      const text = event.target.value;
+      if (editing) return update(text);
+      if (prefix.startsWith(text.toUpperCase()) && number === prefix) return update(prefix);
+      const suffix = text.toUpperCase().startsWith(prefix) ? text.slice(prefix.length) : text;
+      update(prefix + suffix);
+    }}
+    onBlur={() => {
+      if (!editing) update(prefixedId(field,number) || prefix);
+    }} />;
+}
+
+function VehicleForm({ idRecords, value, onChange, onSubmit, editingId, onCancel, directory, savedLocation, supplierDirectory, saving }) {
   const selected = directory?.resolve(value.locationName);
   const unavailable = value.locationName && selected?.status !== 'Active';
   const keepSaved = unavailable && value.locationName === savedLocation;
   return (
     <form className="entry-form" onSubmit={onSubmit}>
       <Field label="Vehicle ID">
-        <input value={value.id} onChange={(e) => onChange({ ...value, id: e.target.value })} required />
+        <RecordIdInput records={idRecords} field="id" value={value} editing={!!editingId} onChange={onChange} />
       </Field>
       <Field label="Brand">
         <input value={value.brand} onChange={(e) => onChange({ ...value, brand: e.target.value })} required />
@@ -4593,7 +4668,7 @@ function VehicleForm({ value, onChange, onSubmit, editingId, onCancel, directory
   );
 }
 
-function OrderForm({ value, onChange, onSubmit, editingId, onCancel, vehicleOptions, customerOptions }) {
+function OrderForm({ idRecords, value, onChange, onSubmit, editingId, onCancel, vehicleOptions, customerOptions }) {
   function vehicleLabel(vehicle) {
     return `${vehicle.brand} ${vehicle.model}`;
   }
@@ -4624,7 +4699,7 @@ function OrderForm({ value, onChange, onSubmit, editingId, onCancel, vehicleOpti
   return (
     <form className="entry-form" onSubmit={onSubmit}>
       <Field label="Order Number">
-        <input value={value.orderNumber} onChange={(e) => onChange({ ...value, orderNumber: e.target.value })} placeholder="Auto, e.g. 0001" />
+        <RecordIdInput records={idRecords} field="orderNumber" value={value} editing={!!editingId} onChange={onChange} />
       </Field>
       <Field label="Customer Name">
         <input list="customer-list" value={value.customerName} onChange={(e) => onChange({ ...value, customerName: e.target.value })} placeholder="Select existing or type new" required />
@@ -4674,7 +4749,7 @@ function OrderForm({ value, onChange, onSubmit, editingId, onCancel, vehicleOpti
   );
 }
 
-function QuoteForm({ value, onChange, onSubmit, editingId, onCancel, vehicleOptions, customerOptions }) {
+function QuoteForm({ idRecords, value, onChange, onSubmit, editingId, onCancel, vehicleOptions, customerOptions }) {
   function vehicleLabel(vehicle) {
     return `${vehicle.brand} ${vehicle.model}`;
   }
@@ -4705,7 +4780,7 @@ function QuoteForm({ value, onChange, onSubmit, editingId, onCancel, vehicleOpti
   return (
     <form className="entry-form" onSubmit={onSubmit}>
       <Field label="Quote ID">
-        <input readOnly={!!editingId} value={value.quoteId} onChange={(e) => onChange({ ...value, quoteId: e.target.value })} placeholder="Auto, e.g. QT-0001" />
+        <RecordIdInput records={idRecords} field="quoteId" value={value} editing={!!editingId} onChange={onChange} />
       </Field>
       <Field label="Customer Name">
         <input list="quote-customer-list" value={value.customerName} onChange={(e) => onChange({ ...value, customerName: e.target.value })} placeholder="Select existing or type new" required />
@@ -4759,7 +4834,7 @@ function QuoteForm({ value, onChange, onSubmit, editingId, onCancel, vehicleOpti
 }
 
 
-function ShipmentForm({ value, onChange, onSubmit, editingId, onCancel, orderOptions, logisticsPartners = [] }) {
+function ShipmentForm({ idRecords, value, onChange, onSubmit, editingId, onCancel, orderOptions, logisticsPartners = [] }) {
   function applyLinkedOrder(orderId) {
     const linkedOrder = orderOptions.find((order) => order.id === orderId);
     onChange({
@@ -4781,7 +4856,7 @@ function ShipmentForm({ value, onChange, onSubmit, editingId, onCancel, orderOpt
   return (
     <form className="entry-form shipment-form" onSubmit={onSubmit}>
       <Field label="Shipment ID">
-        <input readOnly={!!editingId} value={value.shipmentId} onChange={(e) => onChange({ ...value, shipmentId: e.target.value })} required />
+        <RecordIdInput records={idRecords} field="shipmentId" value={value} editing={!!editingId} onChange={onChange} />
       </Field>
       <Field label="Linked Order">
         <select value={value.linkedOrderId} onChange={(e) => applyLinkedOrder(e.target.value)}>
@@ -4872,7 +4947,7 @@ function ShipmentForm({ value, onChange, onSubmit, editingId, onCancel, orderOpt
   );
 }
 
-function ProcurementRequestForm({ value, onChange, onSubmit, editingId, onCancel, suppliers, orders = [] }) {
+function ProcurementRequestForm({ idRecords, value, onChange, onSubmit, editingId, onCancel, suppliers, orders = [], saving }) {
   function applySupplier(name) {
     const supplier = suppliers.find((item) => item.supplierName === name);
     onChange({
@@ -4885,7 +4960,7 @@ function ProcurementRequestForm({ value, onChange, onSubmit, editingId, onCancel
   return (
     <form className="entry-form procurement-form" onSubmit={onSubmit}>
       <Field label="Procurement ID">
-        <input readOnly={!!editingId} value={value.procurementId} onChange={(e) => onChange({ ...value, procurementId: e.target.value })} required />
+        <RecordIdInput records={idRecords} field="procurementId" value={value} editing={!!editingId} onChange={onChange} />
       </Field>
       <Field label="Vehicle Brand">
         <input value={value.vehicleBrand} onChange={(e) => onChange({ ...value, vehicleBrand: e.target.value })} required />
@@ -4959,7 +5034,10 @@ function ProcurementRequestForm({ value, onChange, onSubmit, editingId, onCancel
         <textarea value={value.notes} onChange={(e) => onChange({ ...value, notes: e.target.value })} />
       </Field>
       <div className="form-actions">
-        <Button variant="primary" type="submit">{editingId ? 'Save request' : 'Create request'}</Button>
+        {value.inventoryIds?.length > 0
+          ? <small>Inventory already received. Saving again will not add more vehicles.</small>
+          : isVehiclePurchase(value) && hasArrived(value) && <small>Saving adds a separate Inventory ID for each arriving vehicle.</small>}
+        <Button variant="primary" type="submit" loading={saving}>{editingId ? 'Save request' : 'Create request'}</Button>
         {editingId && <Button variant="secondary" type="button" className="secondary" onClick={onCancel}>Cancel</Button>}
       </div>
     </form>
@@ -5732,7 +5810,7 @@ function InventoryLocationOptions({ directory }) {
   return directory?.active.map(site => <option key={site.id} value={site.id}>{site.path} · {site.id}</option>);
 }
 
-function Inventory({ onAtlas, company, guest, vehicles, suppliers, vehicleEvents = {}, saveVehicle, deleteVehicle, canEdit, canDelete }) {
+function Inventory({ onAtlas, company, guest, vehicles, orders, procurementRequests, shipments, suppliers, vehicleEvents = {}, saveVehicle, deleteVehicle, canEdit, canDelete }) {
   const confirm = useConfirm();
   const destination=useContext(OperationContext);
   const [query, setQuery] = useState(destination?.target||'');
@@ -5828,9 +5906,10 @@ function Inventory({ onAtlas, company, guest, vehicles, suppliers, vehicleEvents
     });
     for (const [index, row] of rows.entries()) {
       const requestedId = csvValue(row, ['vehicle_id', 'inventory_id', 'id']);
+      const orderRef = csvValue(row, ['linked_order_id', 'order_id', 'order_number']);
       const vehicle = {
         ...blankVehicle,
-        id: requestedId || nextDisplayId(workingVehicles, 'id'),
+        id: newDisplayId(workingVehicles, 'id', requestedId),
         brand: csvValue(row, 'brand'),
         model: csvValue(row, 'model'),
         category: csvValue(row, 'category'),
@@ -5845,9 +5924,9 @@ function Inventory({ onAtlas, company, guest, vehicles, suppliers, vehicleEvents
         color: csvValue(row, 'color'),
         modelYear: csvValue(row, ['model_year', 'year']),
         ...assignments[index],
-        linkedProcurementId: csvValue(row, ['linked_procurement_id', 'procurement_id']),
-        linkedOrderId: csvValue(row, ['linked_order_id', 'order_id']),
-        linkedShipmentId: csvValue(row, ['linked_shipment_id', 'shipment_id']),
+        linkedProcurementId: linkedDisplayId(procurementRequests, 'procurementId', csvValue(row, ['linked_procurement_id', 'procurement_id'])),
+        linkedOrderId: orderByReference(orders, orderRef)?.id || orderRef,
+        linkedShipmentId: linkedDisplayId(shipments, 'shipmentId', csvValue(row, ['linked_shipment_id', 'shipment_id'])),
         arrivalDate: csvValue(row, ['arrival_date', 'received_date']),
         deliveryDate: csvValue(row, ['delivery_date', 'sold_date']),
         notes: csvValue(row, ['notes', 'note', 'remarks']),
@@ -5863,7 +5942,7 @@ function Inventory({ onAtlas, company, guest, vehicles, suppliers, vehicleEvents
 
   return (
     <section className="page-stack">
-      <PageHeader eyebrow="Inventory" title="Vehicle stock" description="Track available, reserved, and sold vehicles across Velora locations.">
+      <PageHeader eyebrow="Inventory" title="Vehicle stock" description={formatIndianNumber(stockUnits(vehicles)) + ' units across ' + formatIndianNumber(vehicles.length) + ' inventory records.'}>
         <div className="toolbar">
           <Button type="button" onClick={onAtlas}><Network /> Open ATLAS</Button>
           <input className="search" aria-label="Search vehicles" placeholder="Search vehicles" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -5888,7 +5967,7 @@ function Inventory({ onAtlas, company, guest, vehicles, suppliers, vehicleEvents
         : !directory.active.length && <small>No active locations. Add or activate a location in ATLAS.</small>}
       {canEdit && <RecordEntry label="vehicle" editingId={editingId}>
         {vehicleError && <p className="form-error" role="alert">{vehicleError}</p>}
-        <VehicleForm value={form} directory={directory} savedLocation={savedLocation} supplierDirectory={supplierDirectory} saving={saving}
+        <VehicleForm idRecords={vehicles} value={form} directory={directory} savedLocation={savedLocation} supplierDirectory={supplierDirectory} saving={saving}
           onChange={next => { setForm(next); setVehicleError(''); }} onSubmit={submitVehicle} editingId={editingId}
           onCancel={() => { setForm(newVehicleForm); setEditingId(''); setVehicleError(''); }} />
       </RecordEntry>}
@@ -5925,7 +6004,9 @@ function Inventory({ onAtlas, company, guest, vehicles, suppliers, vehicleEvents
             {table.rows.map((vehicle) => (
               <React.Fragment key={vehicle.id}>
                 <tr>
-                  <td>{vehicle.id} <JourneyLink source={'vehicles:'+vehicle.id}/></td>
+                  <td>{vehicle.id} <JourneyLink source={'vehicles:'+vehicle.id}/>
+                    {vehicle.linkedProcurementId && <div><small>From {vehicle.linkedProcurementId}</small></div>}
+                  </td>
                   <td>{vehicle.brand}</td>
                   <td>{vehicle.model}</td>
                   <td>{directory?.display(vehicle.locationName) || vehicle.locationName || 'Unassigned'}</td>
@@ -5995,6 +6076,9 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [requestForm, setRequestForm] = useState(newRequestForm);
+  const [savingRequest, setSavingRequest] = useState(false);
+  const [requestError, setRequestError] = useState('');
+  const [receipt, setReceipt] = useState(null);
   const pendingDraft=useRef(destination?.draft);
   const [editingRequestId, setEditingRequestId] = useState('');
   const [supplierForm, setSupplierForm] = useState(blankSupplier);
@@ -6018,18 +6102,45 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
   const requestTable = useTableView(filtered, { initialSortKey: 'procurementId' });
   const supplierTable = useTableView(suppliers, { initialSortKey: 'supplierName' });
   const totals = {
-    active: procurementRequests.filter((request) => !['Received', 'Added To Inventory', 'Cancelled'].includes(request.status)).length,
+    active: procurementRequests.filter(isIncoming).length,
     value: procurementRequests.reduce((sum, request) => sum + procurementValue(request), 0),
     pendingApprovals: procurementRequests.filter((request) => ['Draft', 'Pending Approval', 'Requested', 'Supplier Identified', 'Negotiation'].includes(request.status)).length,
     inTransit: procurementRequests.filter((request) => request.status === 'In Transit').length,
-    incomingInventory: procurementRequests.filter((request) => request.status !== 'Added To Inventory').reduce((sum, request) => sum + numberValue(request.quantity), 0),
+    incomingInventory: procurementRequests.filter(request => isVehiclePurchase(request) && isIncoming(request)).reduce((sum, request) => sum + numberValue(request.quantity), 0),
   };
 
-  async function submitRequest(event) {
+  async function saveRequest(request, editingId, quick = false) {
+    if (savingRequest) return;
+    setSavingRequest(true);
+    setRequestError('');
+    setReceipt(null);
+    try {
+      const saved = await saveProcurementRequest(request, editingId);
+      if (saved.inventoryIds?.length && hasArrived(saved)) setReceipt(saved);
+      if (!quick) {
+        setRequestForm(newRequestForm);
+        setEditingRequestId('');
+      }
+    } catch (err) {
+      setRequestError(friendlyError(err, 'Could not save this procurement request.'));
+    } finally {
+      setSavingRequest(false);
+    }
+  }
+
+  function submitRequest(event) {
     event.preventDefault();
-    await saveProcurementRequest(requestForm, editingRequestId);
-    setRequestForm(newRequestForm);
-    setEditingRequestId('');
+    return saveRequest(requestForm, editingRequestId);
+  }
+
+  async function markArrived(request) {
+    const confirmed = await confirm({
+      title: 'Mark ' + request.procurementId + ' as arrived?',
+      message: 'Receive ' + request.quantity + ' x ' + request.vehicleBrand + ' ' + request.vehicleModel +
+        ' into Inventory. Each vehicle gets its own VLM ID.',
+      confirmLabel: 'Receive stock', danger:false,
+    });
+    if (confirmed) await saveRequest({...request,status:'Arrived'},request.procurementId,true);
   }
 
   async function submitSupplier(event) {
@@ -6071,10 +6182,10 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
       const supplierName = csvValue(row, ['supplier_name', 'supplier']);
       const supplier = suppliers.find((item) => sameText(item.supplierName, supplierName));
       const orderReference = csvValue(row, ['linked_order_id', 'order_id', 'order_number']);
-      const linkedOrder = orders.find((order) => order.id === orderReference || order.orderNumber === orderReference);
+      const linkedOrder = orderByReference(orders, orderReference);
       const request = {
         ...blankProcurementRequest,
-        procurementId: csvValue(row, ['procurement_id', 'request_id']) || nextProcurementId(workingRequests),
+        procurementId: newDisplayId(workingRequests, 'procurementId', csvValue(row, ['procurement_id', 'request_id'])),
         vehicleBrand: csvValue(row, ['vehicle_brand', 'brand']),
         vehicleModel: csvValue(row, ['vehicle_model', 'model']),
         quantity: Math.max(numberValue(csvValue(row, 'quantity', 1)), 1),
@@ -6161,7 +6272,15 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
         <Metric label="Pending approvals" value={totals.pendingApprovals} tone="danger" icon={ShieldCheck} />
         <Metric label="Incoming inventory" value={totals.incomingInventory} tone="success" icon={Warehouse} />
       </div>
-      {canEdit && <RecordEntry prepared={!!destination?.draft} label="procurement request" editingId={editingRequestId}><ProcurementRequestForm value={requestForm} onChange={setRequestForm} onSubmit={submitRequest} editingId={editingRequestId} suppliers={suppliers} orders={orders} onCancel={() => { setRequestForm(newRequestForm); setEditingRequestId(''); }} /></RecordEntry>}
+      {requestError && <p role="alert" className="app-message error">{requestError}</p>}
+      {receipt && procurementRequests.some(row => row.procurementId === receipt.procurementId) &&
+        <div role="status" className="app-message toolbar">
+          <strong>{receipt.procurementId} / Inventory receipt</strong>
+          <span>{receipt.inventoryIds.length === 1 ? receipt.inventoryIds[0] :
+            receipt.inventoryIds.length + ' vehicles starting at ' + receipt.inventoryIds[0]}</span>
+          <Button size="sm" onClick={() => destination.navigate('Inventory',receipt.procurementId)}>View stock</Button>
+        </div>}
+      {canEdit && <RecordEntry prepared={!!destination?.draft} label="procurement request" editingId={editingRequestId}><ProcurementRequestForm idRecords={procurementRequests} saving={savingRequest} value={requestForm} onChange={setRequestForm} onSubmit={submitRequest} editingId={editingRequestId} suppliers={suppliers} orders={orders} onCancel={() => { setRequestForm(newRequestForm); setEditingRequestId(''); }} /></RecordEntry>}
       {canEdit && (
         <CsvImportPanel
           title="Import procurement"
@@ -6194,7 +6313,13 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
               <React.Fragment key={request.procurementId}>
                 <tr>
                   <td>{request.procurementId} <JourneyLink source={'procurement_requests:'+request.procurementId}/><FinanceLink start={{form:{kind:'Purchase',source:request.procurementId,party:request.supplierId,items:[{name:request.vehicleBrand+' '+request.vehicleModel,unit:'Unit',qty:String(request.quantity),price:String(request.unitBuyPrice||request.estimatedPurchaseCost),discount:'0',rate:'0',stock:''}]}}}>Record bill</FinanceLink></td>
-                  <td>{request.vehicleBrand} {request.vehicleModel}</td>
+                  <td>{request.vehicleBrand} {request.vehicleModel}
+                    {request.inventoryIds?.length > 0 && <div>
+                      <Button size="sm" onClick={() => destination.navigate('Inventory',request.procurementId)}>
+                        {request.inventoryIds[0]}{request.inventoryIds.length > 1 && ' +' + (request.inventoryIds.length - 1)}
+                      </Button>
+                    </div>}
+                  </td>
                   <td>{request.quantity}</td>
                   <td>{request.supplierName}</td>
                   <td>{request.supplierCountry}</td>
@@ -6206,6 +6331,8 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
                   <td>{request.expectedDeliveryDate || 'Not set'}</td>
                   <td><StatusBadge status={request.status} /></td>
                   <td className="row-actions">
+                    {canEdit && isVehiclePurchase(request) && isIncoming(request) &&
+                      <Button size="sm" disabled={savingRequest || !!editingRequestId} onClick={() => markArrived(request)}>Mark arrived</Button>}
                     <Button variant="secondary" size="sm" className="mini" onClick={() => setExpandedId(expandedId === request.procurementId ? '' : request.procurementId)}>{expandedId === request.procurementId ? 'Hide timeline' : 'Timeline'}</Button>
                     {canEdit && <Button variant="secondary" size="sm" className="mini" onClick={() => { setRequestForm(request); setEditingRequestId(request.procurementId); }}>Edit</Button>}
                     {canDelete && <Button variant="destructive" size="sm" className="mini danger" onClick={() => confirmDeleteProcurement(request)}>Delete</Button>}
@@ -6375,7 +6502,7 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
         || (inventoryVehicle ? inventoryVehicle.sellingPrice * quantity : 0);
       const order = {
         ...blankOrder,
-        orderNumber: csvValue(row, ['order_number', 'order_id']) || nextOrderNumber(workingOrders),
+        orderNumber: newDisplayId(workingOrders, 'orderNumber', csvValue(row, ['order_number', 'order_id'])),
         customerName: csvValue(row, ['customer_name', 'customer']),
         vehicle: vehicleName,
         quantity,
@@ -6417,7 +6544,7 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
           <DeleteAll register="orders" editing={editingId} />
         </div>
       </PageHeader>
-      {canEdit && <RecordEntry label="order" editingId={editingId}><OrderForm value={form} onChange={setForm} onSubmit={submitOrder} editingId={editingId} vehicleOptions={vehicles} customerOptions={customers} onCancel={() => { setForm(newOrderForm); setEditingId(''); }} /></RecordEntry>}
+      {canEdit && <RecordEntry label="order" editingId={editingId}><OrderForm idRecords={orders} value={form} onChange={setForm} onSubmit={submitOrder} editingId={editingId} vehicleOptions={vehicles} customerOptions={customers} onCancel={() => { setForm(newOrderForm); setEditingId(''); }} /></RecordEntry>}
       {canEdit && (
         <CsvImportPanel
           title="Import orders"
@@ -6550,7 +6677,7 @@ function Quotes({ quotes, saveQuote, deleteQuote, vehicles, customers, canEdit, 
         || (inventoryVehicle ? inventoryVehicle.sellingPrice * quantity : 0);
       const quote = {
         ...blankQuote,
-        quoteId: csvValue(row, ['quote_id', 'quote_number']) || nextQuoteId(workingQuotes),
+        quoteId: newDisplayId(workingQuotes, 'quoteId', csvValue(row, ['quote_id', 'quote_number'])),
         customerName: csvValue(row, ['customer_name', 'customer']),
         vehicle: vehicleName,
         quantity,
@@ -6599,7 +6726,7 @@ function Quotes({ quotes, saveQuote, deleteQuote, vehicles, customers, canEdit, 
           <DeleteAll register="quotes" editing={editingId} />
         </div>
       </PageHeader>
-      {canEdit && <RecordEntry label="quote" editingId={editingId}><QuoteForm value={form} onChange={setForm} onSubmit={submitQuote} editingId={editingId} vehicleOptions={vehicles} customerOptions={customers} onCancel={() => { setForm(newQuoteForm); setEditingId(''); }} /></RecordEntry>}
+      {canEdit && <RecordEntry label="quote" editingId={editingId}><QuoteForm idRecords={quotes} value={form} onChange={setForm} onSubmit={submitQuote} editingId={editingId} vehicleOptions={vehicles} customerOptions={customers} onCancel={() => { setForm(newQuoteForm); setEditingId(''); }} /></RecordEntry>}
       {canEdit && (
         <CsvImportPanel
           title="Import quotes"
@@ -7041,8 +7168,13 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
   const [carrierFilter, setCarrierFilter] = useState('All');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [form, setForm] = useState(()=>({...blankShipment,...destination?.draft}));
+  const nextShipmentId = useMemo(() => nextDisplayId(shipments, 'shipmentId'), [shipments]);
+  const newShipmentForm = useMemo(() => ({ ...blankShipment, shipmentId:nextShipmentId }), [nextShipmentId]);
+  const [form, setForm] = useState(() => ({ ...newShipmentForm, ...destination?.draft }));
   const [editingId, setEditingId] = useState('');
+  useEffect(() => {
+    if (!editingId) setForm(current => ({ ...current, shipmentId:nextShipmentId }));
+  }, [nextShipmentId, editingId]);
   const [partnerForm, setPartnerForm] = useState(blankLogisticsPartner);
   const [editingPartnerId, setEditingPartnerId] = useState('');
   const [expandedId, setExpandedId] = useState('');
@@ -7072,7 +7204,7 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
       freightCost: numberValue(form.freightCost),
     };
     await saveShipment(saved, editingId);
-    setForm(blankShipment);
+    setForm(newShipmentForm);
     setEditingId('');
   }
 
@@ -7094,10 +7226,10 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
     const workingShipments = [...shipments];
     for (const row of rows) {
       const orderReference = csvValue(row, ['linked_order_id', 'order_id', 'order_number']);
-      const linkedOrder = orders.find((order) => order.id === orderReference || order.orderNumber === orderReference);
+      const linkedOrder = orderByReference(orders, orderReference);
       const shipment = {
         ...blankShipment,
-        shipmentId: csvValue(row, ['shipment_id', 'shipment_number']) || nextDisplayId(workingShipments, 'shipmentId'),
+        shipmentId: newDisplayId(workingShipments, 'shipmentId', csvValue(row, ['shipment_id', 'shipment_number'])),
         linkedOrderId: linkedOrder?.id || (isUuid(orderReference) ? orderReference : ''),
         customerId: csvValue(row, ['customer_id'], ''),
         customerName: csvValue(row, ['customer_name', 'customer'], linkedOrder?.customerName || ''),
@@ -7208,7 +7340,7 @@ function Shipments({ shipments, shipmentEvents = {}, saveShipment, deleteShipmen
         <Metric label="Delivered this month" value={shipmentMetrics.deliveredThisMonth} tone="success" icon={PackageCheck} />
         <Metric label="Total freight cost" value={money.format(shipmentMetrics.freight)} tone="accent" icon={CircleDollarSign} />
       </div>
-      {canEdit && <RecordEntry prepared={!!destination?.draft} label="shipment" editingId={editingId}><ShipmentForm value={form} onChange={setForm} onSubmit={submitShipment} editingId={editingId} orderOptions={orders} logisticsPartners={logisticsPartners} onCancel={() => { setForm(blankShipment); setEditingId(''); }} /></RecordEntry>}
+      {canEdit && <RecordEntry prepared={!!destination?.draft} label="shipment" editingId={editingId}><ShipmentForm idRecords={shipments} value={form} onChange={setForm} onSubmit={submitShipment} editingId={editingId} orderOptions={orders} logisticsPartners={logisticsPartners} onCancel={() => { setForm(newShipmentForm); setEditingId(''); }} /></RecordEntry>}
       {canEdit && (
         <CsvImportPanel
           title="Import shipments"
@@ -8632,6 +8764,7 @@ function App() {
     addCustomerNote,
     deleteCustomerNote,
     saveEmployee,
+    importEmployees,
     deleteEmployee,
     saveHrDepartment,
     deleteHrDepartment,
@@ -8921,13 +9054,14 @@ function App() {
               vehicles={vehicles} shipments={shipments} exportCsv={exportCsv} confirm={confirmAtlas}
               vault={phase2Ready && permissions.canViewPage('Documents') ? {documents,openDocument,upload:permissions.canManageDocuments()?uploadDocument:null}:null} searchRequest={atlasSearch?.company===ecosystem.currentCompanyId && atlasSearch?.user===user.id ? atlasSearch:null} />}
             {activePage === 'Inventory' && <Inventory key={operationScope + ecosystem.ready} guest={isGuestUser(user)}
+              orders={orders} procurementRequests={procurementRequests} shipments={shipments}
               company={isGuestUser(user) || ecosystem.ready ? ecosystem.currentCompanyId : null}
               onAtlas={() => goToPage('ATLAS')} vehicles={vehicles} suppliers={suppliers} vehicleEvents={vehicleEvents} saveVehicle={saveVehicle} deleteVehicle={deleteVehicle} canEdit={permissions.canManageInventory()} canDelete={permissions.canDeleteRecords('Inventory')} />}
             {activePage === 'Orders' && <Orders orders={orders} saveOrder={saveOrder} deleteOrder={deleteOrder} updateOrderStatus={updateOrderStatus} vehicles={vehicles} customers={customers} orderTimelines={orderTimelines} addOrderTimelineNote={addOrderTimelineNote} canEdit={permissions.canManageOrders()} canDelete={permissions.canDeleteRecords('Orders')} />}
             {activePage === 'Quotes' && <Quotes quotes={quotes} saveQuote={saveQuote} deleteQuote={deleteQuote} vehicles={vehicles} customers={customers} canEdit={permissions.canManageQuotes()} canDelete={permissions.canDeleteRecords('Quotes')} />}
             {activePage === 'Customers' && <Customers customers={customers} orders={orders} quotes={quotes} canUseAccount={customerAccountReady} shipments={shipments} financeRecords={financeRecords} documents={documents} customerContacts={customerContacts} customerNotes={customerNotes} saveCustomer={saveCustomer} deleteCustomer={deleteCustomer} saveCustomerContact={saveCustomerContact} deleteCustomerContact={deleteCustomerContact} addCustomerNote={addCustomerNote} deleteCustomerNote={deleteCustomerNote} canEdit={permissions.canManageCustomers()} canDelete={permissions.canDeleteRecords('Customers')} />}
             {activePage === 'Portals' && <PortalCenter user={user} companyId={ecosystem.ready ? ecosystem.currentCompanyId : null} customers={customers} suppliers={suppliers} orders={orders} shipments={shipments} procurementRequests={procurementRequests} documents={documents} canManage={permissions.canManagePortals()} />}
-            {activePage === 'Employees' && <HrWorkforceCenter employees={employees} hrDepartments={hrDepartments} payrollRecords={payrollRecords} attendanceRecords={attendanceRecords} leaveRequests={leaveRequests} performanceNotes={performanceNotes} documents={documents} saveEmployee={saveEmployee} deleteEmployee={deleteEmployee} saveHrDepartment={saveHrDepartment} deleteHrDepartment={deleteHrDepartment} savePayrollRecord={savePayrollRecord} deletePayrollRecord={deletePayrollRecord} saveAttendanceRecord={saveAttendanceRecord} deleteAttendanceRecord={deleteAttendanceRecord} saveLeaveRequest={saveLeaveRequest} updateLeaveStatus={updateLeaveStatus} deleteLeaveRequest={deleteLeaveRequest} savePerformanceNote={savePerformanceNote} deletePerformanceNote={deletePerformanceNote} uploadDocument={uploadDocument} canEdit={permissions.canManageHR()} canDelete={permissions.canDeleteRecords('Employees')} canViewFinancials={permissions.canViewFinancials()} />}
+            {activePage === 'Employees' && <HrWorkforceCenter companyName={isGuestUser(user) ? 'Guest workspace' : ecosystem.currentCompany.name} importEmployees={importEmployees} employees={employees} hrDepartments={hrDepartments} payrollRecords={payrollRecords} attendanceRecords={attendanceRecords} leaveRequests={leaveRequests} performanceNotes={performanceNotes} documents={documents} saveEmployee={saveEmployee} deleteEmployee={deleteEmployee} saveHrDepartment={saveHrDepartment} deleteHrDepartment={deleteHrDepartment} savePayrollRecord={savePayrollRecord} deletePayrollRecord={deletePayrollRecord} saveAttendanceRecord={saveAttendanceRecord} deleteAttendanceRecord={deleteAttendanceRecord} saveLeaveRequest={saveLeaveRequest} updateLeaveStatus={updateLeaveStatus} deleteLeaveRequest={deleteLeaveRequest} savePerformanceNote={savePerformanceNote} deletePerformanceNote={deletePerformanceNote} uploadDocument={uploadDocument} canEdit={permissions.canManageHR()} canDelete={permissions.canDeleteRecords('Employees')} canViewFinancials={permissions.canViewFinancials()} />}
             {activePage === 'Payroll' && <PayrollCompensationCenter employees={employees} hrDepartments={hrDepartments} payrollRecords={payrollRecords} payrollCycles={payrollCycles} salaryHistory={salaryHistory} bonuses={bonuses} deductions={deductions} performanceNotes={performanceNotes} savePayrollCycle={savePayrollCycle} updatePayrollCycleStatus={updatePayrollCycleStatus} saveSalaryHistory={saveSalaryHistory} saveBonus={saveBonus} saveDeduction={saveDeduction} canEdit={permissions.canManagePayroll()} canApprove={permissions.canManagePayroll()} canViewFinancials={permissions.canViewFinancials()} />}
             {activePage === 'Communication' && <CommunicationCenter user={user} profile={profile} role={permissions.role} companyId={ecosystem.ready ? ecosystem.currentCompanyId : null} alerts={alerts} financeRecords={permissions.canViewFinancials() ? financeRecords : []} procurementRequests={procurementRequests} payrollRecords={permissions.canViewFinancials() ? payrollRecords : []} documents={documents} employees={employees} canManage={permissions.canManageCommunication()} />}
             {activePage === 'Shipments' && <Shipments shipments={shipments} shipmentEvents={shipmentEvents} saveShipment={saveShipment} deleteShipment={deleteShipment} orders={orders} logisticsPartners={logisticsPartners} saveLogisticsPartner={saveLogisticsPartner} deleteLogisticsPartner={deleteLogisticsPartner} canEdit={permissions.canManageShipments()} onOpenFreight={() => goToPage('Freight Planner')} onOpenCustoms={() => goToPage('Customs Workbench')} canDelete={permissions.canDeleteRecords('Shipments')} />}

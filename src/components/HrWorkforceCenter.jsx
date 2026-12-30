@@ -1,12 +1,15 @@
 import { Field, PageHeader, MetricCard, StatusPill } from './WorkspacePrimitives';
 import Button from './Button';
 import DeleteAll from './DeleteAll';
+import { employeeHeaders, employeeStatuses as statusOptions, employmentTypes, parseEmployeeCsv } from '../services/employeeImport.mjs';
+import './employee-import.css';
 import React, { useMemo, useState } from 'react';
 import { usePdfExport } from './PdfExportContext';
 import { reportPdfModel } from '../services/pdfStudio.mjs';
 import {
   Briefcase,
   CalendarDays,
+  ChevronRight,
   ClipboardList,
   Download,
   FileText,
@@ -30,8 +33,6 @@ const money = (value) => {
 
 const numberValue = (value) => Number(String(value ?? '').replace(/,/g, '')) || 0;
 const textValue = (value) => String(value ?? '').trim();
-const statusOptions = ['Active', 'On Leave', 'Suspended', 'Resigned', 'Terminated'];
-const employmentTypes = ['Full Time', 'Part Time', 'Contract', 'Internship', 'Consultant'];
 const payrollStatuses = ['Pending', 'Paid', 'Overdue'];
 const attendanceStatuses = ['Present', 'Absent', 'Leave', 'Half Day'];
 const leaveStatuses = ['Requested', 'Approved', 'Rejected', 'Cancelled'];
@@ -135,7 +136,109 @@ function EmployeeName({ employees, id }) {
   return employees.find((employee) => employee.id === id)?.fullName || 'Unassigned';
 }
 
+function EmployeeImport({ companyName, importEmployees, onImported }) {
+  const [pending, setPending] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+
+  async function upload(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || busy) return;
+    setBusy(true);
+    setPending(null);
+    setError('');
+    setMessage('Checking employee records…');
+    try {
+      const rows = parseEmployeeCsv(await file.text());
+      const review = await importEmployees(rows);
+      setPending({ fileName:file.name, rows, review });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+      setMessage('');
+    }
+  }
+
+  async function confirm() {
+    if (busy || !pending || pending.review.issues.length) return;
+    setBusy(true);
+    setError('');
+    try {
+      const count = await importEmployees(pending.rows, pending.review);
+      onImported();
+      setMessage('Imported ' + count + (count === 1 ? ' employee' : ' employees') + ' into ' + companyName + '.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPending(null);
+      setBusy(false);
+    }
+  }
+
+  const review = pending?.review;
+  return <details className="import-disclosure employee-import">
+    <summary><Upload size={16} />Import employees<ChevronRight size={16} /></summary>
+    <section className="csv-import-card">
+      <div>
+        <h3>Employee CSV</h3>
+        <p>Include <strong>full_name</strong> and <strong>role</strong>. Leave employee IDs blank to generate them automatically.</p>
+        <p>Use YYYY-MM-DD for joining dates and an employee ID for each manager, including managers in this file.</p>
+        <details className="employee-format">
+          <summary>CSV columns and accepted values</summary>
+          <code>{employeeHeaders.join(', ')}</code>
+          <p>Employment types include {employmentTypes.join(', ')}.</p>
+          <p>Statuses include {statusOptions.join(', ')}.</p>
+        </details>
+        <small>Defaults are Operations, Full Time, Active and today’s date.</small>
+      </div>
+      <div className="employee-import-actions">
+        <Button type="button" onClick={() => exportCsv('employees-template.csv', employeeHeaders.map(label => ({label})), [])}>
+          <Download size={16} />Download template
+        </Button>
+        <label className={'csv-upload' + (busy ? ' disabled' : '')}>
+          <Upload size={16} />Upload CSV
+          <input type="file" aria-label="Upload employee CSV" accept=".csv,text/csv" disabled={busy} onChange={upload} />
+        </label>
+      </div>
+    </section>
+    {message && <p role="status" className="app-message">{message}</p>}
+    {error && <p role="alert" className="app-message error">{error}</p>}
+    {review && <section aria-label="Employee import review" className="employee-review">
+      <strong>{pending.fileName} · {companyName}</strong>
+      {review.issues.length ? <div role="alert">
+        <p>Correct the CSV and upload it again. No employees were added.</p>
+        <ul tabIndex={0}>{review.issues.map((issue,i) => <li key={i}>{issue}</li>)}</ul>
+      </div> : <>
+        <p>Check email addresses before saving. Active employees with matching verified emails can view ATLAS asset histories.</p>
+        <div className="table-card" tabIndex={0}>
+          <table>
+            <thead><tr><th>Employee</th><th>Role</th><th>Joining date</th><th>Manager ID</th><th>Status</th></tr></thead>
+            <tbody>{review.records.map((employee,i) => <tr key={employee.employeeCode}>
+              <td><strong>{employee.fullName}</strong><br />{employee.employeeCode}<br /><small>{employee.email || employee.phone}</small></td>
+              <td>{employee.role}<br /><small>{employee.department} · {employee.employmentType}</small></td>
+              <td><span>Joining date </span>{employee.dateOfJoining}</td>
+              <td><span>Manager ID </span>{review.managers[i]?.code || 'Unassigned'}</td>
+              <td><span>Status </span>{employee.status}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </>}
+      <div className="toolbar">
+        <Button type="button" disabled={busy} onClick={() => setPending(null)}>Cancel</Button>
+        {!review.issues.length && <Button type="button" variant="primary" loading={busy} onClick={confirm}>
+          {busy ? 'Importing…' : 'Import ' + review.records.length + (review.records.length === 1 ? ' employee' : ' employees')}
+        </Button>}
+      </div>
+    </section>}
+  </details>;
+}
+
 export default function HrWorkforceCenter({
+  companyName,
+  importEmployees,
   employees,
   hrDepartments,
   payrollRecords,
@@ -368,6 +471,11 @@ export default function HrWorkforceCenter({
 
       {activeTab === 'Employees' && (
         <>
+          {canEdit && <EmployeeImport companyName={companyName} importEmployees={importEmployees} onImported={() => {
+            setQuery('');
+            setDepartmentFilter('All');
+            setStatusFilter('All');
+          }} />}
           {canEdit && (
             <form className="entry-form" onSubmit={submitEmployee}>
               <Field label="Employee ID"><input value={employeeForm.employeeCode} onChange={(event) => setEmployeeForm({ ...employeeForm, employeeCode: event.target.value })} placeholder="EMP-0001" /></Field>

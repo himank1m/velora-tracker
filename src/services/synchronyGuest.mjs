@@ -1,5 +1,6 @@
 // Guest state and its event log share one browser-storage write.
 import {orchestrate} from './synchrony.mjs';
+import {nextDisplayId} from './recordIds.mjs';
 const sources={quotes:'quoteId',orders:'id',vehicles:'id',customers:'id',procurementRequests:'procurementId',shipments:'shipmentId',financeRecords:'id'};
 const snake=s=>s.replace(/[A-Z]/g,c=>'_'+c.toLowerCase());
 const dataFor=row=>Object.fromEntries(Object.entries(row).filter(([,v])=>v===null||typeof v!=='object').map(([k,v])=>[snake(k),v]));
@@ -42,7 +43,7 @@ export function guestCommand(records,revision,cmd,day){
       if(!op.canLock||data.confirmed!=='yes')throw Error('Check acceptance, customer, price, validity and payment terms.');
       order=crypto.randomUUID();
       const q=next.quotes.find(x=>x.quoteId===op.root.ref);
-      const sale={...q,id:order,orderNumber:'SO-'+order.slice(0,8),orderDate:day,createdAt:new Date().toISOString(),status:'Confirmed',department:'Sales'};
+      const sale={...q,id:order,orderNumber:nextDisplayId(next.orders||[],'orderNumber'),orderDate:day,createdAt:new Date().toISOString(),status:'Confirmed',department:'Sales'};
       next=guestPatch(next,{orders:[sale,...(next.orders||[])]});
       emit(next.synchrony,'lock',ref,{order,customer:op.plan.customer,version:revision,payment:op.plan.payment});
     }else if(!op.lock||!data.stock||op.completed)throw Error('Check the active sale.');
