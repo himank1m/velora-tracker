@@ -409,6 +409,8 @@ dialog.notice-drawer { padding:var(--card-space); margin:0 0 0 auto }
 .table-sort-control select { min-width:0; width:100% }
 .table-sort-control .sort-direction { padding:0; width:var(--control-md) }
 .entry-form { grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--grid-gap); align-items:start }
+.procurement-form :is(.procurement-units,.procurement-date-note,.form-actions) { grid-column:1/-1 }
+.procurement-identifiers { display:grid; grid-column:1/-1; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--grid-gap) }
 :is(.field,.entry-form label,.bk label,.sy label,.tax-field,.customer-master-field,.launch-form label) {
   display:grid; align-content:start; min-width:0; gap:var(--field-gap); font-size:var(--type-label);
   line-height:var(--leading-dense); font-weight:var(--weight-medium); letter-spacing:normal; color:var(--ink);
@@ -481,7 +483,7 @@ input:is([type=checkbox],[type=radio]) { margin:0 }
 @media (max-width:620px) {
   .app.halo .topbar { padding-block:var(--space-8) }
   .halo-tools { gap:0 }
-  .entry-form { grid-template-columns:minmax(0,1fr) }
+  .entry-form,.procurement-identifiers { grid-template-columns:minmax(0,1fr) }
   .entry-form > * { grid-column:1/-1 }
   .metrics-grid:not(.executive-kpis) :is(.metric-card,.metric) { display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:var(--space-8) }
   .metrics-grid:not(.executive-kpis) strong { font-size:var(--type-lead) }

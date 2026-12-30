@@ -4,7 +4,7 @@ import DeleteAll, { DeleteAllContext } from './components/DeleteAll';
 import { canClearRegister, companyRegisterDelete, guestRegisterDelete } from './services/departmentDelete.mjs';
 import { readJourney, journeyUrl } from './services/atlasLinks.mjs';
 import useInventoryLocations from './hooks/useInventoryLocations';
-import { acquisitionDateFromCsv, inventorySuppliers, isVehiclePurchase, guestReceipt, hasArrived, isIncoming } from './services/inventoryProcurement.mjs';
+import { acquisitionDateFromCsv, inventorySuppliers, isVehiclePurchase, guestReceipt, hasArrived, isIncoming, prepareProcurement, identifiersFromCsv } from './services/inventoryProcurement.mjs';
 import { employeeCode, nextEmployeeNumber, reviewEmployees, materializeEmployees } from './services/employeeImport.mjs';
 import { nextDisplayId, newDisplayId, prefixedId, prefixes, orderByReference, linkedDisplayId, stockUnits } from './services/recordIds.mjs';
 import Button from './components/Button';
@@ -312,6 +312,14 @@ const blankProcurementRequest = {
   procurementId: '',
   vehicleBrand: '',
   vehicleModel: '',
+  variant: '',
+  category: '',
+  color: '',
+  modelYear: '',
+  vin: '',
+  engineNumber: '',
+  additionalUnits: [],
+  orderDate: '',
   quantity: 1,
   supplierName: '',
   supplierId: '',
@@ -1742,6 +1750,14 @@ function fromProcurementRow(row) {
   const request = {
     procurementId: row.procurement_id,
     inventoryIds: row.inventory_ids || [],
+    variant: row.variant || '',
+    category: row.category || '',
+    color: row.color || '',
+    modelYear: row.model_year || '',
+    vin: row.vin || '',
+    engineNumber: row.engine_number || '',
+    additionalUnits: (row.additional_units || []).map(unit => ({vin:unit?.vin || '', engineNumber:unit?.engine_number || ''})),
+    orderDate: row.order_date || '',
     vehicleBrand: row.vehicle_brand,
     vehicleModel: row.vehicle_model,
     quantity: row.quantity,
@@ -1772,6 +1788,15 @@ function toProcurementRow(request, userId, includeEnterprise = true) {
     procurement_id: request.procurementId,
     vehicle_brand: request.vehicleBrand,
     vehicle_model: request.vehicleModel,
+    variant: request.variant || null,
+    category: request.category?.trim() || null,
+    color: request.color || null,
+    model_year: request.modelYear || null,
+    vin: request.vin || null,
+    engine_number: request.engineNumber || null,
+    additional_units: (request.additionalUnits || []).map(unit => ({vin:unit?.vin || null, engine_number:unit?.engineNumber || null})),
+    order_date: request.orderDate || null,
+    actual_delivery_date: request.actualDeliveryDate || null,
     quantity: numberValue(request.quantity),
     supplier_name: request.supplierName,
     supplier_country: request.supplierCountry,
@@ -1790,7 +1815,6 @@ function toProcurementRow(request, userId, includeEnterprise = true) {
     currency: request.currency || 'INR',
     linked_order_id: request.linkedOrderId || null,
     expected_delivery_date: request.expectedDeliveryDate || null,
-    actual_delivery_date: request.actualDeliveryDate || null,
     payment_status: request.paymentStatus,
     priority: request.priority,
   });
@@ -3261,17 +3285,16 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
     const guest = guestMode ? loadGuestRecords() : null;
     const currentRequests = guest?.procurementRequests || procurementRequests;
     const previous = currentRequests.find(item => item.procurementId === editingId);
-    const requestToSave = {
+    const now = new Date();
+    const localDay = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0,10);
+    const input = {
       ...request,
       quantity:numberValue(request.quantity),
       procurementId: editingId || newDisplayId(currentRequests, 'procurementId', request.procurementId),
     };
+    const receipt = guestMode ? guestReceipt({...input, inventoryIds:previous?.inventoryIds}, previous, guest.vehicles || [], localDay) : null;
+    const requestToSave = receipt?.request || prepareProcurement(input, previous, localDay);
     const receive = isVehiclePurchase(requestToSave) && hasArrived(requestToSave);
-    if (receive && (!Number.isSafeInteger(requestToSave.quantity) || requestToSave.quantity < 1)) {
-      throw Error('Enter a positive whole number of vehicles.');
-    }
-    const deliveryDay = new Date().toISOString().slice(0,10);
-    if (receive) requestToSave.actualDeliveryDate ||= previous?.actualDeliveryDate || deliveryDay;
     const statusChanged = !editingId || previous?.status !== requestToSave.status;
     const note = editingId ? 'Status changed to ' + requestToSave.status + '.' : 'Procurement request created.';
     const merge = (rows,item) => editingId
@@ -3281,7 +3304,6 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
     if (guestMode) {
       if (editingId && !previous) throw Error('This request was removed. Refresh the list.');
       const at = new Date().toISOString();
-      const receipt = guestReceipt({...requestToSave, inventoryIds:previous?.inventoryIds}, previous, guest.vehicles || [], deliveryDay);
       const saved = {...receipt.request, createdAt:previous?.createdAt || at, updatedAt:at};
       const patch = {procurementRequests:merge(currentRequests,saved)};
       if (statusChanged) {
@@ -3290,6 +3312,7 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
         const event = {id:guestId('procurement-timeline'),procurementId:ref,status:saved.status,note,createdAt:at};
         patch.procurementTimelines = {...history,[ref]:[...(history[ref] || []),event]};
       }
+      if (receipt.updated) patch.vehicles = receipt.updated;
       if (receipt.added.length) {
         const arrivals = receipt.added.map(unit => ({...blankVehicle,...unit,createdAt:at}));
         patch.vehicles = [...arrivals,...(guest.vehicles || [])];
@@ -3302,10 +3325,8 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
       saveGuestRecords(guestPatch(guest,patch));
       setProcurementRequests(patch.procurementRequests);
       if (patch.procurementTimelines) setProcurementTimelines(patch.procurementTimelines);
-      if (patch.vehicles) {
-        setVehicles(patch.vehicles);
-        setVehicleEvents(patch.vehicleEvents);
-      }
+      if (patch.vehicles) setVehicles(patch.vehicles);
+      if (patch.vehicleEvents) setVehicleEvents(patch.vehicleEvents);
       setLastUpdated(new Date());
       return saved;
     }
@@ -4947,6 +4968,39 @@ function ShipmentForm({ idRecords, value, onChange, onSubmit, editingId, onCance
   );
 }
 
+function ProcurementIdentifiers({value, onChange}) {
+  const [page,setPage] = useState(0);
+  const count = Math.max(1, Math.floor(numberValue(value.quantity)) || 1);
+  const pageSize = 4;
+  const start = Math.min(page, Math.floor((count-1)/pageSize)) * pageSize;
+  function update(index, field, text) {
+    if (index === 0) return onChange({...value,[field]:text});
+    const additionalUnits = [...(value.additionalUnits || [])];
+    additionalUnits[index-1] = {...additionalUnits[index-1],[field]:text};
+    onChange({...value,additionalUnits});
+  }
+  return <div className="procurement-identifiers">
+    {count > pageSize && <div className="toolbar procurement-units">
+      <Button type="button" size="sm" disabled={!start} onClick={() => setPage(start/pageSize - 1)}>Previous vehicles</Button>
+      <span aria-live="polite">Vehicles {start+1} to {Math.min(start+pageSize,count)} of {count}</span>
+      <Button type="button" size="sm" disabled={start+pageSize >= count} onClick={() => setPage(start/pageSize + 1)}>Next vehicles</Button>
+    </div>}
+    {Array.from({length:Math.min(count-start,pageSize)}, (_,offset) => {
+      const index = start + offset;
+      const unit = index === 0 ? value : value.additionalUnits?.[index-1];
+      const suffix = count === 1 ? '' : ' (' + (index+1) + ')';
+      return <React.Fragment key={index}>
+        <Field label={'VIN / Chassis Number' + suffix}>
+          <input placeholder="Enter VIN or chassis number" value={unit?.vin || ''} onChange={e => update(index,'vin',e.target.value)} />
+        </Field>
+        <Field label={'Engine Number' + suffix}>
+          <input placeholder="Enter engine number" value={unit?.engineNumber || ''} onChange={e => update(index,'engineNumber',e.target.value)} />
+        </Field>
+      </React.Fragment>;
+    })}
+  </div>;
+}
+
 function ProcurementRequestForm({ idRecords, value, onChange, onSubmit, editingId, onCancel, suppliers, orders = [], saving }) {
   function applySupplier(name) {
     const supplier = suppliers.find((item) => item.supplierName === name);
@@ -4962,9 +5016,6 @@ function ProcurementRequestForm({ idRecords, value, onChange, onSubmit, editingI
       <Field label="Procurement ID">
         <RecordIdInput records={idRecords} field="procurementId" value={value} editing={!!editingId} onChange={onChange} />
       </Field>
-      <Field label="Vehicle Brand">
-        <input value={value.vehicleBrand} onChange={(e) => onChange({ ...value, vehicleBrand: e.target.value })} required />
-      </Field>
       <Field label="Item Type">
         <select value={value.itemType} onChange={(e) => onChange({ ...value, itemType: e.target.value })}>
           <option>Vehicle</option>
@@ -4973,9 +5024,26 @@ function ProcurementRequestForm({ idRecords, value, onChange, onSubmit, editingI
           <option>Other</option>
         </select>
       </Field>
-      <Field label="Vehicle Model">
-        <input value={value.vehicleModel} onChange={(e) => onChange({ ...value, vehicleModel: e.target.value })} required />
+      <Field label="Vehicle Brand">
+        <input placeholder="e.g. Mercedes-Benz" value={value.vehicleBrand} onChange={e => onChange({ ...value, vehicleBrand: e.target.value })} required />
       </Field>
+      <Field label="Vehicle Model">
+        <input placeholder="e.g. G63" value={value.vehicleModel} onChange={e => onChange({ ...value, vehicleModel: e.target.value })} required />
+      </Field>
+      {isVehiclePurchase(value) && <>
+        <Field label="Variant">
+          <input placeholder="e.g. AMG" value={value.variant || ''} onChange={e => onChange({...value,variant:e.target.value})} />
+        </Field>
+        <Field label="Category">
+          <input placeholder="e.g. SUV" value={value.category || ''} onChange={e => onChange({...value,category:e.target.value})} />
+        </Field>
+        <Field label="Color">
+          <input placeholder="e.g. Obsidian Black" value={value.color || ''} onChange={e => onChange({...value,color:e.target.value})} />
+        </Field>
+        <Field label="Model Year">
+          <input type="number" min="1900" max="2100" placeholder="e.g. 2026" value={value.modelYear || ''} onChange={e => onChange({...value,modelYear:e.target.value})} />
+        </Field>
+      </>}
       <Field label="Quantity">
         <FormattedNumberInput min={1} value={value.quantity} onChange={(nextValue) => onChange({ ...value, quantity: nextValue })} />
       </Field>
@@ -4988,6 +5056,10 @@ function ProcurementRequestForm({ idRecords, value, onChange, onSubmit, editingI
       <Field label="Supplier Country">
         <input value={value.supplierCountry} onChange={(e) => onChange({ ...value, supplierCountry: e.target.value })} />
       </Field>
+      <Field label="Requested By">
+        <input value={value.requestedBy} onChange={(e) => onChange({ ...value, requestedBy: e.target.value })} />
+      </Field>
+      {isVehiclePurchase(value) && <ProcurementIdentifiers key={editingId || value.procurementId} value={value} onChange={onChange} />}
       <Field label="Estimated Purchase Cost">
         <FormattedNumberInput value={value.estimatedPurchaseCost} onChange={(nextValue) => onChange({ ...value, estimatedPurchaseCost: nextValue })} />
       </Field>
@@ -5000,20 +5072,20 @@ function ProcurementRequestForm({ idRecords, value, onChange, onSubmit, editingI
       <Field label="Estimated Freight Cost">
         <FormattedNumberInput value={value.estimatedFreightCost} onChange={(nextValue) => onChange({ ...value, estimatedFreightCost: nextValue })} />
       </Field>
-      <Field label="Requested By">
-        <input value={value.requestedBy} onChange={(e) => onChange({ ...value, requestedBy: e.target.value })} />
-      </Field>
       <Field label="Linked Customer Order">
         <select value={value.linkedOrderId} onChange={(e) => onChange({ ...value, linkedOrderId: e.target.value })}>
           <option value="">No linked order</option>
           {orders.map((order) => <option key={order.id} value={order.id}>{order.orderNumber} - {order.customerName}</option>)}
         </select>
       </Field>
+      <Field label="Order Date">
+        <input type="date" value={value.orderDate || ''} onChange={e => onChange({...value,orderDate:e.target.value})} />
+      </Field>
       <Field label="Expected Delivery">
         <input type="date" value={value.expectedDeliveryDate} onChange={(e) => onChange({ ...value, expectedDeliveryDate: e.target.value })} />
       </Field>
       <Field label="Actual Delivery">
-        <input type="date" value={value.actualDeliveryDate} onChange={(e) => onChange({ ...value, actualDeliveryDate: e.target.value })} />
+        <input type="date" min={value.orderDate || undefined} value={value.actualDeliveryDate} onChange={(e) => onChange({ ...value, actualDeliveryDate: e.target.value })} />
       </Field>
       <Field label="Priority">
         <select value={value.priority} onChange={(e) => onChange({ ...value, priority: e.target.value })}>
@@ -5033,10 +5105,14 @@ function ProcurementRequestForm({ idRecords, value, onChange, onSubmit, editingI
       <Field label="Notes">
         <textarea value={value.notes} onChange={(e) => onChange({ ...value, notes: e.target.value })} />
       </Field>
+      {isVehiclePurchase(value) && <small className="procurement-date-note">
+        Inventory uses Order Date for acquisition and Actual Delivery for delivery.
+        Leave them blank to record today's date when you order or receive the vehicles.
+      </small>}
       <div className="form-actions">
-        {value.inventoryIds?.length > 0
-          ? <small>Inventory already received. Saving again will not add more vehicles.</small>
-          : isVehiclePurchase(value) && hasArrived(value) && <small>Saving adds a separate Inventory ID for each arriving vehicle.</small>}
+        {isVehiclePurchase(value) && hasArrived(value) && (value.inventoryIds?.length > 0
+          ? <small>Corrections to vehicle details and dates update linked inventory. No new units will be added.</small>
+          : <small>Saving adds a separate Inventory ID for each arriving vehicle.</small>)}
         <Button variant="primary" type="submit" loading={saving}>{editingId ? 'Save request' : 'Create request'}</Button>
         {editingId && <Button variant="secondary" type="button" className="secondary" onClick={onCancel}>Cancel</Button>}
       </div>
@@ -5955,6 +6031,7 @@ function Inventory({ onAtlas, company, guest, vehicles, orders, procurementReque
             { value: 'brand', label: 'Brand' },
             { value: 'model', label: 'Model' },
             { value: 'acquisitionDate', label: 'Acquisition date' },
+            { value: 'deliveryDate', label: 'Delivery date' },
             { value: 'quantity', label: 'Quantity' },
             { value: 'status', label: 'Status' },
           ]} />
@@ -5989,6 +6066,7 @@ function Inventory({ onAtlas, company, guest, vehicles, orders, procurementReque
               <th>Location</th>
               <th>Supplier</th>
               <th>Acquisition Date</th>
+              <th>Delivery Date</th>
               <th>Category</th>
               <th className="numeric">Qty</th>
               <th className="numeric">Purchase Price</th>
@@ -6012,6 +6090,7 @@ function Inventory({ onAtlas, company, guest, vehicles, orders, procurementReque
                   <td>{directory?.display(vehicle.locationName) || vehicle.locationName || 'Unassigned'}</td>
                   <td>{supplierDirectory.display(vehicle.supplierId)}</td>
                   <td>{vehicle.acquisitionDate || '—'}</td>
+                  <td>{vehicle.deliveryDate || '—'}</td>
                   <td>{vehicle.category}</td>
                   <td className="numeric">{vehicle.quantity}</td>
                   <td className="numeric">{money.format(vehicle.purchasePrice)}</td>
@@ -6029,15 +6108,17 @@ function Inventory({ onAtlas, company, guest, vehicles, orders, procurementReque
                 </tr>
                 {expandedId === vehicle.id && (
                   <tr className="timeline-row">
-                    <td colSpan="15">
+                    <td colSpan="16">
                       <div className="enterprise-detail">
                         <div className="detail-facts">
-                          <span><small>VIN</small><strong>{vehicle.vin || 'Not recorded'}</strong></span>
+                          <span><small>VIN / Chassis Number</small><strong>{vehicle.vin || 'Not recorded'}</strong></span>
+                          <span><small>Engine Number</small><strong>{vehicle.engineNumber || 'Not recorded'}</strong></span>
                           <span><small>Variant</small><strong>{vehicle.variant || 'Standard'}</strong></span>
                           <span><small>Color / Year</small><strong>{[vehicle.color, vehicle.modelYear].filter(Boolean).join(' / ') || 'Not recorded'}</strong></span>
                           <span><small>Current location</small><strong>{directory?.display(vehicle.locationName) || vehicle.locationName || 'Unassigned'}</strong></span>
                           <span><small>Supplier</small><strong>{supplierDirectory.display(vehicle.supplierId)}</strong></span>
                           <span><small>Acquisition Date</small><strong>{vehicle.acquisitionDate || 'Not recorded'}</strong></span>
+                          <span><small>Delivery Date</small><strong>{vehicle.deliveryDate || 'Not recorded'}</strong></span>
                         </div>
                         <div className="timeline-track compact-timeline">
                           {(vehicleEvents[vehicle.id] || []).map((event) => (
@@ -6097,7 +6178,8 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
     const statusMatches = statusFilter === 'All' || request.status === statusFilter;
     const priorityMatches = priorityFilter === 'All' || request.priority === priorityFilter;
     const supplierMatches = supplierFilter === 'All' || request.supplierName === supplierFilter;
-    return statusMatches && priorityMatches && supplierMatches && inDateRange(request.createdAt, startDate, endDate) && matchesSearch(request, query);
+    return statusMatches && priorityMatches && supplierMatches && inDateRange(request.createdAt, startDate, endDate) &&
+      (matchesSearch(request, query) || request.additionalUnits?.some(unit => matchesSearch(unit, query)));
   });
   const requestTable = useTableView(filtered, { initialSortKey: 'procurementId' });
   const supplierTable = useTableView(suppliers, { initialSortKey: 'supplierName' });
@@ -6188,6 +6270,12 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
         procurementId: newDisplayId(workingRequests, 'procurementId', csvValue(row, ['procurement_id', 'request_id'])),
         vehicleBrand: csvValue(row, ['vehicle_brand', 'brand']),
         vehicleModel: csvValue(row, ['vehicle_model', 'model']),
+        variant: csvValue(row, ['variant', 'vehicle_variant']),
+        category: csvValue(row, ['category', 'vehicle_category']),
+        color: csvValue(row, ['color', 'colour']),
+        modelYear: csvValue(row, ['model_year', 'year']),
+        ...identifiersFromCsv(csvValue(row, ['vin','chassis_number','vin_chassis_number']),csvValue(row,'engine_number')),
+        orderDate: csvValue(row, ['order_date', 'ordered_date', 'purchase_date']),
         quantity: Math.max(numberValue(csvValue(row, 'quantity', 1)), 1),
         supplierName,
         supplierId: csvValue(row, 'supplier_id', supplier?.id || ''),
@@ -6200,7 +6288,7 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
         currency: csvValue(row, 'currency', 'INR'),
         linkedOrderId: linkedOrder?.id || (isUuid(orderReference) ? orderReference : ''),
         expectedDeliveryDate: csvValue(row, ['expected_delivery_date', 'expected_date']),
-        actualDeliveryDate: csvValue(row, ['actual_delivery_date', 'arrival_date']),
+        actualDeliveryDate: csvValue(row, ['actual_delivery_date', 'delivery_date', 'arrival_date']),
         paymentStatus: normalizeCsvStatus(csvValue(row, 'payment_status'), paymentStatuses, 'Unpaid'),
         priority: normalizeCsvStatus(csvValue(row, 'priority'), procurementPriorities, 'Medium'),
         requestedBy: csvValue(row, ['requested_by', 'requester']),
@@ -6284,8 +6372,8 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
       {canEdit && (
         <CsvImportPanel
           title="Import procurement"
-          description="Bulk-create procurement requests from CSV, including supplier, linked order, payment, priority, and delivery fields."
-          sampleHeaders="procurement_id,vehicle_brand,vehicle_model,quantity,supplier_name,supplier_id,supplier_country,estimated_purchase_cost,estimated_freight_cost,item_type,unit_buy_price,approved_purchase_amount,currency,linked_order_id,expected_delivery_date,actual_delivery_date,payment_status,priority,requested_by,status,notes"
+          description="Use YYYY-MM-DD for order and delivery dates. For multiple vehicles, separate VINs and engine numbers with | in the same vehicle order."
+          sampleHeaders="procurement_id,vehicle_brand,vehicle_model,variant,category,color,model_year,vin,engine_number,quantity,supplier_name,supplier_id,supplier_country,estimated_purchase_cost,estimated_freight_cost,item_type,unit_buy_price,approved_purchase_amount,currency,linked_order_id,order_date,expected_delivery_date,actual_delivery_date,payment_status,priority,requested_by,status,notes"
           onImport={importProcurements}
         />
       )}
@@ -6314,6 +6402,7 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
                 <tr>
                   <td>{request.procurementId} <JourneyLink source={'procurement_requests:'+request.procurementId}/><FinanceLink start={{form:{kind:'Purchase',source:request.procurementId,party:request.supplierId,items:[{name:request.vehicleBrand+' '+request.vehicleModel,unit:'Unit',qty:String(request.quantity),price:String(request.unitBuyPrice||request.estimatedPurchaseCost),discount:'0',rate:'0',stock:''}]}}}>Record bill</FinanceLink></td>
                   <td>{request.vehicleBrand} {request.vehicleModel}
+                    {isVehiclePurchase(request) && <div><small>{[request.variant, request.category, request.color, request.modelYear].filter(Boolean).join(' / ')}</small></div>}
                     {request.inventoryIds?.length > 0 && <div>
                       <Button size="sm" onClick={() => destination.navigate('Inventory',request.procurementId)}>
                         {request.inventoryIds[0]}{request.inventoryIds.length > 1 && ' +' + (request.inventoryIds.length - 1)}
@@ -6346,7 +6435,8 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
                           <span><small>Approved amount</small><strong>{money.format(request.approvedPurchaseAmount)}</strong></span>
                           <span><small>Payment</small><strong>{request.paymentStatus}</strong></span>
                           <span><small>Linked order</small><strong>{orders.find((order) => order.id === request.linkedOrderId)?.orderNumber || 'Not linked'}</strong></span>
-                          <span><small>Actual arrival</small><strong>{request.actualDeliveryDate || 'Pending'}</strong></span>
+                          <span><small>Order Date</small><strong>{request.orderDate || 'Not recorded'}</strong></span>
+                          <span><small>Actual Delivery</small><strong>{request.actualDeliveryDate || 'Pending'}</strong></span>
                         </div>
                         <div className="timeline-track">
                           {procurementStatuses.map((status) => {
