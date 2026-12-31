@@ -1,3 +1,5 @@
+import { TaxProvider, Trade, Proof, useTax } from './components/TaxLines';
+import { taxPdf } from './services/taxonomy.mjs';
 import {NotificationBell,NotificationProvider} from './components/ActionNotifications';
 import { guestPatch } from './services/synchronyGuest.mjs';
 import DeleteAll, { DeleteAllContext } from './components/DeleteAll';
@@ -110,6 +112,8 @@ import {
   NotificationCenter,
   SettingsCenter,
   UserRoleManagement,
+  roles as roleOptions,
+  exclusiveRoles,
 } from './components/LaunchReadinessSuite';
 import {
   DemoModePage,
@@ -166,6 +170,7 @@ import { defaultShortcut } from './services/calculator.mjs';
 
 const FirstSignInWizard = React.lazy(() => import('./components/FirstSignInWizard'));
 const TaxWorkbench = React.lazy(() => import('./components/TaxWorkbench'));
+const Taxonomy = React.lazy(() => import('./components/Taxonomy'));
 const CustomsWorkbench = React.lazy(() => import('./components/CustomsWorkbench'));
 const VehicleImportDesk = React.lazy(() => import('./components/VehicleImportDesk'));
 const FreightPlanner = React.lazy(() => import('./components/FreightPlanner'));
@@ -418,19 +423,17 @@ const customsStatuses = ['Not Started', 'Documents Pending', 'Submitted', 'Under
 const documentCategories = ['Invoice', 'Supplier Bill', 'Shipping Document', 'Customs Document', 'Insurance', 'Contract', 'ID Document', 'Certification', 'Offer Letter', 'Payroll Document', 'Delivery Proof', 'Vehicle Certificate', 'Payment Receipt', 'Commercial Invoice', 'Packing List', 'Export / Deregistration Certificate', 'Certificate of Origin', 'Bill of Lading', 'Customs Release / OOC', 'Type Approval / Conformity', 'Other'];
 const locationOptions = ['Seoul HQ', 'New City Showroom', 'Port Operations Office', 'Warehouse'];
 const departments = ['Management', 'Sales', 'Logistics', 'Procurement', 'Finance', 'HR', 'Operations', 'IT', 'Inventory'];
-const roleOptions = ['CEO', 'Company Manager', 'Logistics Manager', 'Inventory Manager', 'Finance Manager'];
-const exclusiveRoles = ['CEO', 'Company Manager'];
 const pendingOAuthRoleKey = 'velora-pending-oauth-role';
 const pendingAuthErrorKey = 'velora-pending-auth-error';
 const guestSessionKey = 'velora-guest-session';
 const guestRecordsKey = 'velora-guest-records';
-const pages = ['Command Center', 'Synchrony', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Procurement', 'Inventory', 'ATLAS', 'Orders', 'Quotes', 'Customers', 'Portals', 'Employees', 'Payroll', 'Communication', 'Shipments', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Finance', 'Tax Workbench', 'Documents', 'Knowledge Hub', 'Timeline', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'User Management', 'Release Notes', 'Launch Readiness', 'Audit Logs'];
+const pages = ['Command Center', 'Synchrony', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Procurement', 'Inventory', 'ATLAS', 'Orders', 'Quotes', 'Customers', 'Portals', 'Employees', 'Payroll', 'Communication', 'Shipments', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Finance', 'Tax Workbench', 'Taxonomy', 'Documents', 'Knowledge Hub', 'Timeline', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'User Management', 'Release Notes', 'Launch Readiness', 'Audit Logs'];
 const navGroups = [
   { label: 'Workspace', pages: ['Command Center', 'Synchrony', 'Alerts Center', 'Notifications', 'Projects'] },
   { label: 'Commercial', pages: ['Orders', 'Quotes', 'Customers', 'Portals', 'Ecosystem', 'Marketplace'] },
   { label: 'Supply chain', pages: ['Procurement', 'Inventory', 'ATLAS', 'Shipments', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Timeline'] },
   { label: 'People', pages: ['Employees', 'Payroll', 'Communication'] },
-  { label: 'Intelligence', pages: ['Finance', 'Tax Workbench', 'Reports', 'AI COO', 'AIOS', 'Digital Twin', 'Time Machine', 'Strategic War Room'] },
+  { label: 'Intelligence', pages: ['Finance', 'Tax Workbench', 'Taxonomy', 'Reports', 'AI COO', 'AIOS', 'Digital Twin', 'Time Machine', 'Strategic War Room'] },
   { label: 'Resources', pages: ['Documents', 'Knowledge Hub', 'Onboarding', 'Product Tour', 'Showcase', 'Release Notes'] },
   { label: 'System', pages: ['Backup & Recovery', 'Settings', 'User Management', 'Launch Readiness', 'Audit Logs'] },
 ];
@@ -461,6 +464,7 @@ const navIcons = {
   Shipments: Truck,
   Finance: CircleDollarSign,
   'Tax Workbench': FileText,
+  Taxonomy: ClipboardList,
   'Customs Workbench': Globe2,
   'Vehicle Import Desk': ClipboardList,
   'Freight Planner': Truck,
@@ -1187,6 +1191,7 @@ function commercialPdf(kind, reference, record, customer, total, dates, notes = 
 
 function fromVehicleRow(row) {
   return {
+    taxReceipt: row.tax_receipt || null,
     id: row.id,
     brand: row.brand,
     model: row.model,
@@ -1250,6 +1255,7 @@ function toVehicleRow(vehicle, userId, includeEnterprise = true) {
 
 function fromOrderRow(row) {
   return {
+    taxData: row.tax_data || null,
     id: row.id,
     orderNumber: row.order_number || row.id,
     customerName: row.customer_name,
@@ -1267,6 +1273,7 @@ function fromOrderRow(row) {
 
 function toOrderRow(order, userId) {
   const row = {
+    ...(order.taxData ? {tax_data:order.taxData} : {}),
     order_number: order.orderNumber,
     customer_name: order.customerName,
     vehicle: order.vehicle,
@@ -1748,8 +1755,10 @@ function toShipmentRow(shipment, userId, includeEnterprise = true) {
 
 function fromProcurementRow(row) {
   const request = {
+    requestId: row.id,
     procurementId: row.procurement_id,
     inventoryIds: row.inventory_ids || [],
+    taxData: row.tax_data || null,
     variant: row.variant || '',
     category: row.category || '',
     color: row.color || '',
@@ -1785,6 +1794,7 @@ function fromProcurementRow(row) {
 
 function toProcurementRow(request, userId, includeEnterprise = true) {
   const row = {
+    ...(request.taxData ? {tax_data:request.taxData} : {}),
     procurement_id: request.procurementId,
     vehicle_brand: request.vehicleBrand,
     vehicle_model: request.vehicleModel,
@@ -2013,12 +2023,14 @@ function createPermissions(role) {
   const isExecutive = normalizedRole === 'CEO' || normalizedRole === 'Company Manager';
   const allowedPagesByRole = {
     CEO: pages,
+    'Sales Executive': ['Orders', 'Taxonomy', 'Settings'],
     'Company Manager': pages.filter((page) => page !== 'User Management'),
     'Logistics Manager': ['Command Center', 'Synchrony', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'ATLAS', 'Shipments', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Documents', 'Knowledge Hub', 'Timeline', 'Alerts Center', 'Notifications', 'Settings', 'Release Notes'],
     'Inventory Manager': ['Command Center', 'Synchrony', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Procurement', 'Inventory', 'ATLAS', 'Documents', 'Knowledge Hub', 'Alerts Center', 'Notifications', 'Settings', 'Release Notes'],
     'Finance Manager': ['Command Center', 'Synchrony', 'Onboarding', 'Product Tour', 'Showcase', 'Ecosystem', 'Marketplace', 'AIOS', 'AI COO', 'Digital Twin', 'Time Machine', 'Strategic War Room', 'Projects', 'Portals', 'Communication', 'Procurement', 'Quotes', 'Payroll', 'Finance', 'Tax Workbench', 'Customs Workbench', 'Freight Planner', 'Vehicle Import Desk', 'Documents', 'Knowledge Hub', 'Reports', 'Alerts Center', 'Notifications', 'Backup & Recovery', 'Settings', 'Release Notes'],
   };
   const allowedPages = allowedPagesByRole[normalizedRole] || [];
+  if (['Finance Manager','Logistics Manager','Inventory Manager'].includes(normalizedRole)) allowedPages.push('Taxonomy');
 
   return {
     role: normalizedRole,
@@ -2037,7 +2049,7 @@ function createPermissions(role) {
       return isExecutive || normalizedRole === 'Inventory Manager';
     },
     canManageOrders() {
-      return isExecutive;
+      return isExecutive || normalizedRole === 'Sales Executive';
     },
     canManageQuotes() {
       return isExecutive || normalizedRole === 'Finance Manager';
@@ -2976,6 +2988,7 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
   async function saveOrder(order, editingId) {
     if (!permissions?.canManageOrders()) throw new Error('Your role cannot manage orders.');
     const guest = guestMode ? loadGuestRecords() : null;
+    if(order.taxDraft&&!order.taxData)throw Error('Review the tax calculation before saving.');
     const currentOrders = guest?.orders || orders;
     const orderToSave = {
       ...order,
@@ -3282,6 +3295,7 @@ function useSupabaseRecords(user, permissions, currentCompanyId, ecosystemReady)
 
   async function saveProcurementRequest(request, editingId) {
     if (!permissions?.canManageProcurement()) throw new Error('Your role cannot manage procurement.');
+    if(request.taxDraft&&!request.taxData)throw Error('Review the tax calculation before saving.');
     const guest = guestMode ? loadGuestRecords() : null;
     const currentRequests = guest?.procurementRequests || procurementRequests;
     const previous = currentRequests.find(item => item.procurementId === editingId);
@@ -4689,7 +4703,7 @@ function VehicleForm({ idRecords, value, onChange, onSubmit, editingId, onCancel
   );
 }
 
-function OrderForm({ idRecords, value, onChange, onSubmit, editingId, onCancel, vehicleOptions, customerOptions }) {
+function OrderForm({ financials, idRecords, value, onChange, onSubmit, editingId, onCancel, vehicleOptions, customerOptions }) {
   function vehicleLabel(vehicle) {
     return `${vehicle.brand} ${vehicle.model}`;
   }
@@ -4744,9 +4758,9 @@ function OrderForm({ idRecords, value, onChange, onSubmit, editingId, onCancel, 
       <Field label="Order Date">
         <input type="date" value={value.orderDate} onChange={(e) => onChange({ ...value, orderDate: e.target.value })} />
       </Field>
-      <Field label="Purchase Cost">
+      {financials && <Field label="Purchase Cost">
         <FormattedNumberInput value={value.purchaseCost} onChange={(nextValue) => onChange({ ...value, purchaseCost: nextValue })} />
-      </Field>
+      </Field>}
       <Field label="Selling Price">
         <FormattedNumberInput value={value.sellingPrice} onChange={(nextValue) => onChange({ ...value, sellingPrice: nextValue })} />
       </Field>
@@ -4762,8 +4776,9 @@ function OrderForm({ idRecords, value, onChange, onSubmit, editingId, onCancel, 
           {locationOptions.map((location) => <option key={location}>{location}</option>)}
         </select>
       </Field>
+      <Trade value={value} onChange={onChange} customers={customerOptions}/>
       <div className="form-actions">
-        <Button variant="primary" type="submit">{editingId ? 'Save order' : 'Add order'}</Button>
+        <Button disabled={!!value.taxDraft&&!value.taxData} variant="primary" type="submit">{editingId ? 'Save order' : 'Add order'}</Button>
         {editingId && <Button variant="secondary" type="button" className="secondary" onClick={onCancel}>Cancel</Button>}
       </div>
     </form>
@@ -5105,6 +5120,7 @@ function ProcurementRequestForm({ idRecords, value, onChange, onSubmit, editingI
       <Field label="Notes">
         <textarea value={value.notes} onChange={(e) => onChange({ ...value, notes: e.target.value })} />
       </Field>
+      <Trade value={value} onChange={onChange} side="Purchase" suppliers={suppliers}/>
       {isVehiclePurchase(value) && <small className="procurement-date-note">
         Inventory uses Order Date for acquisition and Actual Delivery for delivery.
         Leave them blank to record today's date when you order or receive the vehicles.
@@ -5113,7 +5129,7 @@ function ProcurementRequestForm({ idRecords, value, onChange, onSubmit, editingI
         {isVehiclePurchase(value) && hasArrived(value) && (value.inventoryIds?.length > 0
           ? <small>Corrections to vehicle details and dates update linked inventory. No new units will be added.</small>
           : <small>Saving adds a separate Inventory ID for each arriving vehicle.</small>)}
-        <Button variant="primary" type="submit" loading={saving}>{editingId ? 'Save request' : 'Create request'}</Button>
+        <Button variant="primary" type="submit" disabled={!!value.taxDraft&&!value.taxData} loading={saving}>{editingId ? 'Save request' : 'Create request'}</Button>
         {editingId && <Button variant="secondary" type="button" className="secondary" onClick={onCancel}>Cancel</Button>}
       </div>
     </form>
@@ -6084,6 +6100,7 @@ function Inventory({ onAtlas, company, guest, vehicles, orders, procurementReque
                 <tr>
                   <td>{vehicle.id} <JourneyLink source={'vehicles:'+vehicle.id}/>
                     {vehicle.linkedProcurementId && <div><small>From {vehicle.linkedProcurementId}</small></div>}
+                    <Proof link={vehicle.taxReceipt}/>
                   </td>
                   <td>{vehicle.brand}</td>
                   <td>{vehicle.model}</td>
@@ -6400,7 +6417,7 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
             {requestTable.rows.map((request) => (
               <React.Fragment key={request.procurementId}>
                 <tr>
-                  <td>{request.procurementId} <JourneyLink source={'procurement_requests:'+request.procurementId}/><FinanceLink start={{form:{kind:'Purchase',source:request.procurementId,party:request.supplierId,items:[{name:request.vehicleBrand+' '+request.vehicleModel,unit:'Unit',qty:String(request.quantity),price:String(request.unitBuyPrice||request.estimatedPurchaseCost),discount:'0',rate:'0',stock:''}]}}}>Record bill</FinanceLink></td>
+                  <td>{request.procurementId} <JourneyLink source={'procurement_requests:'+request.procurementId}/><FinanceLink start={{form:{kind:'Purchase',source:request.procurementId,party:request.supplierId,items:[{name:request.vehicleBrand+' '+request.vehicleModel,unit:'Unit',qty:String(request.quantity),price:String(request.unitBuyPrice||request.estimatedPurchaseCost),discount:'0',rate:'0',stock:''}]}}}>Record bill</FinanceLink><Proof link={request.taxData}/></td>
                   <td>{request.vehicleBrand} {request.vehicleModel}
                     {isVehiclePurchase(request) && <div><small>{[request.variant, request.category, request.color, request.modelYear].filter(Boolean).join(' / ')}</small></div>}
                     {request.inventoryIds?.length > 0 && <div>
@@ -6532,7 +6549,7 @@ function Procurement({ procurementRequests, suppliers, orders, procurementTimeli
   );
 }
 
-function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, customers, orderTimelines, addOrderTimelineNote, canEdit, canDelete }) {
+function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, customers, orderTimelines, addOrderTimelineNote, canEdit, canDelete, financials }) {
   const openPdf = usePdfExport();
   const confirm = useConfirm();
   const destination=useContext(OperationContext);
@@ -6558,16 +6575,25 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
       purchaseCost: numberValue(form.purchaseCost),
       sellingPrice: numberValue(form.sellingPrice),
     };
-    await saveOrder(saved, editingId);
+    try { await saveOrder(saved, editingId); setTaxError(''); } catch(err){setTaxError(friendlyError(err));return}
     setForm(newOrderForm);
     setEditingId('');
   }
 
-  function generateInvoice(order) {
+  const {call:taxCall}=useTax();
+  const [taxError,setTaxError]=useState('');
+  async function generateInvoice(order) {
     const customer = uniqueCustomerByName(customers, order.customerName);
-    openPdf(commercialPdf('Invoice', invoiceNumber(order), order, customer, orderRevenue(order), [
+    const pdf=commercialPdf('Invoice', invoiceNumber(order), order, customer, orderRevenue(order), [
       ['Order number', order.orderNumber || order.id], ['Order date', order.orderDate || '-'], ['Order status', order.status || '-'],
-    ]));
+    ]);
+    if(order.taxData?.id){
+      try{
+        const doc=await taxCall({op:'document',...order.taxData});
+        pdf.sections=[pdf.sections[0],...taxPdf(doc)];
+      }catch(err){setTaxError(friendlyError(err));return}
+    }
+    openPdf(pdf);
   }
 
   async function confirmDeleteOrder(order) {
@@ -6634,8 +6660,9 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
           <DeleteAll register="orders" editing={editingId} />
         </div>
       </PageHeader>
-      {canEdit && <RecordEntry label="order" editingId={editingId}><OrderForm idRecords={orders} value={form} onChange={setForm} onSubmit={submitOrder} editingId={editingId} vehicleOptions={vehicles} customerOptions={customers} onCancel={() => { setForm(newOrderForm); setEditingId(''); }} /></RecordEntry>}
-      {canEdit && (
+      {taxError&&<p className="app-message error" role="alert">{taxError}</p>}
+      {canEdit && <RecordEntry label="order" editingId={editingId}><OrderForm financials={financials} idRecords={orders} value={form} onChange={setForm} onSubmit={submitOrder} editingId={editingId} vehicleOptions={vehicles} customerOptions={customers} onCancel={() => { setForm(newOrderForm); setEditingId(''); }} /></RecordEntry>}
+      {canEdit && financials && (
         <CsvImportPanel
           title="Import orders"
           description="Bulk-create order records from a CSV file. Missing prices can be filled from inventory when vehicle names match."
@@ -6652,10 +6679,10 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
               <th>Vehicle</th>
               <th className="numeric">Qty</th>
               <th>Order Date</th>
-              <th className="numeric">Purchase Cost</th>
+              {financials && <th className="numeric">Purchase Cost</th>}
               <th className="numeric">Selling Price</th>
               <th className="numeric">Total Revenue</th>
-              <th className="numeric">Total Profit</th>
+              {financials && <th className="numeric">Total Profit</th>}
               <th>Status</th>
               <th>Actions</th>
             </tr>
@@ -6664,15 +6691,15 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
             {table.rows.map((order) => (
               <React.Fragment key={order.id}>
                 <tr>
-                  <td>{order.orderNumber} <JourneyLink source={'orders:'+order.id}/><FinanceLink start={{form:{kind:'Sale',source:order.id,party:uniqueCustomerByName(customers,order.customerName)?.id||'',items:[{name:order.vehicle,unit:'Unit',qty:String(order.quantity),price:(Number(order.sellingPrice)/Math.max(1,order.quantity)).toFixed(2),discount:'0',rate:'0',stock:''}]}}}>Bill order</FinanceLink></td>
+                  <td>{order.orderNumber} <JourneyLink source={'orders:'+order.id}/><FinanceLink start={{form:{kind:'Sale',source:order.id,party:order.taxData?.party||uniqueCustomerByName(customers,order.customerName)?.id||'',items:[{name:order.vehicle,unit:'Unit',qty:String(order.quantity),price:(Number(order.sellingPrice)/Math.max(1,order.quantity)).toFixed(2),discount:'0',rate:'0',stock:''}]}}}>Bill order</FinanceLink><Proof link={order.taxData}/></td>
                   <td>{order.customerName}</td>
                   <td>{order.vehicle}</td>
                   <td>{order.quantity}</td>
                   <td>{order.orderDate}</td>
-                  <td className="numeric">{money.format(order.purchaseCost)}</td>
+                  {financials && <td className="numeric">{money.format(order.purchaseCost)}</td>}
                   <td className="numeric">{money.format(order.sellingPrice)}</td>
                   <td className="numeric">{money.format(orderRevenue(order))}</td>
-                  <td className="numeric">{money.format(orderProfit(order))}</td>
+                  {financials && <td className="numeric">{money.format(orderProfit(order))}</td>}
                   <td>
                     {canEdit ? (
                       <select className="status-select" aria-label={'Order status · '+order.orderNumber} value={order.status} onChange={(event) => updateOrderStatus(order.id, event.target.value)}>
@@ -6693,7 +6720,7 @@ function Orders({ orders, saveOrder, deleteOrder, updateOrderStatus, vehicles, c
                 </tr>
                 {expandedOrderId === order.id && (
                   <tr className="timeline-row">
-                    <td colSpan="11">
+                    <td colSpan={financials?11:9}>
                       <OrderTimeline order={order} events={orderTimelines[order.id] || []} addOrderTimelineNote={addOrderTimelineNote} />
                     </td>
                   </tr>
@@ -9026,6 +9053,7 @@ function App() {
   return (
     <PdfExportProvider key={`${user.id}:${ecosystem.currentCompanyId}`}
       owner={`${user.id}:${ecosystem.currentCompanyId}`} brand={{ name: ecosystem.currentCompany.setup?.printName || workspaceDisplayName, logo: showWorkspaceLogo ? workspaceLogoUrl : ecosystem.currentCompany.logoUrl }}>
+    <TaxProvider key={operationScope} company={ecosystem.ready?ecosystem.currentCompanyId:null} country={ecosystem.currentCompany.country} guest={isGuestUser(user)}>
     <NotificationProvider key={operationScope} company={isGuestUser(user)||ecosystem.ready?ecosystem.currentCompanyId:null}
       permissions={permissions} user={user.id} guest={isGuestUser(user)} loadGuest={loadGuestRecords}
       feed={notificationFeed} updated={activity} navigate={navigate}>
@@ -9147,7 +9175,7 @@ function App() {
               orders={orders} procurementRequests={procurementRequests} shipments={shipments}
               company={isGuestUser(user) || ecosystem.ready ? ecosystem.currentCompanyId : null}
               onAtlas={() => goToPage('ATLAS')} vehicles={vehicles} suppliers={suppliers} vehicleEvents={vehicleEvents} saveVehicle={saveVehicle} deleteVehicle={deleteVehicle} canEdit={permissions.canManageInventory()} canDelete={permissions.canDeleteRecords('Inventory')} />}
-            {activePage === 'Orders' && <Orders orders={orders} saveOrder={saveOrder} deleteOrder={deleteOrder} updateOrderStatus={updateOrderStatus} vehicles={vehicles} customers={customers} orderTimelines={orderTimelines} addOrderTimelineNote={addOrderTimelineNote} canEdit={permissions.canManageOrders()} canDelete={permissions.canDeleteRecords('Orders')} />}
+            {activePage === 'Orders' && <Orders orders={orders} saveOrder={saveOrder} deleteOrder={deleteOrder} updateOrderStatus={updateOrderStatus} vehicles={vehicles} customers={customers} orderTimelines={orderTimelines} addOrderTimelineNote={addOrderTimelineNote} financials={permissions.canViewFinancials()} canEdit={permissions.canManageOrders()} canDelete={permissions.canDeleteRecords('Orders')} />}
             {activePage === 'Quotes' && <Quotes quotes={quotes} saveQuote={saveQuote} deleteQuote={deleteQuote} vehicles={vehicles} customers={customers} canEdit={permissions.canManageQuotes()} canDelete={permissions.canDeleteRecords('Quotes')} />}
             {activePage === 'Customers' && <Customers customers={customers} orders={orders} quotes={quotes} canUseAccount={customerAccountReady} shipments={shipments} financeRecords={financeRecords} documents={documents} customerContacts={customerContacts} customerNotes={customerNotes} saveCustomer={saveCustomer} deleteCustomer={deleteCustomer} saveCustomerContact={saveCustomerContact} deleteCustomerContact={deleteCustomerContact} addCustomerNote={addCustomerNote} deleteCustomerNote={deleteCustomerNote} canEdit={permissions.canManageCustomers()} canDelete={permissions.canDeleteRecords('Customers')} />}
             {activePage === 'Portals' && <PortalCenter user={user} companyId={ecosystem.ready ? ecosystem.currentCompanyId : null} customers={customers} suppliers={suppliers} orders={orders} shipments={shipments} procurementRequests={procurementRequests} documents={documents} canManage={permissions.canManagePortals()} />}
@@ -9162,6 +9190,7 @@ function App() {
               documents={permissions.canViewPage('Documents') ? documents : []} uploadDocument={uploadDocument} openDocument={openDocument}
               canUpload={phase2Ready && permissions.canManageDocuments()} canReadDocuments={phase2Ready && permissions.canViewPage('Documents')} guest={isGuestUser(user)} />}
             {activePage === 'Finance' && (phase2Ready ? <Finance context={{customers,suppliers,vehicles,orders,requests:procurementRequests,documents:permissions.canViewPage('Documents')?documents:[],openDocument,refresh:refreshRecords}} key={operationScope} company={ecosystem.ready?ecosystem.currentCompanyId:null} guest={isGuestUser(user)} financeRecords={financeRecords} orders={orders} customers={customers} shipments={shipments} procurementRequests={procurementRequests} saveFinanceRecord={saveFinanceRecord} deleteFinanceRecord={deleteFinanceRecord} canEdit={permissions.canManageFinance()} onOpenTax={() => goToPage('Tax Workbench')} /> : <Phase2SetupState moduleName="Finance & Profit Center" />)}
+            {activePage === 'Taxonomy' && <Taxonomy key={operationScope+target} destination={{target,draft}}/>}
             {activePage === 'Tax Workbench' && <TaxWorkbench country={ecosystem.currentCompany.country} owner={`${user.id}:${ecosystem.currentCompanyId}`} />}
             {activePage === 'Documents' && (phase2Ready ? <DocumentVault trash={permissions.isExecutive ? trashedDocuments : null} restore={restoreTrashedDocument} documents={documents} uploadDocument={uploadDocument} openDocument={openDocument} deleteDocument={deleteDocument} canEdit={permissions.canManageDocuments()} /> : <Phase2SetupState moduleName="Document Vault" />)}
             {activePage === 'Knowledge Hub' && <KnowledgeHub user={user} profile={profile} companyId={ecosystem.ready ? ecosystem.currentCompanyId : null} documents={documents} canEdit={permissions.canManageKnowledge()} />}
@@ -9172,7 +9201,7 @@ function App() {
             {activePage === 'Alerts Center' && <AlertsCenter alerts={alerts} />}
             {activePage === 'Notifications' && <NotificationCenter/>}
             {activePage === 'Backup & Recovery' && <BackupRecoveryCenter company={ecosystem.currentCompany} user={user} role={permissions.role} canViewFinancials={permissions.canViewFinancials()} vehicles={vehicles} orders={orders} quotes={quotes} customers={customers} shipments={shipments} procurementRequests={procurementRequests} suppliers={suppliers} financeRecords={financeRecords} documents={documents} alerts={alerts} saveVehicle={saveVehicle} saveOrder={saveOrder} saveQuote={saveQuote} saveCustomer={saveCustomer} saveShipment={saveShipment} saveProcurementRequest={saveProcurementRequest} saveSupplier={saveSupplier} saveFinanceRecord={saveFinanceRecord} restoreDocumentMetadata={restoreDocumentMetadata} />}
-            {activePage === 'Settings' && <SettingsCenter calculatorShortcut={calculatorShortcut} setCalculatorShortcut={setCalculatorShortcut} theme={theme} setTheme={setTheme} appearance={appearance} updateAppearance={updateAppearance} resetAppearance={resetAppearance} user={user} company={ecosystem.currentCompany} companies={ecosystem.companies} currentCompanyId={ecosystem.currentCompanyId} setCurrentCompanyId={ecosystem.setCurrentCompanyId} saveCompany={ecosystem.saveCompany} canManageCompany={permissions.isExecutive} />}
+            {activePage === 'Settings' && <SettingsCenter regional={permissions.canViewPage('Taxonomy')?<Taxonomy configuration/>:null} calculatorShortcut={calculatorShortcut} setCalculatorShortcut={setCalculatorShortcut} theme={theme} setTheme={setTheme} appearance={appearance} updateAppearance={updateAppearance} resetAppearance={resetAppearance} user={user} company={ecosystem.currentCompany} companies={ecosystem.companies} currentCompanyId={ecosystem.currentCompanyId} setCurrentCompanyId={ecosystem.setCurrentCompanyId} saveCompany={ecosystem.saveCompany} canManageCompany={permissions.isExecutive} />}
             {activePage === 'User Management' && <UserRoleManagement currentUser={user} permissions={permissions} />}
             {activePage === 'Release Notes' && <ReleaseNotesCenter />}
             {activePage === 'Launch Readiness' && <LaunchReadinessDashboard isSupabaseConfigured={isSupabaseConfigured} phase2Ready={phase2Ready} ecosystemReady={ecosystem.ready} authError={authError} dataError={error} healthEvents={healthEvents} documents={documents} counts={recordCounts} notifications={notificationFeed} securityChecklist={securityChecklist} />}
@@ -9222,6 +9251,7 @@ function App() {
       />
     </div>
     </NotificationProvider>
+    </TaxProvider>
     </PdfExportProvider>
   );
 }

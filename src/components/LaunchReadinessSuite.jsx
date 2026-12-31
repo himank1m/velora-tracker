@@ -73,8 +73,8 @@ import {
 } from '../services/infrastructureService';
 import '../launch-readiness.css';
 
-const roles = ['CEO', 'Company Manager', 'Logistics Manager', 'Inventory Manager', 'Finance Manager'];
-const exclusiveRoles = ['CEO', 'Company Manager'];
+export const roles = ['CEO', 'Company Manager', 'Sales Executive', 'Logistics Manager', 'Inventory Manager', 'Finance Manager'];
+export const exclusiveRoles = ['CEO', 'Company Manager'];
 
 function Metric({ icon: Icon, label, value, detail, tone = 'default' }) {
   return (
@@ -485,6 +485,7 @@ export function BackupRecoveryCenter({
 }
 
 export function SettingsCenter({
+  regional,
   calculatorShortcut,
   setCalculatorShortcut,
   theme,
@@ -899,9 +900,10 @@ export function SettingsCenter({
       <header className="launch-hero">
         <p className="eyebrow">Settings</p>
         <h1>Workspace preferences</h1>
-        <p>{settingsSection === 'Workspace' ? 'Company profile, personal preferences and notifications.' : settingsSection === 'Appearance' ? 'Brand identity, workspace themes and box outlines.' : 'Server configurations, connections and health history.'}</p>
+        <p>{settingsSection === 'Workspace' ? 'Company profile, personal preferences and notifications.' : settingsSection === 'Appearance' ? 'Brand identity, workspace themes and box outlines.' : settingsSection === 'Infrastructure' ? 'Server configurations, connections and health history.' : 'Branch jurisdictions, registrations and currencies.'}</p>
       </header>
-      <nav className="settings-sections" aria-label="Settings sections">{['Workspace', 'Appearance', 'Infrastructure'].map(item => <button key={item} type="button" aria-current={settingsSection === item ? 'page' : undefined} onClick={() => setSettingsSection(item)}>{item}</button>)}</nav>
+      <nav className="settings-sections" aria-label="Settings sections">{['Workspace', 'Appearance', 'Infrastructure', ...(regional?['Regional & Tax Configuration']:[])].map(item => <button key={item} type="button" aria-current={settingsSection === item ? 'page' : undefined} onClick={() => setSettingsSection(item)}>{item}</button>)}</nav>
+      {settingsSection==='Regional & Tax Configuration'&&regional}
       {notice && <div role="status" className="launch-notice success">{notice}</div>}
       {settingsSection === 'Workspace' && <><Panel eyebrow="Workspace" title="Active company">
         <div className="settings-company-switcher">
@@ -1482,7 +1484,7 @@ export function UserRoleManagement({ currentUser, permissions }) {
                         {roles.map((role) => <option key={role}>{role}</option>)}
                       </select>
                     </td>
-                    <td><span className="severity-pill low">{exclusiveRoles.includes(profile.role) ? 'Executive' : 'Manager'}</span></td>
+                    <td><span className="severity-pill low">{exclusiveRoles.includes(profile.role) ? 'Executive' : profile.role==='Sales Executive' ? 'Sales' : 'Manager'}</span></td>
                   </tr>
                 ))}
               </tbody>

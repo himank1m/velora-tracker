@@ -17,7 +17,10 @@ const blankSharedCosts = () => Object.fromEntries(Object.keys(sharedCosts).map((
 const keyed = (data) => ({ ...data, id: crypto.randomUUID() });
 const createLine = () => keyed({ ...newCargo(), charges: [keyed(newCharge())] });
 
+import {useTax,Act} from './TaxLines';
 export default function CustomsWorkbench({ country, onOpenVehicles,draft }) {
+  const {call,guest,company}=useTax();
+  const [sku,lookup]=useState(''),[message,inform]=useState('');
   const makeDraft = () => ({ market: marketForCountry(country), date: todayCustoms(), costs: blankSharedCosts(), items: [createLine()] });
   const [scenario, setScenario] = useState(()=>{const initial=makeDraft(); return {...initial,items:[{...initial.items[0],...draft}]}});
   const [selected, setSelected] = useState(null);
@@ -115,6 +118,17 @@ export default function CustomsWorkbench({ country, onOpenVehicles,draft }) {
       <div className="tax-heading"><h3>Line {index + 1}</h3>
         <Button variant="icon" type="button" aria-label="Remove selected cargo line" title="Remove selected cargo line" disabled={scenario.items.length <= 1}
           onClick={() => setScenario((s) => ({ ...s, items: s.items.filter((entry) => entry.id !== item.id) }))}><Trash2 size={16} /></Button></div>
+      {!guest&&company&&scenario.market!=='RU'&&<div className="toolbar">
+        <Field label="Taxonomy SKU" value={sku} onChange={v=>lookup(v.toUpperCase())}/>
+        <Act disabled={!sku} onClick={async()=>{
+          try{
+            const entry=await call({op:'profile',branch:'MAIN',market:scenario.market,date:scenario.date,sku});
+            if(!entry||!['HSN','NCM','HTSUS','HS','UAE tariff','UK commodity'].includes(entry.body.framework))throw Error('No approved MAIN goods code for this date and market.');
+            setItem({code:entry.body.code,reference:entry.ref+' / '+entry.body.framework});
+            inform('Review the tariff code and duty basis before confirming.');
+          }catch(e){inform(e.message)}
+        }}>Use approved code</Act><small>{message}</small>
+      </div>}
       <div className="tax-fields customs-fields">
         <Field label="Commodity group" value={item.category} choices={cargoTypes.map((name) => [name, name])}
           onChange={(value) => setItem({ category: value, unit: value === 'Fuel' ? 'L' : 'units' })} />

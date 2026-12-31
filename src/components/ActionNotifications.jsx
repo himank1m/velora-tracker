@@ -122,6 +122,7 @@ function Notice({item,close}){
     if(journey)navigate('Synchrony',a.journey,{task:item.action_key});
     else if(a.treasury)navigate('Finance','',{transaction:{treasury:a.treasury,code:a.code,sheet:a.sheet,party:a.party}});
     else if(a.voucher)navigate('Finance','',{transaction:{id:a.voucher}});
+    else if(a.taxonomy)navigate('Taxonomy',item.linked_record_id||'',{taxonomy:{kind:a.taxonomy,market:a.market,branch:a.branch}});
     else navigate(source,item.linked_record_id||'',source==='ATLAS'?{kind:a.kind}:null);
   }
   return <article className="notice" data-priority={item.severity} data-unread={!item.read_at&&!item.resolved_at}>

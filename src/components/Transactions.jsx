@@ -1,3 +1,5 @@
+import {Snapshot,useTax} from './TaxLines';
+import {invoiceItems} from '../services/taxonomy.mjs';
 import React,{useEffect,useRef,useState} from 'react';
 import {Plus,RefreshCw,Printer,ArrowLeft} from 'lucide-react';
 import Button from './Button';
@@ -29,7 +31,8 @@ function Paper({v,setup}){
      <strong>{v.number||'Preview'} · {v.state||'Unposted'}</strong></div>
    <div className="bk-line"><strong>{c.name}</strong><span>{v.dated||f.dated} · Ref {f.reference}</span>
      {c.due&&<span>Due {c.due}</span>}{f.terms&&<span>{f.terms}</span>}{f.mode&&(f.basis==='Cash'||['Receipt','Payment'].includes(f.kind))&&!f.original&&<span>{f.mode}</span>}</div>
-   {!!c.items.length&&<Sheet headers={['Description','Qty','Unit','Price','Discount','Net','Rate','Tax']}>
+   {c.taxonomy&&<Snapshot doc={c.taxonomy}/>}
+   {!c.taxonomy&&!!c.items.length&&<Sheet headers={['Description','Qty','Unit','Price','Discount','Net','Rate','Tax']}>
     {c.items.map((l,i)=><tr key={i}><td>{l.name}{l.stock&&<small>{l.stock}</small>}</td><td className="numeric">{l.qty}</td><td>{l.unit}</td><td className="numeric">{money(l.price)}</td><td className="numeric">{money(l.discount)}</td><td className="numeric">{money(l.net)}</td><td className="numeric">{l.rate}%</td><td className="numeric">{money(l.tax)}</td></tr>)}
    </Sheet>}
    <div className="bk-line">{!!c.items.length&&<><span>Net {money(c.net)}</span><span>Tax {money(c.tax)}</span><span>Charges {money(f.charges||'0')}</span></>}
@@ -71,6 +74,24 @@ function Editor({initial,setup,context,rpc,fail,submit,back}){
  const field=(key,title,choices,props={})=><Field {...{title,choices}} value={f[key]} onChange={v=>patch({[key]:v})} {...props}/>;
  const amount=(key,title)=>field(key,title,null,{inputMode:'decimal'});
  const ledgers=setup.accounts.filter(a=>a.cash).map(a=>[a.code,a.code+' · '+a.name]);
+  const {call}=useTax();
+  const [inherited,inherit]=useState(null);
+  const purchaseOrder=invoice&&!sale&&po.find(p=>'PO/'+p.id===f.source);
+  const source=invoice&&(sale?orders.find(o=>o.id===f.source):requests.find(r=>purchaseOrder?.request_id?
+    r.requestId===purchaseOrder.request_id:r.procurementId===(purchaseOrder?.procurement_id||f.source)));
+  const link=source?.taxData||purchaseOrder?.tax_data;
+  const received=link?.id&&source?.inventoryIds;
+  useEffect(()=>{
+    let active=true;
+    inherit(null);
+    if(link?.id)call({op:'document',...link}).then(doc=>{
+      if(!active)return;
+      inherit(doc);
+      const items=invoiceItems(doc).map((line,i)=>({...line,stock:initial.id?initial.form.items[i]?.stock||'':''}));
+      patch({items,party:doc.context.party,branch:doc.branch,discount:'0',charges:'0'});
+    }).catch(e=>{if(active)fail(e)});
+    return ()=>{active=false};
+  },[call,link?.id]);
  const cash=payment&&(!f.original||f.funding?.startsWith('Refund '))||invoice&&f.basis==='Cash';
  useEffect(()=>{
    let stale=false;
@@ -111,22 +132,22 @@ function Editor({initial,setup,context,rpc,fail,submit,back}){
    {manual&&['debit','credit'].map(key=><React.Fragment key={key}>{field(key,key==='debit'?'Debit account':'Credit account',k==='Contra'?ledgers:setup.accounts.map(a=>[a.code,a.code+' · '+a.name]))}</React.Fragment>)}
   </div>
   {invoice&&<>
-   <small>Choose Inventory for stock. Leave it empty for services or expenses. Prices exclude tax. Discounts are INR amounts. Charges are separate and untaxed. Stock uses standard unit cost. Receive linked goods in Procurement before billing.</small>
+    {link?.id?<Snapshot doc={inherited}/>:<small>Choose Inventory for stock. Leave it empty for services or expenses. Prices exclude tax. Discounts are INR amounts. Charges are separate and untaxed. Stock uses standard unit cost. Receive linked goods in Procurement before billing.</small>}
    {f.items.map((x,i)=>{
      const change=data=>patch({items:f.items.map((l,n)=>n===i?{...l,...data}:l)});
      return <div className="bk-panel" key={i}><div className="bk-fields">
-       <Field title={'Inventory '+(i+1)} value={x.stock} choices={vehicles.map(v=>[v.id,v.id+' · '+v.brand+' '+v.model])} optional onChange={stock=>{
+       {received?.length?<small>Received inventory · {received.join(', ')}</small>:inherited?.lines[i]?.type!=='Service'&&<Field title={'Inventory '+(i+1)} value={x.stock} choices={vehicles.map(v=>[v.id,v.id+' · '+v.brand+' '+v.model])} optional onChange={stock=>{
          const v=vehicles.find(v=>v.id===stock);
-         change(v?{stock,name:v.brand+' '+v.model,unit:'Unit',price:x.price||String((sale?v.sellingPrice:v.purchasePrice)||'')}:{stock});
-       }}/>
-       {Object.entries({name:'Description',qty:'Quantity',unit:'Unit',price:'Unit price',discount:'Line discount',rate:'Tax %'}).map(([key,title])=>
+          change(v&&!link?.id?{stock,name:v.brand+' '+v.model,unit:'Unit',price:x.price||String((sale?v.sellingPrice:v.purchasePrice)||'')}:{stock});
+       }}/>}
+        {link?.id?<strong>{x.name} × {x.qty}</strong>:Object.entries({name:'Description',qty:'Quantity',unit:'Unit',price:'Unit price',discount:'Line discount',rate:'Tax %'}).map(([key,title])=>
         <Field key={key} title={title+' '+(i+1)} value={x[key]} onChange={v=>change({[key]:v})}/>)}
-       <Button type="button" disabled={f.items.length===1} onClick={()=>patch({items:f.items.filter((_,n)=>n!==i)})}>Remove line</Button>
+        {!link?.id&&<Button type="button" disabled={f.items.length===1} onClick={()=>patch({items:f.items.filter((_,n)=>n!==i)})}>Remove line</Button>}
      </div></div>
    })}
    <div className="bk-fields">
-     <Button type="button" disabled={f.items.length>=40} onClick={()=>patch({items:[...f.items,item()]})}><Plus/>Add item</Button>
-     {amount('discount','Invoice discount')}{amount('charges','Freight and charges')}
+      {!link?.id&&<><Button type="button" disabled={f.items.length>=40} onClick={()=>patch({items:[...f.items,item()]})}><Plus/>Add item</Button>
+      {amount('discount','Invoice discount')}{amount('charges','Freight and charges')}</>}
      {!sale&&field('eligible','Eligible input tax',['no','yes'])}
    </div>
   </>}

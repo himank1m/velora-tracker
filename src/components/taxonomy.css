@@ -1,0 +1,19 @@
+@layer layout {
+.txm { min-width:0; display:grid; gap:var(--grid-gap); color:var(--ink); overflow-wrap:anywhere; white-space:normal }
+.txm-span { grid-column:1/-1 }
+.txm-box { min-width:0; padding:var(--space-16); background:var(--surface-card); border:var(--stroke) solid var(--line); border-radius:var(--radius-panel); display:grid; gap:var(--space-12); align-content:start }
+.txm-fields,.txm-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); align-items:end; gap:var(--space-12) }
+.txm-facts { align-items:start }
+.txm-facts div,.txm label.field { display:grid; min-width:0; gap:var(--space-4) }
+.txm :is(input,select,textarea):not([type="checkbox"]) { min-width:0; max-width:100%; width:100% }
+.txm .toolbar { align-items:end; min-width:0 }
+.txm .toolbar>* { max-width:100% }
+.txm progress { width:100%; accent-color:var(--accent) }
+.txm summary { cursor:pointer; color:var(--ink); padding-block:var(--space-8); white-space:normal }
+.txm del { color:var(--error) }
+.txm a { text-decoration:underline; color:var(--accent) }
+.txm-preview { overflow:auto; max-height:22rem }
+.txm :is(p,h3,h4) { margin:0 }
+td .txm:has(.txm-box) { min-width:min(28rem,75vw) }
+@media(max-width:620px){.txm .toolbar>.field{width:100%}}
+}
