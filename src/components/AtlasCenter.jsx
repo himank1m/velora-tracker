@@ -1,6 +1,7 @@
 import { journeyUrl, scannedAsset } from '../services/atlasLinks.mjs';
 import AtlasMap from './AtlasMap';
 import AtlasAssetImport from './AtlasAssetImport';
+import AtlasPages from './AtlasPages';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ArrowRightLeft, Check, Download, MapPin, Network, Plus, RefreshCw, ScanLine } from 'lucide-react';
 import Button from './Button';
@@ -531,7 +532,7 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,c
         <details className="atlas-box"><summary>Filters · {filtered.length} assets</summary>
           <div className="atlas-fields">{['location','category','status','stage','department','employee'].map(k=>
             <Select key={k} optional label={titleCase(k)} options={k==='location'?sites:[...new Set(list.map(a=>k==='stage'?a.last?.status||'Stationary':a.profile[k]).filter(Boolean))]} value={filters[k]||''} onChange={e=>setFilter(k,e.target.value)}/>)}{dates}</div></details>
-        {assetTable(filtered)}
+        <AtlasPages rows={filtered} label="Asset register" key={JSON.stringify(filters)}>{assetTable}</AtlasPages>
       </>)}
       {tab==='Locations' && <>
         <div className="atlas-actions">{clearButton('deletePlace')}</div>
@@ -548,7 +549,7 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,c
             <Details data={site}/>
             <h3>On site · {atSite(id).length}{site.capacity?' / '+site.capacity+' ('+Math.round(100*atSite(id).length/site.capacity)+'%)':''}</h3>
             <p>{[...new Set(atSite(id).map(a=>a.profile.category))].join(' · ')}</p>
-            {assetTable(atSite(id))}
+            <AtlasPages rows={atSite(id)} label="On-site assets" key={id}>{assetTable}</AtlasPages>
             <h3>Incoming</h3>{moveList(active.filter(m=>m.destination===id))}
             <h3>Outgoing</h3>{moveList(active.filter(m=>m.origin===id))}
             <h3>Open exceptions</h3>{pending.filter(x=>x.location===id).map(x=><p key={x.key}>{link('Assets',x.id)} · {x.title}</p>)}

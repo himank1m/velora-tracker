@@ -1,6 +1,8 @@
-import { identifier, validate } from './atlas.mjs';
+import { assetIdentityIndex, identifier, validate } from './atlas.mjs';
 import { inventoryLocations } from './inventoryLocations.mjs';
 import { parseTable } from './csvTable.mjs';
+
+export const assetImportLimits={rows:5000,fileMB:5,encodedBytes:8800000};
 
 export const assetColumns = [
   'id','name','category','location','status','custodian','stock','type','brand','model','serial','vin',
@@ -26,7 +28,7 @@ function column(header) {
 
 export function assetPreview(text,model,vehicles,role) {
   if (text.includes('\0')) throw Error('Save the file as a UTF-8 CSV.');
-  const rows=parseTable(text,{maxRows:500,maxColumns:100});
+  const rows=parseTable(text,{maxRows:assetImportLimits.rows,maxColumns:100});
   const keys=Object.keys(rows[0]).map(header=>[header,column(header)]);
   const columns=new Set(keys.map(([,key])=>key));
   if (columns.size!==keys.length) throw Error('Duplicate columns. Use each asset field once.');
@@ -34,6 +36,7 @@ export function assetPreview(text,model,vehicles,role) {
     if (!columns.has(key)) throw Error('Missing required column “'+key+'”.');
   }
   const sites=inventoryLocations(model.places);
+  const identities=assetIdentityIndex(model.assets);
   const stocks=new Map(vehicles.map(v=>[v.id.toUpperCase(),v.id]));
   const categories=Object.values(model.categories);
   const entries=[],errors=[];
@@ -73,12 +76,13 @@ export function assetPreview(text,model,vehicles,role) {
         const value=item[key]?.toUpperCase();
         if (value && map.has(value)) throw Error('Duplicate '+key.toUpperCase()+' from row '+map.get(value)+'.');
       }
-      validate(model,item,role);
+      validate(model,item,role,identities);
       if (JSON.stringify(item).length>120000) throw Error('Reduce this asset’s text fields.');
       for (const [key,map] of Object.entries(seen)) if(item[key])map.set(item[key].toUpperCase(),number);
       entries.push(item);
     } catch(e) { errors.push({row:number,error:e.message}); }
   }
-  if (new TextEncoder().encode(JSON.stringify(entries)).length>2800000) throw Error('Split this CSV into smaller batches.');
+  if (new TextEncoder().encode(JSON.stringify(entries)).length>assetImportLimits.encodedBytes)
+    throw Error('The expanded asset details are too large. Split this CSV into smaller files.');
   return {entries,errors,hasSince:columns.has('since')};
 }

@@ -54,5 +54,20 @@ test('ATLAS validation rejects ambiguous, inactive, unknown and deleted places, 
   assert.throws(()=>preview('name,category,location,kind\nUnit,IT,P,edit'),/Unknown column/);
   assert.throws(()=>preview(basic+'"Unit"oops,IT,P'),/quotes/);
   assert.throws(()=>preview(basic+'Unit,IT'),/mismatch/);
-  assert.throws(()=>preview(basic+'Unit,IT,P\n'.repeat(501)),/500/);
+  assert.throws(()=>preview(basic+'Unit,IT,P\n'.repeat(5001)),/5000/);
+});
+
+test('ATLAS validates the whole large file against the register and earlier CSV rows',()=>{
+  const header='id,name,category,location,vin,serial\n';
+  const rows=Array.from({length:5000},(_,i)=>'AS-'+i+',Unit,IT,Port,VIN-'+i+',SN-'+i);
+  const result=preview(header+rows.join('\n'));
+  assert.deepEqual(result.errors,[]);
+  assert.equal(result.entries.length,5000);
+  assert.equal(result.entries.at(-1).id,'AS-4999');
+  rows[500]='AS-500,Unit,IT,Port,VIN-0,SN-500';
+  rows[4999]='AS-4999,Unit,IT,Port,VIN-4999,S1';
+  const invalid=preview(header+rows.join('\n'));
+  assert.deepEqual(invalid.errors.map(e=>e.row),[502,5001]);
+  assert.match(invalid.errors[0].error,/row 2/);
+  assert.match(invalid.errors[1].error,/serial/);
 });

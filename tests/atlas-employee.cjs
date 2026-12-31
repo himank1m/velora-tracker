@@ -82,5 +82,31 @@ const events=[
   await box.getByText('Asset journey',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('velora.atlas.guest.'))),false);
   console.log('Signed ATLAS CSV routing, stale revision recovery and company scope passed');
+  await click('All assets');
+  const panel=box.locator('.import-disclosure');
+  await panel.locator('summary').click();
+  const bulk=Array.from({length:5000},(_,i)=>'AS-'+i+',Item '+i+',IT,SITE,SN-'+i).join('\n');
+  await panel.getByLabel('Upload asset CSV').setInputFiles({name:'large.csv',mimeType:'text/csv',
+    buffer:Buffer.from('id,name,category,location,serial\n'+bulk)});
+  await panel.getByText(/5000 ready/).waitFor();
+  assert.equal(await panel.locator('tbody tr').count(),100);
+  await panel.getByLabel('Import preview page',{exact:true}).selectOption('50');
+  await panel.getByText('AS-4999',{exact:true}).waitFor();
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await click('Import 5000 assets');
+  await panel.getByText(/Imported 5000 assets/).waitFor({timeout:30000});
+  const last=calls.filter(([rpc])=>rpc==='atlas_import_assets').at(-1)[1];
+  assert.equal(last.p_since,5);
+  assert.equal(last.p_assets.length,5000);
+  assert.equal(await box.locator('tbody tr').count(),100);
+  await box.getByLabel('Asset register page',{exact:true}).selectOption('51');
+  await box.getByRole('button',{name:'Item 4999',exact:true}).waitFor();
+  await box.getByLabel('Search ATLAS').fill('SN-4999');
+  assert.equal(await box.locator('tbody tr').count(),1);
+  await click('Item 4999');
+  await box.getByText('Asset journey',{exact:true}).waitFor();
+  assert.equal(await box.locator('.atlas-timeline li').count(),1);
+  console.log('ATLAS 5000-row preview, submit, pagination, search and last asset history passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

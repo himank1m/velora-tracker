@@ -143,7 +143,19 @@ export function exceptions(model,now) {
   return list.map(x=>({...x,resolution:model.resolutions[x.key],status:model.resolutions[x.key]?.status || 'Open'}));
 }
 
-export function validate(model,p,role) {
+// Index once per file. Include deleted units because their IDs remain reserved.
+export function assetIdentityIndex(assets) {
+  const index={serial:new Map(),vin:new Map()};
+  for(const {id,profile} of Object.values(assets)) {
+    for(const field of ['serial','vin']) {
+      const value=profile[field]?.trim().toUpperCase();
+      if(value)index[field].set(value,id);
+    }
+  }
+  return index;
+}
+
+export function validate(model,p,role,identities) {
   const manager=['CEO','Company Manager'].includes(role);
   const {assets,places,moves,audits}=model;
   const {id,kind,location,origin,destination,ids,status}=p;
@@ -182,8 +194,12 @@ export function validate(model,p,role) {
     require(Boolean(p.lat)===Boolean(p.lng) && (!p.lat || (Math.abs(+p.lat)<=90 && Math.abs(+p.lng)<=180)),'Enter valid latitude and longitude together');
   }
   if(kind==='asset') require(!assets[id],'Asset ID already exists');
-  if(['asset','edit'].includes(kind)) for(const k of ['serial','vin']) {
-    require(!p[k] || !Object.values(assets).some(a=>a.id!==id && a.profile[k]?.toUpperCase()===p[k].toUpperCase()),'Duplicate '+k);
+  if(['asset','edit'].includes(kind) && (p.serial||p.vin)) {
+    const index=identities||assetIdentityIndex(assets);
+    for(const k of ['serial','vin']) {
+      const owner=index[k].get(p[k]?.trim().toUpperCase());
+      require(!owner||owner===id,'Duplicate '+k);
+    }
   }
   if(['move','check'].includes(kind)) require(ids.length && ids.length===new Set(ids).size && ids.every(x=>assets[x]&&!assets[x].deleted),'Select unique registered assets');
   if(kind==='move') {

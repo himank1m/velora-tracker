@@ -8,7 +8,9 @@ Guest mode uses browser storage keyed by company and saves attachment metadata o
 
 ## Import assets from CSV
 
-Open **ATLAS → Assets → Import assets** as CEO, Company Manager or Inventory Manager. Download the [template](./atlas-assets-template.csv), fill in one physical item per row, then choose **Upload CSV**. Check the proposed IDs and locations before confirming. The importer accepts UTF-8 CSV files up to 2 MB and 500 assets. Split larger files into separate batches.
+Open **ATLAS → Assets → Import assets** as CEO, Company Manager or Inventory Manager. Download the [template](./atlas-assets-template.csv), fill in one physical item per row, then choose **Upload CSV**. The importer accepts UTF-8 CSV files with **up to 5,000 asset rows and 5 MB per file**. The header does not count toward the row limit. Split larger files into separate batches.
+
+Review the proposed IDs and locations before confirming. The preview, error list and asset register display 100 rows per page. Confirmation imports the whole file, including rows on other pages. Search checks the entire register. Files with unusually long custom field names may need splitting if their expanded data exceeds the request size limit.
 
 Only **name**, **category** and **location** are required. Use an active location ID or a unique location name. The **location_id** and **location_name** headers are accepted alternatives to **location**. Use only one of these headers. The location values below are illustrative. Replace them with your own ATLAS locations.
 
@@ -21,7 +23,7 @@ TOOLS-01,"Tools, workshop",Equipment,YARD,000082,,2026-01-18,1250.50,Workshop
 * IDs are uppercased. A blank ID generates the same A-prefixed identifier as manual registration. Status defaults to Available. Use a stable ID, serial number or VIN to prevent duplicate imports. Uploading a row without any of those identifiers again creates another unit.
 * Keep serial numbers and VINs as text. Use YYYY-MM-DD for purchase dates and plain nonnegative numbers for prices. Use **stock** for an optional existing Inventory ID. This links a record without changing its stock quantity. For a custom category field, add a column such as **attribute · Engine number** using the exact configured field name.
 * The asset register report is accepted. Its **Since** value is ignored. Imported assets start a new journey at registration time. Existing assets are never updated. IDs, VINs and serial numbers of deleted assets remain reserved.
-* Fix any reported errors and upload the corrected file. No rows are saved until confirmation. A failed batch rolls back as a unit. If the workspace has changed, refresh ATLAS and preview the file again. Guest mode saves the batch in the current browser. Signed-in mode uses the company journal through [the import migration](../supabase/migrations/20261231144550_atlas_import_assets.sql).
+* Fix any reported errors and upload the corrected file. No rows are saved until confirmation. A failed batch rolls back as a unit. If the workspace has changed, refresh ATLAS and preview the file again. Guest mode requires sufficient space in the browser’s local storage. Signed-in imports use the [company journal](../supabase/migrations/20261231144550_atlas_import_assets.sql) and [large import migration](../supabase/migrations/20261231150621_atlas_large_imports.sql). The server locks one revision range and records a separate registration event for each asset.
 
 ## Vehicle stock locations
 
