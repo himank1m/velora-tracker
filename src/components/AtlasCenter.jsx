@@ -1,5 +1,6 @@
 import { journeyUrl, scannedAsset } from '../services/atlasLinks.mjs';
 import AtlasMap from './AtlasMap';
+import AtlasAssetImport from './AtlasAssetImport';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ArrowRightLeft, Check, Download, MapPin, Network, Plus, RefreshCw, ScanLine } from 'lucide-react';
 import Button from './Button';
@@ -221,6 +222,35 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,c
   const go=(tab,id='',options={})=>{if(journeyId)clearJourney();setError('');setScreen({tab,id,...options});setFilters(options.filters||{});window.scrollTo(0,0)};
   const edit=(kind,initial={})=>{setScreen({...screen,form:{kind,initial}});setError('');window.scrollTo(0,0)};
   const fromGuest=()=>JSON.parse(localStorage.getItem(key)||'[]');
+  async function importAssets(entries,revision) {
+    if(!manage || (!guest&&(!ready||!company)))throw Error('Active inventory access required.');
+    if(lock.current)throw Error('Wait for ATLAS to finish syncing.');
+    if(revision!==(events.at(-1)?.seq||0))throw Error('ATLAS changed. Choose the file again.');
+    lock.current=true;
+    setBusy(true);
+    setError('');
+    try {
+      let delta;
+      if(guest){
+        const journal=fromGuest();
+        if(JSON.stringify(journal)!==JSON.stringify(events))throw Error('Workspace changed. Refresh ATLAS and choose the file again.');
+        const at=new Date().toISOString();
+        delta=entries.map((data,i)=>({seq:revision+i+1,actor:'Guest',at,data}));
+        localStorage.setItem(key,JSON.stringify(journal.concat(delta)));
+      }else{
+        const {data,error}=await supabase.rpc('atlas_import_assets',{p_company:company,p_since:revision,p_assets:entries});
+        if(error)throw error;
+        delta=data;
+      }
+      setEvents(events.concat(delta));
+      setFilters({});
+      setNow(Date.now());
+      window.dispatchEvent(new Event('velora:activity'));
+    }finally{
+      lock.current=false;
+      setBusy(false);
+    }
+  }
   async function clearAtlas(kind, snapshot = null) {
     if (!manager || (!guest && (!ready || !company))) throw Error('Active company manager access required.');
     if (lock.current) throw Error('Wait for ATLAS to finish syncing.');
@@ -497,6 +527,7 @@ export default function AtlasCenter({journeyId,clearJourney,labelScope,company,c
         <div className="atlas-actions"><input type="search" aria-label="Search ATLAS" placeholder="ID, VIN, supplier, location or movement" value={filters.q||''} onChange={e=>setFilter('q',e.target.value)}/>
           <Scan onCode={scan}/>{manage && <Button onClick={()=>edit('category')}>New category</Button>}
           <Button onClick={()=>setFilters({})}>Clear filters</Button>{clearButton('deleteAsset')}</div>
+        {manage&&<AtlasAssetImport {...{model,vehicles,role,exportCsv,importAssets}} revision={events.at(-1)?.seq||0} disabled={busy||(!guest&&!ready)}/>}
         <details className="atlas-box"><summary>Filters · {filtered.length} assets</summary>
           <div className="atlas-fields">{['location','category','status','stage','department','employee'].map(k=>
             <Select key={k} optional label={titleCase(k)} options={k==='location'?sites:[...new Set(list.map(a=>k==='stage'?a.last?.status||'Stationary':a.profile[k]).filter(Boolean))]} value={filters[k]||''} onChange={e=>setFilter(k,e.target.value)}/>)}{dates}</div></details>

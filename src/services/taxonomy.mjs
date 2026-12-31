@@ -1,4 +1,6 @@
 import { markets } from './taxWorkbench.mjs';
+import { parseTable } from './csvTable.mjs';
+export { parseTable };
 import { customsMarkets } from './customsWorkbench.mjs';
 
 export const regions = {
@@ -41,27 +43,6 @@ const escapeCsv=v=>{
 export function exportRows(kind,rows=[]){
  const keys=columns(kind);
  return [keys.join(','),...rows.map(row=>keys.map(k=>escapeCsv(row[k])).join(','))].join('\r\n');
-}
-export function parseTable(text){
- const rows=[];let quoted=false,s='',row=[];
- text=text.replace(/^\uFEFF/,'');
- if(text.length>12000000)throw Error('Use a file under 12 MB.');
- for(let i=0;i<=text.length;i++){
-  const ch=text[i]??'\n';
-  if(ch==='"'){
-   if(quoted&&text[i+1]==='"'){s+='"';i++}else quoted=!quoted;
-  }else if(!quoted&&(ch===','||ch==='\n')){
-   row.push(s.trim());s='';
-   if(ch==='\n'){if(row.some(Boolean))rows.push(row);row=[]}
-  }else s+=ch;
- }
- if(quoted||rows.length<2)throw Error('Supply a complete CSV with a header and data.');
- const headers=rows.shift();
- if(new Set(headers).size!==headers.length||headers.includes(''))throw Error('Duplicate or empty columns.');
- return rows.map((cells,i)=>{
-  if(cells.length!==headers.length)throw Error('Column count mismatch on row '+(i+2));
-  return Object.fromEntries(headers.map((key,n)=>[key,cells[n]]));
- });
 }
 export function importRows(kind,market,text,prefix=''){
  let data=parseTable(text);

@@ -10,6 +10,8 @@
 .atlas-actions > label { flex:1 1 160px }
 .atlas-actions { align-items:end }
 .atlas-actions h2 { margin-right:auto }
+.atlas-import-preview { max-height: min(45vh, 24rem); overflow: auto; overflow-wrap: anywhere }
+.atlas-actions > label.csv-upload { display:inline-flex; flex:0 1 auto }
 .atlas .section-heading { flex-wrap:wrap; gap:var(--space-16) }
 .atlas-scan input { width: 180px }
 .atlas-scan video { width:min(100%,300px) }
